@@ -2,11 +2,12 @@ services :
   # creating the main app services
   nginx:
     build:
-      context: devops/nginx
+      context: infrastructure/nginx
       dockerfile: Dockerfile
     container_name: nginx_container
+    restart: unless-stopped
     ports:
-      - "443:443"
+      - "4430:4430"
     networks:
       - main_network
     
