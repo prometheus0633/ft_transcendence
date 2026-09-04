@@ -1,9 +1,9 @@
-FROM nginx:alpine
+FROM nginx:bookworm
 
-RUN apk add --no-cache openssl 
+RUN apt-get update && apt-get install -y openssl
 
 COPY nginx.conf /etc/nginx/nginx.conf
 
-EXPOSE 443
+EXPOSE 4430
 
 ENTRYPOINT ["nginx", "-g", "daemon off;"]
