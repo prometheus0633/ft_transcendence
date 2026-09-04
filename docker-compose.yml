@@ -1,0 +1,16 @@
+services : 
+  # creating the main app services
+  nginx:
+    build:
+      context: devops/nginx
+      dockerfile: Dockerfile
+    container_name: nginx_container
+    ports:
+      - "443:443"
+    networks:
+      - main_network
+    
+
+networks:
+  main_network:
+    driver: bridge
