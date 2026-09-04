@@ -22,3 +22,6 @@ jobs:
 
       - name: Check npm
         run: npm --version
+      
+      - name: Validate Docker Compose
+        run: docker compose config
