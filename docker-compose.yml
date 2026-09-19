@@ -17,6 +17,20 @@ services:
     networks:
       - main_network
 
+  adminer:
+    image: adminer:5
+    container_name: adminer_container
+    restart: unless-stopped
+    ports:
+      - "8085:8080"
+    depends_on:
+      postgres:
+          condition: service_healthy
+    networks:
+      - main_network
+
+
+  
 
   frontend:
     build:
