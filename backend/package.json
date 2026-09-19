@@ -1,0 +1,32 @@
+{
+  "name": "booking-backend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:auth": "ts-node-dev --respawn --transpile-only auth/srcs/server.ts",
+    "dev:booking": "ts-node-dev --respawn --transpile-only booking/srcs/server.ts",
+    "dev:chat": "ts-node-dev --respawn --transpile-only chat/srcs/server.ts",
+    "dev:notification": "ts-node-dev --respawn --transpile-only notification/srcs/server.ts",
+    "build:auth": "tsc --project auth/tsconfig.json",
+    "build:booking": "tsc --project booking/tsconfig.json",
+    "build:chat": "tsc --project chat/tsconfig.json",
+    "build:notification": "tsc --project notification/tsconfig.json",
+    "start:auth": "node auth/dist/server.js",
+    "start:booking": "node booking/dist/server.js",
+    "start:chat": "node chat/dist/server.js",
+    "start:notification": "node notification/dist/server.js",
+    "build": "npm run build:auth && npm run build:booking && npm run build:chat && npm run build:notification",
+    "dev": "npm run dev:auth"
+  },
+  "dependencies": {
+    "dotenv": "16.4.5",
+    "express": "4.19.2"
+  },
+  "devDependencies": {
+    "@types/express": "4.17.21",
+    "@types/node": "20.14.12",
+    "ts-node": "10.9.2",
+    "ts-node-dev": "2.0.0",
+    "typescript": "5.5.4"
+  }
+}
