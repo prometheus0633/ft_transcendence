@@ -10,6 +10,12 @@ export interface User {
     passwordHash: string;
 }
 
+export interface UpdateUserData {
+    name?: string;
+    email?: string;
+}
+
+
 export type PublicUser =
     Omit<User, "passwordHash">;
 
