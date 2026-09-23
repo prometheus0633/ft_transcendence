@@ -1,20 +1,20 @@
+export type Role = "ADMIN" | "USER" | "GUEST";
+
 export interface User {
     id: string;
     email: string;
     name: string | null;
-    password_hash: string;
-    created_at: Date;
+    role: Role;
+    createdAt: Date;
+    updatedAt: Date;
+    passwordHash: string;
 }
 
-export interface CreateUser{
-    email: string;
-    name: string | null;
-    password_hash: string;
-}
+export type PublicUser =
+    Omit<User, "passwordHash">;
 
-export interface PublicUser{
-    id: string;
+export interface CreateUserData {
     email: string;
-    name: string | null;
-    created_at: Date;
+    name?: string;
+    passwordHash: string;
 }
