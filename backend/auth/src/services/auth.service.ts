@@ -1,0 +1,44 @@
+import { RegisterInput } from "../schemas/register.schema";
+import { LoginInput } from "../schemas/login.schema";
+import { UserRepository } from "../repositories/user.repository.interface";
+import { hashPassword, verifyPassword } from "../utils/password";
+
+export class AuthService{
+    constructor(
+        private readonly userRepository: UserRepository
+    ) {}
+
+    async register(
+        input: RegisterInput
+    ){
+        const exists = await this.userRepository.emailExists(input.email);
+        if (exists)
+            throw new Error("Email already exists");
+
+        const passwordHash = await hashPassword(input.password);
+
+        const user = this.userRepository.createUser({
+            email: input.email,
+            name: input.name,
+            passwordHash
+        });
+        return user;
+    }
+
+    async login(
+        input: LoginInput
+    ){
+        const user = await this.userRepository.findUserByEmail(input.email);
+        if (!user)
+            throw new Error("Invalid email or password");
+        const passwordCorrect = await verifyPassword(input.password, user.passwordHash);
+        if (!passwordCorrect)
+            throw new Error("Invalid email or password");
+        const {
+            passwordHash,
+            ...publicUser
+        } = user;
+
+        return publicUser;
+    }
+}
