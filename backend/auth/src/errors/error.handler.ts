@@ -4,8 +4,8 @@ import { ZodError } from "zod";
 
 export function errorHandler(
     error: FastifyError | Error,
-    reply: FastifyReply,
-    request: FastifyRequest
+    request: FastifyRequest,
+    reply: FastifyReply
 ){
     if (error instanceof ZodError){
         return reply.code(400).send({
