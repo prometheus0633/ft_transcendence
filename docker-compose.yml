@@ -9,11 +9,11 @@ services:
     ports:
       - "8080:80"
     depends_on:
-      - frontend
+    #   - frontend
       - auth
-      - booking
-      - chat
-      - notification
+    #   - booking
+    #   - chat
+    #   - notification
     networks:
       - main_network
 
@@ -49,13 +49,14 @@ services:
 
   auth:
     build:
-      context: ./backend
-      dockerfile: ./auth/Dockerfile
+      context: ./backend/auth
+      dockerfile: Dockerfile
     container_name: auth_service
     restart: unless-stopped
     environment:
       NODE_ENV: production
       PORT: 8081
+      JWT_SECRET: ${JWT_SECRET:-supersecretjwtkey123}
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: ${POSTGRES_DB}

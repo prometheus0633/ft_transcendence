@@ -1,5 +1,4 @@
 import bcrypt from 'bcrypt';
-import { registry } from 'zod';
 
 const Rounds = 10;
 
