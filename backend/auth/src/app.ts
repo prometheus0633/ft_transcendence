@@ -1,3 +1,4 @@
+import "dotenv/config";
 import Fastify, { type FastifyInstance } from "fastify";
 
 import type { UserRepository } from "./repositories/user.repository.interface.js";
