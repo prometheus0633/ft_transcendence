@@ -1,0 +1,54 @@
+name: Auth CI
+
+on:
+  push:
+    branches:
+      - feat/backend-auth
+      - feat/devops
+
+    paths:
+      - "backend/auth/**"
+      - ".github/workflows/auth-ci.yml"
+
+  pull_request:
+    branches:
+      - main
+
+    paths:
+      - "backend/auth/**"
+      - ".github/workflows/auth-ci.yml"
+
+jobs:
+  auth:
+    name: Auth Tests & Build
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: backend/auth
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/auth/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+        env:
+          JWT_SECRET: test-secret
+
+      - name: Build
+        run: npm run build
+
+      - name: Build Docker image
+        run: docker build -t transcendence-auth .
+
