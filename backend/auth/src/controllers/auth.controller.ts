@@ -1,7 +1,7 @@
 import {FastifyRequest , FastifyReply} from "fastify";
-import { AuthService } from "../services/auth.service";
-import { registerSchema } from "../schemas/register.schema";
-import { loginSchema } from "../schemas/login.schema";
+import { AuthService } from "../services/auth.service.js";
+import { registerSchema } from "../schemas/register.schema.js";
+import { loginSchema } from "../schemas/login.schema.js";
 
 export class AuthController {
     constructor(

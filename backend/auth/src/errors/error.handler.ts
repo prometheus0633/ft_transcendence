@@ -1,5 +1,5 @@
 import { FastifyRequest , FastifyReply , FastifyError} from "fastify";
-import { AppError } from "./app.error";
+import { AppError } from "./app.error.js";
 import { ZodError } from "zod";
 
 export function errorHandler(
