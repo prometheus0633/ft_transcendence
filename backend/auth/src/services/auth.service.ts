@@ -2,6 +2,8 @@ import { RegisterInput } from "../schemas/register.schema";
 import { LoginInput } from "../schemas/login.schema";
 import { UserRepository } from "../repositories/user.repository.interface";
 import { hashPassword, verifyPassword } from "../utils/password";
+import { InvalidCredentialsError } from "../errors/invalid-credentials.error";
+import { EmailAlreadyExistsError } from "../errors/email-already-exists.error";
 
 export class AuthService{
     constructor(
@@ -13,7 +15,7 @@ export class AuthService{
     ){
         const exists = await this.userRepository.emailExists(input.email);
         if (exists)
-            throw new Error("Email already exists");
+            throw new EmailAlreadyExistsError();
 
         const passwordHash = await hashPassword(input.password);
 
@@ -30,10 +32,10 @@ export class AuthService{
     ){
         const user = await this.userRepository.findUserByEmail(input.email);
         if (!user)
-            throw new Error("Invalid email or password");
+            throw new InvalidCredentialsError();
         const passwordCorrect = await verifyPassword(input.password, user.passwordHash);
         if (!passwordCorrect)
-            throw new Error("Invalid email or password");
+            throw new InvalidCredentialsError();
         const {
             passwordHash,
             ...publicUser
