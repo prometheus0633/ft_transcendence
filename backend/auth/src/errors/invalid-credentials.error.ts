@@ -1,6 +1,7 @@
-export class InvalidCredentialsError extends Error{
+import { AppError } from "./app.error";
+
+export class InvalidCredentialsError extends AppError{
     constructor(){
-        super("Invalid email or password");
-        this.name = "InvalidCredentialsError";
+        super("Invalid email or password", 401);
     }
 }

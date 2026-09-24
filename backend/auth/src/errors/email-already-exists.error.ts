@@ -1,6 +1,7 @@
-export class EmailAlreadyExistsError extends Error {
+import { AppError } from "./app.error";
+
+export class EmailAlreadyExistsError extends AppError {
     constructor(){
-        super("Email already exists");
-        this.name = "EmailAlreadyExistsError";
+        super("Email already exists", 409);
     }
 }
