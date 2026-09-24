@@ -1,11 +1,11 @@
 import Fastify, { type FastifyInstance } from "fastify";
 
-import type { UserRepository } from "./repositories/user.repository.interface";
+import type { UserRepository } from "./repositories/user.repository.interface.js";
 
-import { AuthService } from "./services/auth.service";
-import { AuthController } from "./controllers/auth.controller";
-import { authRoutes } from "./routes/auth.routes";
-import { errorHandler } from "./errors/error.handler";
+import { AuthService } from "./services/auth.service.js";
+import { AuthController } from "./controllers/auth.controller.js";
+import { authRoutes } from "./routes/auth.routes.js";
+import { errorHandler } from "./errors/error.handler.js";
 
 export function buildApp(
     userRepository: UserRepository

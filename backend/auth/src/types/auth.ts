@@ -1,5 +1,5 @@
-import type { Role } from "./user";
-import type { PublicUser } from "./user";
+import type { Role } from "./user.js";
+import type { PublicUser } from "./user.js";
 
 export interface TokenPayload {
     userId: string;

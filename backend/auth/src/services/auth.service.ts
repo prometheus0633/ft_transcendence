@@ -1,12 +1,12 @@
-import { RegisterInput } from "../schemas/register.schema";
-import { LoginInput } from "../schemas/login.schema";
-import { UserRepository } from "../repositories/user.repository.interface";
-import { hashPassword, verifyPassword } from "../utils/password";
-import { InvalidCredentialsError } from "../errors/invalid-credentials.error";
-import { EmailAlreadyExistsError } from "../errors/email-already-exists.error";
-import { LoginResult } from "../types/auth";
-import { PublicUser } from "../types/user";
-import { createAccessToken } from "../utils/token";
+import { RegisterInput } from "../schemas/register.schema.js";
+import { LoginInput } from "../schemas/login.schema.js";
+import { UserRepository } from "../repositories/user.repository.interface.js";
+import { hashPassword, verifyPassword } from "../utils/password.js";
+import { InvalidCredentialsError } from "../errors/invalid-credentials.error.js";
+import { EmailAlreadyExistsError } from "../errors/email-already-exists.error.js";
+import { LoginResult } from "../types/auth.js";
+import { PublicUser } from "../types/user.js";
+import { createAccessToken } from "../utils/token.js";
 
 export class AuthService{
     constructor(
