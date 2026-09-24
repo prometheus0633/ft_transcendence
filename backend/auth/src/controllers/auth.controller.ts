@@ -11,34 +11,18 @@ export class AuthController {
         request: FastifyRequest<{Body: unknown}>,
         reply: FastifyReply
     ) {
-        const result = registerSchema.safeParse(request.body);
+        const input = registerSchema.parse(request.body);
 
-        if (!result.success)
-        {
-            return reply.code(400).send({
-                error: "Invalid request",
-                details: result.error.flatten()
-            })
-        }
-
-        const user = await this.authService.register(result.data);
+        const user = await this.authService.register(input);
         return reply.code(201).send(user);
     }
     async login(
         request: FastifyRequest<{Body: unknown}>,
         reply: FastifyReply
     ) {
-        const result = loginSchema.safeParse(request.body);
+        const input = loginSchema.parse(request.body);
 
-        if (!result.success)
-        {
-            return reply.code(400).send({
-                error: "Invalid request",
-                details: result.error.flatten()
-            })
-        }
-
-        const loginResult = await this.authService.login(result.data);
+        const loginResult = await this.authService.login(input);
         return reply.code(200).send(loginResult);
     }
 }
