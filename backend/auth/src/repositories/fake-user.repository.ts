@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { UserRepository } from "./user.repository.interface";
+import type { UserRepository } from "./user.repository.interface.js";
 
 import type {
     User,
@@ -8,7 +8,7 @@ import type {
     CreateUserData,
     UpdateUserData,
     Role
-} from "../types/user";
+} from "../types/user.js";
 
 export class FakeUserRepository implements UserRepository {
     private users: User[] = [];

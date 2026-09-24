@@ -1,4 +1,4 @@
-import { TokenPayload } from '../types/auth';
+import { TokenPayload } from '../types/auth.js';
 import jwt, { SignOptions } from 'jsonwebtoken';
 
 const secret = process.env.JWT_SECRET;
