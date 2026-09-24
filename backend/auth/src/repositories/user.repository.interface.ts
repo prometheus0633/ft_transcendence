@@ -4,7 +4,7 @@ import type {
     CreateUserData,
     UpdateUserData,
     Role
-} from "../types/user";
+} from "../types/user.js";
 
 export interface UserRepository {
     createUser(
