@@ -4,6 +4,6 @@ RUN apt-get update && apt-get install -y openssl
 
 COPY nginx.conf /etc/nginx/nginx.conf
 
-EXPOSE 4430
+EXPOSE 8080
 
 ENTRYPOINT ["nginx", "-g", "daemon off;"]
