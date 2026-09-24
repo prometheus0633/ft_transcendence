@@ -11,9 +11,9 @@ export async function hashPassword(
 }
 
 export async function verifyPassword(
-    pssword: string,
+    password: string,
     passwordHash: string
 ): Promise<boolean>{
-    const isMatch = await bcrypt.compare(passwordHash, passwordHash);
+    const isMatch = await bcrypt.compare(password, passwordHash);
     return isMatch;
 }
