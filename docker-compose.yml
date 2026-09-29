@@ -163,6 +163,47 @@ services:
       retries: 8
       start_period: 5s
 
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus_container
+    restart: unless-stopped
+    volumes:
+      - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    networks:
+      - main_network
+    depends_on:
+      - nginx
+      - cadvisor
+      - node_exporter
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: cadvisor_container
+    restart: unless-stopped
+    ports:
+      - "8086:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    networks:
+      - main_network
+
+  node_exporter:
+    image: prom/node-exporter:latest
+    container_name: node_exporter_container
+    restart: unless-stopped
+    ports:
+      - "9100:9100"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    networks:
+      - main_network
 
 networks:
   main_network:
