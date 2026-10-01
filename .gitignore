@@ -1,1 +1,1 @@
-
+# .env should be ignored later on since it has DB password
