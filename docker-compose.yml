@@ -9,11 +9,8 @@ services:
     ports:
       - "8080:80"
     depends_on:
-    #   - frontend
-      - auth
-    #   - booking
-    #   - chat
-    #   - notification
+      auth:
+        condition: service_healthy
     networks:
       - main_network
 
@@ -30,23 +27,6 @@ services:
       - main_network
 
 
-  
-
-  # frontend:
-  #   build:
-  #     context: ./frontend
-  #     dockerfile: Dockerfile
-  #   container_name: frontend_container
-  #   restart: unless-stopped
-  #   environment:
-  #     NODE_ENV: production
-  #     NEXT_PUBLIC_API_URL: http://localhost:8080
-  #   ports:
-  #     - "3000:3000"
-  #   networks:
-  #     - main_network
-
-
   auth:
     build:
       context: ./backend/auth
@@ -54,14 +34,10 @@ services:
     container_name: auth_service
     restart: unless-stopped
     environment:
-      NODE_ENV: production
       PORT: 8081
-      JWT_SECRET: ${JWT_SECRET:-supersecretjwtkey123}
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: ${POSTGRES_DB}
-      DB_USER: ${POSTGRES_USER}
-      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
@@ -69,75 +45,16 @@ services:
       - "8081:8081"
     networks:
       - main_network
-
-
-  # booking:
-  #   build:
-  #     context: ./backend
-  #     dockerfile: ./booking/Dockerfile
-  #   container_name: booking_service
-  #   restart: unless-stopped
-  #   environment:
-  #     NODE_ENV: production
-  #     PORT: 8082
-  #     DB_HOST: postgres
-  #     DB_PORT: 5432
-  #     DB_NAME: ${POSTGRES_DB}
-  #     DB_USER: ${POSTGRES_USER}
-  #     DB_PASSWORD: ${POSTGRES_PASSWORD}
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #   ports:
-  #     - "8082:8082"
-  #   networks:
-  #     - main_network
-
-
-  # chat:
-  #   build:
-  #     context: ./backend
-  #     dockerfile: ./chat/Dockerfile
-  #   container_name: chat_service
-  #   restart: unless-stopped
-  #   environment:
-  #     NODE_ENV: production
-  #     PORT: 8083
-  #     DB_HOST: postgres
-  #     DB_PORT: 5432
-  #     DB_NAME: ${POSTGRES_DB}
-  #     DB_USER: ${POSTGRES_USER}
-  #     DB_PASSWORD: ${POSTGRES_PASSWORD}
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #   ports:
-  #     - "8083:8083"
-  #   networks:
-  #     - main_network
-
-
-  # notification:
-  #   build:
-  #     context: ./backend
-  #     dockerfile: ./notification/Dockerfile
-  #   container_name: notification_service
-  #   restart: unless-stopped
-  #   environment:
-  #     NODE_ENV: production
-  #     PORT: 8084
-  #     DB_HOST: postgres
-  #     DB_PORT: 5432
-  #     DB_NAME: ${POSTGRES_DB}
-  #     DB_USER: ${POSTGRES_USER}
-  #     DB_PASSWORD: ${POSTGRES_PASSWORD}
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #   ports:
-  #     - "8084:8084"
-  #   networks:
-  #     - main_network
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget --no-verbose --tries=1 --spider http://localhost:8081/actuator/health || exit 1"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
 
 
   postgres:
