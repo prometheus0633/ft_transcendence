@@ -56,6 +56,69 @@ services:
       retries: 12
       start_period: 30s
 
+  booking:
+    profiles:
+      - backend
+    build:
+      context: ./backend/booking
+      dockerfile: Dockerfile
+    container_name: booking_service
+    restart: unless-stopped
+    environment:
+      PORT: 8082
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8082:8082"
+    networks:
+      - main_network
+
+  chat:
+    profiles:
+      - backend
+    build:
+      context: ./backend/chat
+      dockerfile: Dockerfile
+    container_name: chat_service
+    restart: unless-stopped
+    environment:
+      PORT: 8083
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8083:8083"
+    networks:
+      - main_network
+
+  notification:
+    profiles:
+      - backend
+    build:
+      context: ./backend/notification
+      dockerfile: Dockerfile
+    container_name: notification_service
+    restart: unless-stopped
+    environment:
+      PORT: 8084
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8084:8084"
+    networks:
+      - main_network
+
 
   postgres:
     image: postgres:17-alpine
