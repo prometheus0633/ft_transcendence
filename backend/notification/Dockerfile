@@ -1,22 +1,24 @@
-FROM maven:3.9.9-eclipse-temurin-17-alpine AS build
-
-WORKDIR /workspace
-COPY pom.xml .
-RUN mvn dependency:go-offline -B
-
-COPY src ./src
-RUN mvn package -DskipTests -B
-
-FROM eclipse-temurin:17-jre-alpine
-
+FROM node:22-alpine AS dependencies
 WORKDIR /app
-ENV JAVA_OPTS=""
 
-RUN addgroup -S spring && adduser -S spring -G spring
-COPY --from=build /workspace/target/*.jar app.jar
-RUN chown spring:spring app.jar
+COPY package*.json ./
+RUN npm ci
 
-USER spring:spring
-EXPOSE 8081
+FROM node:22-alpine AS builder
+WORKDIR /app
+COPY --from=dependencies /app/node_modules ./node_modules
+COPY package*.json ./
+COPY notification ./notification
+RUN npm run build:notification
 
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
+FROM node:22-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=8084
+
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY --from=builder /app/notification ./notification
+
+EXPOSE 8084
+CMD ["npm", "run", "start:notification"]
