@@ -31,24 +31,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: backend/auth/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
+          distribution: temurin
+          java-version: "17"
+          cache: maven
 
       - name: Run tests
-        run: npm test
-        env:
-          JWT_SECRET: test-secret
+        run: mvn --batch-mode --no-transfer-progress test
 
-      - name: Build
-        run: npm run build
+      - name: Build package
+        run: mvn --batch-mode --no-transfer-progress package -DskipTests
 
       - name: Build Docker image
         run: docker build -t transcendence-auth .
-
