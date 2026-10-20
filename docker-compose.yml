@@ -9,20 +9,17 @@ services:
     restart: unless-stopped
     ports:
       - "4430:4430"
-    depends_on:
-      - frontend
-      - auth
     networks:
       - main_network
 
-  frontend:
-    build:
-      context: frontend
-      dockerfile: Dockerfile
-    container_name: frontend_container
-    restart: unless-stopped
-    networks:
-      - main_network
+  # frontend:
+  #   build:
+  #     context: frontend
+  #     dockerfile: Dockerfile
+  #   container_name: frontend_container
+  #   restart: unless-stopped
+  #   networks:
+  #     - main_network
 
   # Authentication & identity service (Spring Boot, port 8081).
   # Only this backend service has application code today; booking/chat/
