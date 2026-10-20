@@ -2,31 +2,84 @@ name: Transcendence CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
+    branches:
+      - main
+  workflow_dispatch:
 
 jobs:
-  auth:
+  build:
+    name: Global Integration Tests
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend/auth
+    env:
+      POSTGRES_DB: booking
+      POSTGRES_USER: booking_user
+      POSTGRES_PASSWORD: your_password
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-          cache: maven
+      - name: Setup environment file
+        run: |
+          if [ -f .env.example ]; then
+            cp .env.example .env
+          fi
 
-      - name: Test auth service
-        run: mvn --batch-mode --no-transfer-progress test
+      - name: Validate Docker Compose
+        run: docker compose config
 
-      - name: Package auth service
-        run: mvn --batch-mode --no-transfer-progress package -DskipTests
+      - name: Build Docker images
+        run: docker compose build
 
-      - name: Build auth image
-        run: docker build --tag booking-auth:ci .
+      - name: Start services
+        run: docker compose up -d
+
+      - name: Check services
+        run: docker compose ps
+
+      - name: Check PostgreSQL health
+        run: |
+          for i in {1..30}; do
+            STATUS=$(docker inspect --format='{{.State.Health.Status}}' postgres_container 2>/dev/null || true)
+
+            if [ "$STATUS" = "healthy" ]; then
+              echo "PostgreSQL is healthy"
+              exit 0
+            fi
+
+            sleep 2
+          done
+
+          echo "PostgreSQL did not become healthy"
+          docker compose logs postgres
+          exit 1
+
+      - name: Test API endpoints
+        run: |
+          for endpoint in \
+            http://localhost:8080/api/auth/health \
+            http://localhost:8080/api/booking/health \
+            http://localhost:8080/api/chat/health \
+            http://localhost:8080/api/notification/health
+          do
+            for i in {1..30}; do
+              if curl --fail --silent --show-error "$endpoint" >/dev/null; then
+                break
+              fi
+
+              sleep 2
+            done
+
+            curl --fail "$endpoint"
+          done
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop services
+        if: always()
+        run: docker compose down -v

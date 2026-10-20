@@ -1,3 +1,5 @@
+-- V4__google_auth.sql
+
 ALTER TABLE users ADD COLUMN google_subject VARCHAR(255);
 CREATE UNIQUE INDEX ux_users_google_subject ON users (google_subject)
     WHERE google_subject IS NOT NULL;
@@ -10,3 +12,4 @@ CREATE TABLE auth_exchange_codes (
     used_at TIMESTAMPTZ
 );
 CREATE INDEX ix_auth_exchange_codes_expiry ON auth_exchange_codes (expires_at);
+
