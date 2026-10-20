@@ -2,10 +2,16 @@ name: Transcendence CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
+    branches:
+      - main
+  workflow_dispatch:
 
 jobs:
   build:
+    name: Global Integration Tests
     runs-on: ubuntu-latest
     env:
       POSTGRES_DB: booking
@@ -15,6 +21,12 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+
+      - name: Setup environment file
+        run: |
+          if [ -f .env.example ]; then
+            cp .env.example .env
+          fi
 
       - name: Validate Docker Compose
         run: docker compose config
