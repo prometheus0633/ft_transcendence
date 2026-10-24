@@ -7,24 +7,24 @@ services:
     container_name: nginx_container
     restart: unless-stopped
     ports:
-      - "8080:80"
+      - "4430:4430"
     depends_on:
       auth:
         condition: service_healthy
     networks:
       - main_network
 
-  adminer:
-    image: adminer:5
-    container_name: adminer_container
-    restart: unless-stopped
-    ports:
-      - "8085:8080"
-    depends_on:
-      postgres:
-          condition: service_healthy
-    networks:
-      - main_network
+  # adminer:
+  #   image: adminer:5
+  #   container_name: adminer_container
+  #   restart: unless-stopped
+  #   ports:
+  #     - "8085:8080"
+  #   depends_on:
+  #     postgres:
+  #         condition: service_healthy
+  #   networks:
+  #     - main_network
 
 
   auth:
@@ -46,78 +46,74 @@ services:
     networks:
       - main_network
     healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "wget --no-verbose --tries=1 --spider http://localhost:8081/actuator/health || exit 1"
-        ]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 12
+      retries: 10
       start_period: 30s
 
-  booking:
-    profiles:
-      - backend
-    build:
-      context: ./backend/booking
-      dockerfile: Dockerfile
-    container_name: booking_service
-    restart: unless-stopped
-    environment:
-      PORT: 8082
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-    depends_on:
-      postgres:
-        condition: service_healthy
-    ports:
-      - "8082:8082"
-    networks:
-      - main_network
+  # booking:
+  #   profiles:
+  #     - backend
+  #   build:
+  #     context: ./backend/booking
+  #     dockerfile: Dockerfile
+  #   container_name: booking_service
+  #   restart: unless-stopped
+  #   environment:
+  #     PORT: 8082
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+  #     SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+  #     SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   ports:
+  #     - "8082:8082"
+  #   networks:
+  #     - main_network
 
-  chat:
-    profiles:
-      - backend
-    build:
-      context: ./backend/chat
-      dockerfile: Dockerfile
-    container_name: chat_service
-    restart: unless-stopped
-    environment:
-      PORT: 8083
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-    depends_on:
-      postgres:
-        condition: service_healthy
-    ports:
-      - "8083:8083"
-    networks:
-      - main_network
+  # chat:
+  #   profiles:
+  #     - backend
+  #   build:
+  #     context: ./backend/chat
+  #     dockerfile: Dockerfile
+  #   container_name: chat_service
+  #   restart: unless-stopped
+  #   environment:
+  #     PORT: 8083
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+  #     SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+  #     SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   ports:
+  #     - "8083:8083"
+  #   networks:
+  #     - main_network
 
-  notification:
-    profiles:
-      - backend
-    build:
-      context: ./backend/notification
-      dockerfile: Dockerfile
-    container_name: notification_service
-    restart: unless-stopped
-    environment:
-      PORT: 8084
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-    depends_on:
-      postgres:
-        condition: service_healthy
-    ports:
-      - "8084:8084"
-    networks:
-      - main_network
+  # notification:
+  #   profiles:
+  #     - backend
+  #   build:
+  #     context: ./backend/notification
+  #     dockerfile: Dockerfile
+  #   container_name: notification_service
+  #   restart: unless-stopped
+  #   environment:
+  #     PORT: 8084
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+  #     SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+  #     SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   ports:
+  #     - "8084:8084"
+  #   networks:
+  #     - main_network
 
 
   postgres:
@@ -147,24 +143,26 @@ services:
     image: prom/prometheus:latest
     container_name: prometheus_container
     restart: unless-stopped
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.external-url=https://localhost:4430/prometheus/'
+      - '--web.route-prefix=/prometheus/'
     volumes:
+      - prometheus_data:/prometheus
       - ./infrastructure/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
       - ./infrastructure/monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml
-    ports:
-      - "9090:9090"
     networks:
       - main_network
     depends_on:
-      - nginx
       - cadvisor
       - node_exporter
+      - postgres_exporter
 
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:latest
     container_name: cadvisor_container
     restart: unless-stopped
-    ports:
-      - "8086:8080"
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
@@ -211,12 +209,12 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_USERS_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SERVER_ROOT_URL: "https://localhost:4430/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
     volumes:
       - grafana_data:/var/lib/grafana
       - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning
       - ./infrastructure/monitoring/grafana/dashboards:/var/lib/grafana/dashboards
-    ports:
-      - "3000:3000" #remove later
     networks:
       - main_network
     depends_on:
@@ -230,3 +228,4 @@ networks:
 volumes:
   postgres_data:
   grafana_data:
+  prometheus_data:
