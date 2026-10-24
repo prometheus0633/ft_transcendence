@@ -213,7 +213,7 @@ services:
     volumes:
       - grafana_data:/var/lib/grafana
       - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning
-      - ./infrastracture/monitoring/grafana/dashboards:/var/lib/grafana/dashboards
+      - ./infrastructure/monitoring/grafana/dashboards:/var/lib/grafana/dashboards
     ports:
       - "3000:3000" #remove later
     networks:
