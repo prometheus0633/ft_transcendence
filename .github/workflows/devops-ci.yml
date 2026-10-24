@@ -1,0 +1,137 @@
+name: DevOps CI
+
+on:
+  push:
+    branches:
+      - feat/devops
+      - main
+    paths:
+      - "infrastructure/**"
+      - "docker-compose*.yml"
+      - ".env.example"
+      - ".github/workflows/devops-ci.yml"
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "infrastructure/**"
+      - "docker-compose*.yml"
+      - ".env.example"
+      - ".github/workflows/devops-ci.yml"
+
+  workflow_dispatch:
+
+jobs:
+  monitoring:
+    name: Test Infrastructure & Monitoring Stack
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup environment file
+        run: |
+          if [ -f .env.example ]; then
+            cp .env.example .env
+          fi
+
+      - name: Validate Docker Compose configuration
+        run: docker compose config
+
+      - name: Build infrastructure images
+        run: docker compose build nginx auth
+
+      - name: Start Monitoring and Infrastructure Services
+        run: |
+          docker compose up -d postgres auth nginx prometheus cadvisor node_exporter postgres_exporter grafana
+
+      - name: Wait for PostgreSQL health
+        run: |
+          for i in {1..30}; do
+            STATUS=$(docker inspect --format='{{.State.Health.Status}}' postgres_container 2>/dev/null || true)
+            if [ "$STATUS" = "healthy" ]; then
+              echo "PostgreSQL is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "PostgreSQL did not become healthy in time"
+          docker compose logs postgres
+          exit 1
+
+      - name: Wait for Auth Service health
+        run: |
+          for i in {1..40}; do
+            STATUS=$(docker inspect --format='{{.State.Health.Status}}' auth_service 2>/dev/null || true)
+            if [ "$STATUS" = "healthy" ]; then
+              echo "Auth service is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Auth service did not become healthy in time"
+          docker compose logs auth
+          exit 1
+
+      - name: Test Nginx TLS gateway endpoint
+        run: |
+          for i in {1..15}; do
+            if curl -k --fail --silent --show-error https://localhost:4430/api/v1/auth/actuator/health >/dev/null 2>&1 || \
+               curl -k --silent https://localhost:4430/api/v1/auth/login | grep -q "code"; then
+              echo "Nginx gateway is routing properly to auth"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Nginx gateway test failed"
+          docker compose logs nginx
+          exit 1
+
+      - name: Test Prometheus through Nginx
+        run: |
+          for i in {1..20}; do
+            STATUS=$(curl -k --silent --fail https://localhost:4430/prometheus/-/healthy || true)
+            if [ "$STATUS" = "Prometheus Server is Healthy." ]; then
+              echo "Prometheus is healthy through Nginx"
+              break
+            fi
+            sleep 2
+          done
+
+          # Check targets state in Prometheus API
+          echo "Checking Prometheus targets..."
+          TARGETS=$(curl -k --silent https://localhost:4430/prometheus/api/v1/targets)
+          echo "$TARGETS" | grep -q '"health":"up"' && echo "Prometheus active targets detected"
+
+      - name: Test Grafana health and dashboard provisioning through Nginx
+        run: |
+          for i in {1..20}; do
+            STATUS=$(curl -k --silent https://localhost:4430/grafana/api/health | grep -o '"database": "ok"' || true)
+            if [ -n "$STATUS" ]; then
+              echo "Grafana is healthy through Nginx"
+              break
+            fi
+            sleep 2
+          done
+
+          # Query Grafana API for provisioned dashboards
+          curl -k -s -u admin:change-me https://localhost:4430/grafana/api/search | grep -q "uid" && echo "Grafana dashboards provisioned successfully"
+
+      - name: Check container logs on failure
+        if: failure()
+        run: |
+          echo "=== Prometheus Logs ==="
+          docker compose logs prometheus
+          echo "=== Grafana Logs ==="
+          docker compose logs grafana
+          echo "=== Nginx Logs ==="
+          docker compose logs nginx
+          echo "=== Exporters Logs ==="
+          docker compose logs cadvisor node_exporter postgres_exporter
+
+      - name: Teardown services
+        if: always()
+        run: docker compose down -v
+
