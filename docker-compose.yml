@@ -1,0 +1,92 @@
+services:
+  # Public TLS gateway. Terminates HTTPS and routes to the frontend and the
+  # backend services on the internal network.
+  nginx:
+    build:
+      context: infrastructure/nginx
+      dockerfile: Dockerfile
+    container_name: nginx_container
+    restart: unless-stopped
+    ports:
+      - "4430:4430"
+    networks:
+      - main_network
+
+  # frontend:
+  #   build:
+  #     context: frontend
+  #     dockerfile: Dockerfile
+  #   container_name: frontend_container
+  #   restart: unless-stopped
+  #   networks:
+  #     - main_network
+
+  # Authentication & identity service (Spring Boot, port 8081).
+  # Only this backend service has application code today; booking/chat/
+  # notification are added here as they are implemented.
+  auth:
+    build:
+      context: ./backend/auth
+      dockerfile: Dockerfile
+    container_name: auth_container
+    restart: unless-stopped
+    environment:
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      # Dev-only secret. Override via a real secret in any deployment.
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET to a real 32-byte secret}
+      AUTH_ENV: ${AUTH_ENV:-production}
+      # Behind the TLS gateway the browser sees https, so scope the refresh
+      # cookie to the gateway path and keep it insecure only for local http.
+      AUTH_REFRESH_COOKIE_SECURE: ${AUTH_REFRESH_COOKIE_SECURE}
+      AUTH_SMTP_ENABLED: ${AUTH_SMTP_ENABLED:-true}
+      AUTH_SMTP_FROM: ${AUTH_SMTP_FROM:?Set AUTH_SMTP_FROM}
+      AUTH_PASSWORD_RESET_URL: ${AUTH_PASSWORD_RESET_URL:?Set AUTH_PASSWORD_RESET_URL}
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:?Set SMTP_USERNAME}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      AUTH_GMAIL_OAUTH_ENABLED: ${AUTH_GMAIL_OAUTH_ENABLED:-true}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Set GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET}
+      GOOGLE_REFRESH_TOKEN: ${GOOGLE_REFRESH_TOKEN:?Set GOOGLE_REFRESH_TOKEN}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks:
+      - main_network
+
+  postgres:
+    image: postgres:17
+    container_name: postgres_container
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - main_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+networks:
+  main_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
