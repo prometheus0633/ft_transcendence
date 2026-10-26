@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package booking.identity.v1;
+
+option java_multiple_files = true;
+option java_package = "com.booking.identity.v1";
+option java_outer_classname = "IdentityProto";
+
+service IdentityService {
+  rpc ValidateAccessToken (ValidateAccessTokenRequest) returns (ValidateAccessTokenResponse);
+  rpc GetUserByDisplayName (GetUserByDisplayNameRequest) returns (UserResponse);
+  rpc GetUserById (GetUserByIdRequest) returns (UserResponse);
+}
+
+message ValidateAccessTokenRequest {
+  string access_token = 1;
+}
+
+message ValidateAccessTokenResponse {
+  bool valid = 1;
+  string user_id = 2;
+  string email = 3;
+  string display_name = 4;
+  string role = 5;
+}
+
+message GetUserByDisplayNameRequest {
+  string display_name = 1;
+}
+
+message GetUserByIdRequest {
+  string user_id = 1;
+}
+
+message UserResponse {
+  bool found = 1;
+  string user_id = 2;
+  string email = 3;
+  string display_name = 4;
+  string avatar_url = 5;
+  string role = 6;
+}
+

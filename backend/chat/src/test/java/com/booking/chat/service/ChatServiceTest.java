@@ -11,6 +11,7 @@ import com.booking.chat.entity.Conversation;
 import com.booking.chat.repository.ChatMessageRepository;
 import com.booking.chat.repository.ChatReadRepository;
 import com.booking.chat.repository.ConversationRepository;
+import com.booking.chat.security.IdentityGrpcClient;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +26,7 @@ class ChatServiceTest {
     @Mock private ConversationRepository conversations;
     @Mock private ChatMessageRepository messages;
     @Mock private ChatReadRepository reads;
+    @Mock private IdentityGrpcClient identityClient;
 
     private ChatService service;
     private UUID user;
@@ -33,7 +35,7 @@ class ChatServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ChatService(conversations, messages, reads);
+        service = new ChatService(conversations, messages, reads, identityClient);
         user = UUID.randomUUID();
         other = UUID.randomUUID();
         conversation = new Conversation(user, other, null);
@@ -89,5 +91,29 @@ class ChatServiceTest {
         assertThatThrownBy(() -> service.createConversation(user, user, null))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("different participant");
+    }
+
+    @Test
+    void createsConversationByDisplayNameResolvesUserViaGrpc() {
+        when(identityClient.getUserByDisplayName("Bob"))
+                .thenReturn(Optional.of(new IdentityGrpcClient.UserProfile(other, "bob@test.com", "Bob", null, "CLIENT")));
+        when(conversations.findBetween(user, other, null)).thenReturn(Optional.of(conversation));
+        when(messages.findTopByConversationIdOrderByCreatedAtDesc(conversation.getId()))
+                .thenReturn(Optional.empty());
+
+        var result = service.createConversation(user, null, "Bob", null);
+
+        assertThat(result.id()).isEqualTo(conversation.getId());
+        assertThat(result.peerName()).isEqualTo("Bob");
+    }
+
+    @Test
+    void throwsNotFoundWhenDisplayNameDoesNotExist() {
+        when(identityClient.getUserByDisplayName("NonExistent"))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.createConversation(user, null, "NonExistent", null))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("User with display name 'NonExistent' not found");
     }
 }

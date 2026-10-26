@@ -3,8 +3,10 @@ package com.booking.chat.service;
 import com.booking.chat.dto.ChatDtos;
 import com.booking.chat.entity.*;
 import com.booking.chat.repository.*;
+import com.booking.chat.security.IdentityGrpcClient;
 import java.time.Instant;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,11 +18,23 @@ public class ChatService {
     private final ConversationRepository conversations;
     private final ChatMessageRepository messages;
     private final ChatReadRepository reads;
+    private final IdentityGrpcClient identityClient;
 
-    public ChatService(ConversationRepository conversations, ChatMessageRepository messages, ChatReadRepository reads) {
+    public ChatService(ConversationRepository conversations,
+                       ChatMessageRepository messages,
+                       ChatReadRepository reads) {
+        this(conversations, messages, reads, null);
+    }
+
+    @Autowired
+    public ChatService(ConversationRepository conversations,
+                       ChatMessageRepository messages,
+                       ChatReadRepository reads,
+                       @Autowired(required = false) IdentityGrpcClient identityClient) {
         this.conversations = conversations;
         this.messages = messages;
         this.reads = reads;
+        this.identityClient = identityClient;
     }
 
     @Transactional(readOnly = true)
@@ -28,24 +42,63 @@ public class ChatService {
         var items = conversations.findForUser(user).stream().map(c -> {
             var last = messages.findTopByConversationIdOrderByCreatedAtDesc(c.getId()).orElse(null);
             long unread = calculateUnread(c.getId(), user);
-            return new ChatDtos.Conversation(c.getId(), c.getPropertyId(), "User " + peer(c, user),
-                    null, last == null ? null : last.getBody(), last == null ? null : last.getCreatedAt(), unread);
+            UUID peerId = peer(c, user);
+            var peerProfile = identityClient != null ? identityClient.getUserById(peerId).orElse(null) : null;
+            String peerName = (peerProfile != null && peerProfile.displayName() != null && !peerProfile.displayName().isBlank())
+                    ? peerProfile.displayName()
+                    : "User " + peerId;
+            String peerAvatar = peerProfile != null ? peerProfile.avatarUrl() : null;
+            return new ChatDtos.Conversation(c.getId(), c.getPropertyId(), peerName,
+                    peerAvatar, last == null ? null : last.getBody(), last == null ? null : last.getCreatedAt(), unread);
         }).toList();
         return new ChatDtos.Page<>(items, items.size(), 0, items.size());
     }
 
     @Transactional
     public ChatDtos.Conversation createConversation(UUID user, UUID participant, UUID propertyId) {
-        if (participant == null || participant.equals(user)) {
+        return createConversation(user, participant, null, propertyId);
+    }
+
+    @Transactional
+    public ChatDtos.Conversation createConversation(UUID user, UUID participant, String displayName, UUID propertyId) {
+        UUID targetParticipant = participant;
+        String resolvedPeerName = null;
+        String resolvedAvatarUrl = null;
+
+        if (displayName != null && !displayName.isBlank()) {
+            if (identityClient == null) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Auth identity service unavailable");
+            }
+            var profile = identityClient.getUserByDisplayName(displayName.trim())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                            "User with display name '" + displayName + "' not found"));
+            targetParticipant = profile.id();
+            resolvedPeerName = profile.displayName();
+            resolvedAvatarUrl = profile.avatarUrl();
+        }
+
+        if (targetParticipant == null || targetParticipant.equals(user)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "A conversation requires a different participant");
         }
-        var conversation = conversations.findBetween(user, participant, propertyId)
-                .orElseGet(() -> conversations.save(new Conversation(user, participant, propertyId)));
+
+        final UUID finalParticipant = targetParticipant;
+        var conversation = conversations.findBetween(user, finalParticipant, propertyId)
+                .orElseGet(() -> conversations.save(new Conversation(user, finalParticipant, propertyId)));
         var last = messages.findTopByConversationIdOrderByCreatedAtDesc(conversation.getId()).orElse(null);
         long unread = calculateUnread(conversation.getId(), user);
+
+        if (resolvedPeerName == null) {
+            UUID peerId = peer(conversation, user);
+            var peerProfile = identityClient != null ? identityClient.getUserById(peerId).orElse(null) : null;
+            resolvedPeerName = (peerProfile != null && peerProfile.displayName() != null && !peerProfile.displayName().isBlank())
+                    ? peerProfile.displayName()
+                    : "User " + peerId;
+            resolvedAvatarUrl = peerProfile != null ? peerProfile.avatarUrl() : null;
+        }
+
         return new ChatDtos.Conversation(conversation.getId(), conversation.getPropertyId(),
-                "User " + peer(conversation, user), null,
+                resolvedPeerName, resolvedAvatarUrl,
                 last == null ? null : last.getBody(),
                 last == null ? null : last.getCreatedAt(), unread);
     }
@@ -101,8 +154,8 @@ public class ChatService {
         return messages.countByConversationIdAndSenderIdNot(conversationId, user);
     }
 
-    private String peer(Conversation c, UUID user) {
-        return (user.equals(c.getParticipantOne()) ? c.getParticipantTwo() : c.getParticipantOne()).toString();
+    private UUID peer(Conversation c, UUID user) {
+        return user.equals(c.getParticipantOne()) ? c.getParticipantTwo() : c.getParticipantOne();
     }
 
     public ChatDtos.Message message(ChatMessage m) {

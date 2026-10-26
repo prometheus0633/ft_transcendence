@@ -25,7 +25,7 @@ public class ChatController {
     @PostMapping("/conversations")
     public ChatDtos.Conversation createConversation(
             @RequestBody ChatDtos.CreateConversation request, Authentication auth) {
-        return chat.createConversation(currentUser.id(auth), request.participantId(), request.propertyId());
+        return chat.createConversation(currentUser.id(auth), request.participantId(), request.displayName(), request.propertyId());
     }
 
     @GetMapping("/conversations/{id}/messages")
