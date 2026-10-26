@@ -19,6 +19,7 @@ import com.booking.auth.entity.Role;
 import com.booking.auth.entity.User;
 import com.booking.auth.exception.EmailAlreadyUsedException;
 import com.booking.auth.exception.InvalidCredentialsException;
+import com.booking.auth.exception.InvalidDisplayNameException;
 import com.booking.auth.exception.InvalidTokenException;
 import com.booking.auth.repository.PasswordResetTokenRepository;
 import com.booking.auth.repository.RefreshTokenRepository;
@@ -81,6 +82,17 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.register(
                 new RegisterRequest("User@Example.com", "password123", "User", Role.CLIENT)))
                 .isInstanceOf(EmailAlreadyUsedException.class);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void registerRejectsDisplayNameThatBecomesTooShortAfterTrimming() {
+        when(userRepository.existsByEmailIgnoreCase("new@example.com")).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.register(
+                new RegisterRequest("new@example.com", "password123", "  A  ", Role.CLIENT)))
+                .isInstanceOf(InvalidDisplayNameException.class);
+        verify(userRepository, never()).existsByDisplayNameIgnoreCase(anyString());
         verify(userRepository, never()).save(any());
     }
 

@@ -11,5 +11,9 @@ public final class ChatDtos {
                                String lastMessage, Instant lastMessageAt, long unreadCount) {}
     public record Page<T>(java.util.List<T> items, long total, int page, int pageSize) {}
     public record WsTicket(String ticket, long expiresIn) {}
-    public record CreateConversation(UUID participantId, UUID propertyId) {}
+    public record CreateConversation(UUID participantId, String displayName, UUID propertyId) {
+        public CreateConversation(UUID participantId, UUID propertyId) {
+            this(participantId, null, propertyId);
+        }
+    }
 }

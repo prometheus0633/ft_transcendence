@@ -12,8 +12,10 @@ import com.booking.auth.entity.PasswordResetToken;
 import com.booking.auth.entity.RefreshToken;
 import com.booking.auth.entity.User;
 import com.booking.auth.entity.AuthExchangeCode;
+import com.booking.auth.exception.DisplayNameAlreadyUsedException;
 import com.booking.auth.exception.EmailAlreadyUsedException;
 import com.booking.auth.exception.InvalidCredentialsException;
+import com.booking.auth.exception.InvalidDisplayNameException;
 import com.booking.auth.exception.InvalidTokenException;
 import com.booking.auth.repository.PasswordResetTokenRepository;
 import com.booking.auth.repository.RefreshTokenRepository;
@@ -150,10 +152,17 @@ public class AuthService {
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new EmailAlreadyUsedException();
         }
+        String displayName = request.displayName().trim();
+        if (displayName.length() < 3) {
+            throw new InvalidDisplayNameException();
+        }
+        if (userRepository.existsByDisplayNameIgnoreCase(displayName)) {
+            throw new DisplayNameAlreadyUsedException();
+        }
 
         User user = new User(
                 email,
-                request.displayName().trim(),
+                displayName,
                 passwordEncoder.encode(request.password()),
                 request.role()
         );

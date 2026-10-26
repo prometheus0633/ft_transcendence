@@ -3,6 +3,7 @@ package com.booking.chat.websocket;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 import com.booking.chat.dto.ChatDtos;
@@ -10,6 +11,7 @@ import com.booking.chat.entity.ChatMessage;
 import com.booking.chat.entity.Conversation;
 import com.booking.chat.security.AuthenticatedUser;
 import com.booking.chat.service.ChatService;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.time.Instant;
@@ -19,8 +21,11 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -111,6 +116,69 @@ class ChatWebSocketHandlerTest {
         verify(chat, never()).saveMessage(any(), any(), any(), any());
         verify(sessionSender, never()).sendMessage(any());
         verify(sessionRecipient, never()).sendMessage(any());
+
+        JsonNode error = mapper.readTree(lastSentPayload(sessionStranger));
+        assertThat(error.path("type").asText()).isEqualTo("error");
+        assertThat(error.path("code").asText()).isEqualTo("not_a_participant");
+        verify(sessionStranger, never()).close(any(CloseStatus.class));
+    }
+
+    @Test
+    void malformedJsonReturnsErrorAndKeepsSessionOpen() throws Exception {
+        handler.handleTextMessage(sessionSender, new TextMessage("{not json"));
+
+        JsonNode error = mapper.readTree(lastSentPayload(sessionSender));
+        assertThat(error.path("type").asText()).isEqualTo("error");
+        assertThat(error.path("code").asText()).isEqualTo("invalid_payload");
+        verify(sessionSender, never()).close(any(CloseStatus.class));
+        verify(chat, never()).getConversation(any());
+    }
+
+    @Test
+    void invalidConversationIdReturnsErrorAndKeepsSessionOpen() throws Exception {
+        String payload = "{\"type\":\"message\",\"conversationId\":\"not-a-uuid\",\"body\":\"hi\"}";
+        handler.handleTextMessage(sessionSender, new TextMessage(payload));
+
+        JsonNode error = mapper.readTree(lastSentPayload(sessionSender));
+        assertThat(error.path("code").asText()).isEqualTo("invalid_conversation");
+        verify(sessionSender, never()).close(any(CloseStatus.class));
+    }
+
+    @Test
+    void rejectedMessageBodyReturnsErrorAndKeepsSessionOpen() throws Exception {
+        when(chat.getConversation(conversationId)).thenReturn(conversation);
+        when(chat.saveMessage(eq(conversationId), eq(senderId), eq("   "), isNull()))
+                .thenThrow(new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Message body must contain 1-4000 characters"));
+
+        String payload = "{\"type\":\"message\",\"conversationId\":\"" + conversationId + "\",\"body\":\"   \"}";
+        handler.handleTextMessage(sessionSender, new TextMessage(payload));
+
+        JsonNode error = mapper.readTree(lastSentPayload(sessionSender));
+        assertThat(error.path("type").asText()).isEqualTo("error");
+        assertThat(error.path("code").asText()).isEqualTo("invalid_message");
+        assertThat(error.path("message").asText()).contains("1-4000 characters");
+        verify(sessionSender, never()).close(any(CloseStatus.class));
+    }
+
+    @Test
+    void unknownConversationReturnsErrorAndKeepsSessionOpen() throws Exception {
+        when(chat.getConversation(conversationId))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found"));
+
+        String payload = "{\"type\":\"message\",\"conversationId\":\"" + conversationId + "\",\"body\":\"hi\"}";
+        handler.handleTextMessage(sessionSender, new TextMessage(payload));
+
+        JsonNode error = mapper.readTree(lastSentPayload(sessionSender));
+        assertThat(error.path("code").asText()).isEqualTo("conversation_not_found");
+        verify(sessionSender, never()).close(any(CloseStatus.class));
+    }
+
+    private String lastSentPayload(WebSocketSession session) throws Exception {
+        ArgumentCaptor<TextMessage> captor = ArgumentCaptor.forClass(TextMessage.class);
+        verify(session, atLeastOnce()).sendMessage(captor.capture());
+        var sent = captor.getAllValues();
+        return sent.get(sent.size() - 1).getPayload();
     }
 }
 

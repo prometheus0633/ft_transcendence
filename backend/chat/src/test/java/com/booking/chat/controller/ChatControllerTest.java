@@ -53,11 +53,23 @@ class ChatControllerTest {
         UUID participantId = UUID.randomUUID();
         var created = new ChatDtos.Conversation(UUID.randomUUID(), null, "User " + participantId,
                 null, null, null, 0);
-        when(chat.createConversation(userId, participantId, null)).thenReturn(created);
+        when(chat.createConversation(userId, participantId, null, null)).thenReturn(created);
 
         assertThat(controller.createConversation(
                 new ChatDtos.CreateConversation(participantId, null), authentication)).isSameAs(created);
-        verify(chat).createConversation(userId, participantId, null);
+        verify(chat).createConversation(userId, participantId, null, null);
+    }
+
+    @Test
+    void createsConversationByDisplayNameForAuthenticatedUser() {
+        when(currentUser.id(authentication)).thenReturn(userId);
+        var created = new ChatDtos.Conversation(UUID.randomUUID(), null, "Bob",
+                null, null, null, 0);
+        when(chat.createConversation(userId, null, "Bob", null)).thenReturn(created);
+
+        assertThat(controller.createConversation(
+                new ChatDtos.CreateConversation(null, "Bob", null), authentication)).isSameAs(created);
+        verify(chat).createConversation(userId, null, "Bob", null);
     }
 
     @Test
