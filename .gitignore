@@ -14,7 +14,9 @@ dist/
 **/dist/
 coverage/
 
-backend/auth/target
+# Maven build output
+**/target/
+target/
 
 # Logs
 *.log
