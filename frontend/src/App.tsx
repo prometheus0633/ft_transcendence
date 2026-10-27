@@ -1,22 +1,37 @@
 import { useState } from 'react'
 import { getAccessToken } from './api/client'
 import ClientExplore from './pages/ClientExplore'
+import ForgotPasswordPage from './pages/forgot_password.tsx'
 import LoginPage from './pages/loging.tsx'
 import SignupPage from './pages/sign_up.tsx'
 
 function App() {
   const [showSignup, setShowSignup] = useState(false)
+  const [showForgotPassword, setShowForgotPassword] = useState(false)
   const [isAuthenticated, setIsAuthenticated] = useState(Boolean(getAccessToken()))
 
   if (isAuthenticated) {
     return <ClientExplore />
   }
 
-  return showSignup ? (
-    <SignupPage onBackToLogin={() => setShowSignup(false)} />
-  ) : (
+  if (showSignup) {
+    return <SignupPage onBackToLogin={() => setShowSignup(false)} />
+  }
+
+  if (showForgotPassword) {
+    return <ForgotPasswordPage onBackToLogin={() => setShowForgotPassword(false)} />
+  }
+
+  return (
     <LoginPage
-      onCreateAccount={() => setShowSignup(true)}
+      onCreateAccount={() => {
+        setShowForgotPassword(false)
+        setShowSignup(true)
+      }}
+      onForgotPassword={() => {
+        setShowSignup(false)
+        setShowForgotPassword(true)
+      }}
       onLogin={() => setIsAuthenticated(true)}
     />
   )
