@@ -11,6 +11,10 @@ export type RegisterInput = {
   password: string
 }
 
+export type PasswordResetRequestInput = {
+  email: string
+}
+
 export type AuthUser = {
   id: string | number
   username?: string
@@ -48,4 +52,12 @@ export async function register(input: RegisterInput) {
   })
   storeToken(response)
   return response
+}
+
+export async function requestPasswordReset(input: PasswordResetRequestInput) {
+  return apiRequest<void>('/auth/forgot-password', {
+    method: 'POST',
+    body: input,
+    redirectOnUnauthorized: false,
+  })
 }
