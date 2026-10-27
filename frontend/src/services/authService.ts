@@ -24,11 +24,12 @@ export type AuthUser = {
 export type AuthResponse = {
   token?: string
   access_token?: string
+  accessToken?: string
   user?: AuthUser
 }
 
 function storeToken(response: AuthResponse) {
-  const token = response.token ?? response.access_token
+  const token = response.accessToken ?? response.token ?? response.access_token
   if (token) {
     saveAccessToken(token)
   }
@@ -47,7 +48,14 @@ export async function login(input: LoginInput) {
 export async function register(input: RegisterInput) {
   const response = await apiRequest<AuthResponse>('/auth/register', {
     method: 'POST',
-    body: input,
+    // The auth API contract is { email, password, displayName, role };
+    // public sign-up creates CLIENT accounts only.
+    body: {
+      email: input.email,
+      password: input.password,
+      displayName: input.username,
+      role: 'CLIENT',
+    },
     redirectOnUnauthorized: false,
   })
   storeToken(response)

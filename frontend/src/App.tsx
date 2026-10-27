@@ -5,8 +5,14 @@ import ForgotPasswordPage from './pages/forgot_password.tsx'
 import LoginPage from './pages/loging.tsx'
 import SignupPage from './pages/sign_up.tsx'
 
+// The app is state-driven (no router yet); the initial view derives from the
+// entry URL so /register deep links open the sign-up form.
+function isRegisterEntry() {
+  return window.location.pathname.endsWith('/register')
+}
+
 function App() {
-  const [showSignup, setShowSignup] = useState(false)
+  const [showSignup, setShowSignup] = useState(isRegisterEntry())
   const [showForgotPassword, setShowForgotPassword] = useState(false)
   const [isAuthenticated, setIsAuthenticated] = useState(Boolean(getAccessToken()))
 
