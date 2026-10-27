@@ -12,14 +12,14 @@ services:
     networks:
       - main_network
 
-  # frontend:
-  #   build:
-  #     context: frontend
-  #     dockerfile: Dockerfile
-  #   container_name: frontend_container
-  #   restart: unless-stopped
-  #   networks:
-  #     - main_network
+  frontend:
+    build:
+      context: frontend
+      dockerfile: Dockerfile
+    container_name: frontend_container
+    restart: unless-stopped
+    networks:
+      - main_network
 
   # Authentication & identity service (Spring Boot, port 8081).
   auth:
@@ -28,6 +28,8 @@ services:
       dockerfile: Dockerfile
     container_name: auth_container
     restart: unless-stopped
+    ports:
+      - "8081:8081"
     environment:
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}
@@ -71,6 +73,8 @@ services:
       dockerfile: Dockerfile
     container_name: chat_container
     restart: unless-stopped
+    ports:
+      - "8083:8083"
     environment:
       PORT: 8083
       DB_HOST: ${DB_HOST}
