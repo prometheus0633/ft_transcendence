@@ -1,0 +1,49 @@
+name: Chat CI
+
+on:
+  push:
+    branches:
+      - feat/backend-chat
+      - feat/devops
+    paths:
+      - "backend/chat/**"
+      - ".github/workflows/chat-ci.yml"
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "backend/chat/**"
+      - ".github/workflows/chat-ci.yml"
+
+  workflow_dispatch:
+
+jobs:
+  chat:
+    name: Chat Tests & Build
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: backend/chat
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Run tests
+        run: mvn --batch-mode --no-transfer-progress test
+
+      - name: Build package
+        run: mvn --batch-mode --no-transfer-progress package -DskipTests
+
+      - name: Build Docker image
+        run: docker build -t transcendence-chat .
+
