@@ -17,6 +17,6 @@ COPY --from=build /workspace/target/*.jar app.jar
 RUN chown spring:spring app.jar
 
 USER spring:spring
-EXPOSE 8081
+EXPOSE 8082
 
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
