@@ -1,7 +1,9 @@
 package com.booking.auth.exception;
 
-public class EmailAlreadyUsedException extends RuntimeException {
+import org.springframework.http.HttpStatus;
+
+public class EmailAlreadyUsedException extends ApiException {
     public EmailAlreadyUsedException() {
-        super("Email is already registered");
+        super(HttpStatus.CONFLICT, "EMAIL_IN_USE", "Email is already registered");
     }
 }
