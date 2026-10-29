@@ -1,7 +1,9 @@
 package com.booking.auth.exception;
 
-public class InvalidCredentialsException extends RuntimeException {
+import org.springframework.http.HttpStatus;
+
+public class InvalidCredentialsException extends ApiException {
     public InvalidCredentialsException() {
-        super("Invalid email or password");
+        super(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Invalid email or password");
     }
 }
