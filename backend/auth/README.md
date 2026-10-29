@@ -31,10 +31,75 @@ starts the service with the shared development database.
 
 ## Endpoints
 
-- `POST /api/auth/register` creates a user and returns its public profile.
-- `POST /api/auth/login` verifies credentials and returns the public profile.
+Public (no access token required):
+
+- `POST /api/auth/register` — create a CLIENT account; OWNER accounts require
+  approved onboarding. Returns an
+  access token + public profile and sets the refresh cookie.
+- `POST /api/auth/login` — verify credentials; returns an access token +
+  public profile and sets the refresh cookie.
+- `POST /api/auth/refresh` — rotate the refresh cookie and return a new access
+  token.
+- `POST /api/auth/logout` — revoke the current refresh token and clear the cookie.
+- `POST /api/auth/recovery` — begin password recovery (always `202`, no account
+  enumeration).
+- `POST /api/auth/reset-password` — consume a recovery token and set a new
+  password; revokes existing refresh sessions.
+- `POST /api/auth/reset-password` — consume a reset token and set a new
+  password; invalidates all refresh tokens for the account.
+
+Authenticated (require `Authorization: Bearer <access token>`):
+
+- `GET /api/users/me` — current user's profile.
+- `PATCH /api/users/me` — update `displayName` / `avatarUrl`.
+- `PUT /api/users/me/password` — change password (verifies the current one).
+  Changing the password revokes all refresh tokens.
+
 - `GET /actuator/health` reports service health.
 
-Passwords are stored as BCrypt hashes and are never included in API responses.
-Token/session issuance will be added when the authentication contract is
-defined.
+Google sign-in is available at `GET /api/auth/google/authorize`; the backend
+callback redirects to the frontend with a short-lived one-time code (never a
+JWT). Exchange it with `POST /api/auth/google/exchange` and
+`{"code":"..."}` to receive the normal response and refresh cookie. Configure
+`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as deployment secrets and
+register `https://<auth-host>/login/oauth2/code/google` with Google. Verified
+accounts match by immutable subject or link by verified email. Codes are
+SHA-256 hashed, expire after two minutes, and are single-use.
+
+## Tokens
+
+- Access tokens are stateless HS256 JWTs (subject = user id; `email` and `role`
+  claims). Lifetime is configured by `auth.access-ttl-seconds` (default 15 min).
+- Refresh tokens are opaque random values delivered as an httpOnly, SameSite
+  cookie. Only their SHA-256 hash is stored, and they are **rotated** on every
+  refresh — the presented token is revoked and a new one issued.
+- Passwords are stored as BCrypt hashes and are never included in API responses.
+- Recovery tokens are single-use, expire after one hour, and are delivered
+  through the configured SMTP server without being logged.
+
+## Configuration
+
+`auth.*` settings (see `application.yml`) are environment-overridable:
+`AUTH_JWT_SECRET` (required in real deployments, min 32 bytes), `AUTH_JWT_ISSUER`,
+`AUTH_ACCESS_TTL_SECONDS`, `AUTH_REFRESH_TTL_SECONDS`,
+`AUTH_REFRESH_COOKIE_NAME`, `AUTH_REFRESH_COOKIE_SECURE`,
+`AUTH_REFRESH_COOKIE_PATH`, `AUTH_SMTP_ENABLED`, `AUTH_SMTP_FROM`, and
+`AUTH_PASSWORD_RESET_URL`.
+
+Gmail OAuth2 delivery uses `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and
+`GOOGLE_REFRESH_TOKEN`. These credentials must be supplied through deployment
+secrets and must not be committed to source control.
+
+## Database
+
+The service owns three tables, created by Flyway migrations under
+`src/main/resources/db/migration` (applied automatically at startup):
+
+- `users` — accounts (UUID id, case-insensitive unique email, nullable unique
+  Google subject, role, bcrypt hash).
+- `refresh_tokens` — rotating refresh tokens (hashed, revocable).
+- `password_reset_tokens` — single-use reset tokens (hashed).
+- `auth_exchange_codes` — short-lived, single-use OAuth handoffs (hashed).
+
+Hibernate runs in `validate` mode: Flyway is the single source of truth for the
+schema. Requires PostgreSQL (uses `gen_random_uuid()`, built into PostgreSQL 13+).
