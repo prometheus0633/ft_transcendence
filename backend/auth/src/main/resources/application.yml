@@ -17,6 +17,9 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    table: auth_flyway_schema_history
+    baseline-on-migrate: true
+    baseline-version: 0
   security:
     oauth2:
       client:
