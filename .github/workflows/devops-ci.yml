@@ -1,0 +1,768 @@
+name: DevOps CI
+
+# Verifies the infrastructure and observability stack end to end.
+#
+#   1. validate     - Compose model, Prometheus/Alertmanager config, dashboards,
+#                     status page checks and backup/restore scripts
+#   2. monitoring   - boots Prometheus/Grafana/Alertmanager/exporters and checks them
+#   3. applications - boots auth + chat and checks Actuator scraping and gateway exposure
+#   4. reliability  - boots the whole stack, requires every healthcheck to pass,
+#                     exercises the status page (up, outage, recovery) and runs a
+#                     real backup -> destroy -> restore drill plus a corruption test
+#
+# Prometheus, Alertmanager, Grafana and the exporters publish no host ports, so
+# runtime checks either run inside a container (`docker compose exec`) or go
+# through the TLS gateway the same way a user would.
+
+on:
+  push:
+    branches:
+      - main
+      - feat/devops
+    paths:
+      - "infrastructure/**"
+      - "backend/**"
+      - "docker-compose*.yml"
+      - ".env.example"
+      - ".github/workflows/devops-ci.yml"
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "infrastructure/**"
+      - "backend/**"
+      - "docker-compose*.yml"
+      - ".env.example"
+      - ".github/workflows/devops-ci.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devops-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Static configuration checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Prepare ephemeral environment file
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          # Never use the example credential, and never persist a real one.
+          password="ci-grafana-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          sed -i "s|^GRAFANA_ADMIN_PASSWORD=.*|GRAFANA_ADMIN_PASSWORD=${password}|" .env
+          {
+            echo "GRAFANA_ADMIN_PASSWORD=${password}"
+            echo "GRAFANA_ADMIN_USER=$(sed -n 's/^GRAFANA_ADMIN_USER=//p' .env)"
+          } >> "$GITHUB_ENV"
+
+      - name: Reject a tracked environment file
+        run: |
+          set -euo pipefail
+          if git ls-files --error-unmatch .env >/dev/null 2>&1; then
+            echo "::error::.env is tracked by Git; remove it from the index and rotate its secrets."
+            exit 1
+          fi
+          echo ".env is not tracked"
+
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+
+      - name: Export normalised Compose model
+        run: docker compose config --format json > "$RUNNER_TEMP/compose.json"
+
+      - name: Check image pinning
+        run: |
+          set -euo pipefail
+          while read -r service image; do
+            tag="${image##*:}"
+            if [ "$tag" = "$image" ] || [ "$tag" = "latest" ]; then
+              echo "::error::$service uses an unpinned image ($image); pin a version tag."
+              exit 1
+            fi
+            echo "OK   $service uses $image"
+          done < <(jq -r '.services | to_entries[] | select(.value.image) | "\(.key) \(.value.image)"' "$RUNNER_TEMP/compose.json")
+
+      - name: Check port exposure
+        run: |
+          set -euo pipefail
+          for service in prometheus alertmanager alert_sink grafana postgres_exporter node_exporter cadvisor postgres; do
+            ports="$(jq -r --arg service "$service" '(.services[$service].ports // []) | length' "$RUNNER_TEMP/compose.json")"
+            if [ "$ports" != "0" ]; then
+              echo "::error::$service publishes a host port; monitoring traffic must stay on main_network."
+              exit 1
+            fi
+            echo "OK   $service publishes no host port"
+          done
+
+          # Spring management endpoints must stay inside the compose network too.
+          while read -r service port; do
+            mapped="$(jq -r --arg service "$service" --arg port "$port" \
+              '[.services[$service].ports[]? | select((.target | tostring) == $port or (.published | tostring) == $port)] | length' \
+              "$RUNNER_TEMP/compose.json")"
+            if [ "$mapped" != "0" ]; then
+              echo "::error::$service publishes its management port $port."
+              exit 1
+            fi
+            echo "OK   $service keeps management port $port internal"
+          done < <(jq -r '.services | to_entries[] | select(.value.environment.MANAGEMENT_PORT) | "\(.key) \(.value.environment.MANAGEMENT_PORT)"' "$RUNNER_TEMP/compose.json")
+
+      - name: Check persistent storage configuration
+        run: |
+          set -euo pipefail
+          jq -e '.services.prometheus.volumes | map(.source) | index("prometheus_data")' "$RUNNER_TEMP/compose.json" >/dev/null
+          jq -e '.services.grafana.volumes | map(.source) | index("grafana_data")' "$RUNNER_TEMP/compose.json" >/dev/null
+          jq -e '.services.alertmanager.volumes | map(.source) | index("alertmanager_data")' "$RUNNER_TEMP/compose.json" >/dev/null
+          jq -e '.services.grafana.volumes | map(.target) | index("/etc/grafana/provisioning")' "$RUNNER_TEMP/compose.json" >/dev/null
+          jq -e '.services.grafana.volumes | map(.target) | index("/var/lib/grafana/dashboards")' "$RUNNER_TEMP/compose.json" >/dev/null
+          jq -e '.services.prometheus.command | join(" ") | test("--storage.tsdb.retention.time=")' "$RUNNER_TEMP/compose.json" >/dev/null
+          echo "Persistent volumes, provisioning mounts and retention are configured"
+
+      - name: Validate Prometheus configuration and alert rules
+        run: |
+          set -euo pipefail
+          prom_image="$(jq -r '.services.prometheus.image' "$RUNNER_TEMP/compose.json")"
+          docker run --rm --entrypoint promtool \
+            -v "$PWD/infrastructure/monitoring/prometheus:/etc/prometheus:ro" \
+            "$prom_image" check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint promtool \
+            -v "$PWD/infrastructure/monitoring/prometheus:/etc/prometheus:ro" \
+            "$prom_image" check rules /etc/prometheus/alerts.yml
+
+      - name: Validate Alertmanager configuration
+        run: |
+          set -euo pipefail
+          alertmanager_image="$(jq -r '.services.alertmanager.image' "$RUNNER_TEMP/compose.json")"
+          docker run --rm --entrypoint amtool \
+            -v "$PWD/infrastructure/monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro" \
+            "$alertmanager_image" check-config /etc/alertmanager/alertmanager.yml
+
+      - name: Check alert rules cover every scrape job
+        run: |
+          set -euo pipefail
+          jobs="$(grep -oE '^[[:space:]]+- job_name:[[:space:]]+[^[:space:]]+' infrastructure/monitoring/prometheus/prometheus.yml | awk '{print $3}' | sort)"
+          # Only the CriticalTargetDown expression lists all jobs; the application
+          # rules intentionally match every spring-* job.
+          covered="$(awk '/alert: CriticalTargetDown/{found=1} found && /job=~/{print; exit}' \
+            infrastructure/monitoring/prometheus/alerts.yml \
+            | grep -oE 'job=~"[^"]+"' | sed -E 's/job=~"([^"]+)"/\1/' | tr '|' '\n' | sort)"
+          if [ "$jobs" != "$covered" ]; then
+            echo "::error::CriticalTargetDown does not cover exactly the configured scrape jobs"
+            diff <(echo "$jobs") <(echo "$covered") || true
+            exit 1
+          fi
+          echo "CriticalTargetDown covers: $(echo "$jobs" | tr '\n' ' ')"
+
+      - name: Validate dashboard JSON
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(infrastructure/monitoring/grafana/dashboards/*.json)
+          if [ "${#files[@]}" -lt 4 ]; then
+            echo "::error::expected at least four provisioned dashboards, found ${#files[@]}"
+            exit 1
+          fi
+
+          for file in "${files[@]}"; do
+            jq -e '.uid and .title and .description and ((.panels | length) > 0)' "$file" >/dev/null
+            if jq -e '[.panels[] | select((.targets // []) | length == 0)] | length > 0' "$file" >/dev/null; then
+              echo "::error::$file has a panel without a query"
+              exit 1
+            fi
+            if jq -e '[.panels[].datasource? | select(. != null) | select(.uid != "prometheus")] | length > 0' "$file" >/dev/null; then
+              echo "::error::$file uses a data source other than the provisioned 'prometheus'"
+              exit 1
+            fi
+            echo "OK   $(basename "$file"): $(jq -r '.title' "$file")"
+          done
+
+          duplicates="$(for file in "${files[@]}"; do jq -r '.uid' "$file"; done | sort | uniq -d)"
+          if [ -n "$duplicates" ]; then
+            echo "::error::duplicate dashboard uid(s): $duplicates"
+            exit 1
+          fi
+
+      - name: Validate status page and backup tooling
+        run: |
+          set -euo pipefail
+          jq -e '(.groups | length > 0) and ([.groups[].checks[] | select((.name | length) == 0)] | length == 0)' \
+            infrastructure/status-page/targets.json >/dev/null
+          jq -e '[.groups[].checks[] | .type] | all(. == "http" or . == "tcp" or . == "file_age")' \
+            infrastructure/status-page/targets.json >/dev/null
+          python3 -c 'compile(open("infrastructure/status-page/app.py").read(), "app.py", "exec")'
+          sh -n infrastructure/backup/backup.sh
+          sh -n infrastructure/backup/restore.sh
+          # The status page must read backups read-only, and the sidecar must see
+          # the state it archives.
+          jq -e '.services.status_page.volumes[] | select(.target == "/backups" and .read_only == true)' \
+            "$RUNNER_TEMP/compose.json" >/dev/null
+          jq -e '.services.backup.volumes | map(.source) | index("grafana_data")' "$RUNNER_TEMP/compose.json" >/dev/null
+          jq -e '.services.backup.volumes | map(.source) | index("alertmanager_data")' "$RUNNER_TEMP/compose.json" >/dev/null
+          jq -e '.services.backup.healthcheck' "$RUNNER_TEMP/compose.json" >/dev/null
+
+          # Neither operations service may publish a host port.
+          jq -e '((.services.status_page.ports // []) | length) + ((.services.backup.ports // []) | length) == 0' \
+            "$RUNNER_TEMP/compose.json" >/dev/null
+          # Every service must report a real health state, not just "Up".
+          jq -e '[.services[] | select((.healthcheck // null) == null)] | length == 0' \
+            "$RUNNER_TEMP/compose.json" >/dev/null
+          # The gateway must expose the liveness probe and the status page route.
+          grep -q 'location = /healthz' infrastructure/nginx/nginx.conf
+          grep -q 'location /status/' infrastructure/nginx/nginx.conf
+          echo "status page, backup and gateway wiring valid"
+
+  monitoring:
+    name: Monitoring stack integration
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Prepare ephemeral environment file
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          password="ci-grafana-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          sed -i "s|^GRAFANA_ADMIN_PASSWORD=.*|GRAFANA_ADMIN_PASSWORD=${password}|" .env
+          {
+            echo "GRAFANA_ADMIN_PASSWORD=${password}"
+            echo "GRAFANA_ADMIN_USER=$(sed -n 's/^GRAFANA_ADMIN_USER=//p' .env)"
+          } >> "$GITHUB_ENV"
+
+      - name: Start monitoring stack and gateway
+        run: |
+          docker compose up -d --build --wait --wait-timeout 240 \
+            postgres nginx prometheus alertmanager alert_sink \
+            node_exporter cadvisor postgres_exporter grafana
+
+      - name: Verify every infrastructure scrape target is UP
+        run: |
+          set -euo pipefail
+          # auth/chat are covered by the applications job, so ignore spring jobs here.
+          for attempt in $(seq 1 24); do
+            targets="$(docker compose exec -T prometheus wget -qO- http://127.0.0.1:9090/api/v1/targets)"
+            down="$(echo "$targets" | jq -r '[.data.activeTargets[] | select(.labels.job | startswith("spring-") | not) | select(.health != "up") | "\(.labels.job) \(.scrapeUrl) \(.lastError)"] | join("\n")')"
+            if [ -z "$down" ]; then
+              break
+            fi
+            echo "attempt $attempt: waiting for targets"
+            echo "$down"
+            sleep 5
+          done
+
+          echo "$targets" | jq -r '.data.activeTargets[] | select(.labels.job | startswith("spring-") | not) | "\(.labels.job)\t\(.health)"'
+          count="$(echo "$targets" | jq '[.data.activeTargets[] | select(.labels.job | startswith("spring-") | not)] | length')"
+          if [ -n "$down" ] || [ "$count" -lt 5 ]; then
+            echo "::error::expected at least 5 infrastructure targets, all UP (got $count)"
+            exit 1
+          fi
+
+      - name: Verify required metrics exist
+        run: |
+          set -euo pipefail
+          for query in up pg_up node_memory_MemTotal_bytes node_filesystem_avail_bytes container_memory_working_set_bytes; do
+            result="$(docker compose exec -T prometheus wget -qO- "http://127.0.0.1:9090/api/v1/query?query=${query}")"
+            if ! echo "$result" | jq -e '.data.result | length > 0' >/dev/null; then
+              echo "::error::metric $query returns no series"
+              exit 1
+            fi
+            echo "OK   $query"
+          done
+
+      - name: Verify Grafana data source and dashboards through the gateway
+        run: |
+          set -euo pipefail
+          base="https://localhost:4430/grafana"
+          auth="${GRAFANA_ADMIN_USER}:${GRAFANA_ADMIN_PASSWORD}"
+
+          curl -ksf "$base/api/health" | jq -e '.database == "ok"' >/dev/null
+          echo "Grafana health is ok through the gateway"
+
+          # Anonymous access must be refused; Grafana is not a public dashboard.
+          code="$(curl -ks -o /dev/null -w '%{http_code}' "$base/api/search")"
+          case "$code" in
+            401|403) echo "Anonymous API access rejected ($code)" ;;
+            *) echo "::error::Grafana allows anonymous API access (HTTP $code)"; exit 1 ;;
+          esac
+
+          dashboards="$(curl -ks -u "$auth" "$base/api/search?type=dash-db")"
+          for uid in ft-infrastructure ft-containers ft-app-services ft-postgresql ft-alerts; do
+            if ! echo "$dashboards" | jq -e --arg uid "$uid" 'any(.[]; .uid == $uid)' >/dev/null; then
+              echo "::error::dashboard $uid is not provisioned"
+              exit 1
+            fi
+            echo "OK   dashboard $uid provisioned"
+          done
+
+          curl -ks -u "$auth" "$base/api/datasources/uid/prometheus" \
+            | jq -e '.type == "prometheus" and (.url | endswith("prometheus:9090"))' >/dev/null
+          echo "Prometheus data source points at the internal address"
+
+          # Query Prometheus through Grafana's own data source proxy.
+          curl -ks -u "$auth" "$base/api/datasources/proxy/uid/prometheus/api/v1/query?query=up" \
+            | jq -e '.data.result | length > 0' >/dev/null
+          echo "Grafana can query Prometheus"
+
+      - name: Verify monitoring services are not publicly exposed
+        run: |
+          set -euo pipefail
+          for path in /prometheus/-/healthy /prometheus/api/v1/targets; do
+            code="$(curl -ks -o /dev/null -w '%{http_code}' "https://localhost:4430$path")"
+            if [ "$code" = "200" ]; then
+              echo "::error::$path is reachable through the public gateway"
+              exit 1
+            fi
+            echo "OK   $path is not routed (HTTP $code)"
+          done
+
+          for port in 9090 9093 3000 9100 8080 9187; do
+            if curl -fsS --max-time 2 "http://127.0.0.1:$port/" >/dev/null 2>&1; then
+              echo "::error::port $port is published on the host"
+              exit 1
+            fi
+            echo "OK   port $port is not published"
+          done
+
+      - name: Verify Alertmanager delivery to the alert sink
+        run: |
+          set -euo pipefail
+          starts_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          post_alert() {
+            docker compose exec -T alertmanager wget -qO- \
+              --header='Content-Type: application/json' \
+              --post-data="$1" \
+              http://127.0.0.1:9093/api/v2/alerts >/dev/null
+          }
+
+          post_alert "[{\"labels\":{\"alertname\":\"CiSinkSelfTest\",\"severity\":\"info\"},\"annotations\":{\"summary\":\"CI delivery test\"},\"startsAt\":\"${starts_at}\"}]"
+
+          # Alertmanager holds the first notification for group_wait (30s).
+          delivered=0
+          for _ in $(seq 1 24); do
+            if docker compose logs --no-log-prefix alert_sink 2>/dev/null | grep -q 'status=firing alertname=CiSinkSelfTest'; then
+              delivered=1
+              break
+            fi
+            sleep 5
+          done
+          if [ "$delivered" -ne 1 ]; then
+            echo "::error::Alertmanager accepted the alert but the sink received nothing"
+            docker compose logs --tail=50 alertmanager alert_sink
+            exit 1
+          fi
+          echo "Firing notification delivered"
+
+          post_alert "[{\"labels\":{\"alertname\":\"CiSinkSelfTest\",\"severity\":\"info\"},\"annotations\":{\"summary\":\"CI delivery test\"},\"startsAt\":\"${starts_at}\",\"endsAt\":\"${starts_at}\"}]"
+
+          resolved=0
+          for _ in $(seq 1 36); do
+            if docker compose logs --no-log-prefix alert_sink 2>/dev/null | grep -q 'status=resolved alertname=CiSinkSelfTest'; then
+              resolved=1
+              break
+            fi
+            sleep 5
+          done
+          if [ "$resolved" -ne 1 ]; then
+            echo "::error::Resolved notification was not delivered"
+            docker compose logs --tail=50 alertmanager alert_sink
+            exit 1
+          fi
+          echo "Resolved notification delivered"
+
+      - name: Verify a real alert rule fires and resolves
+        run: |
+          set -euo pipefail
+
+          # auth/chat are not running in this job, so CriticalTargetDown is
+          # already firing for them. Match the cadvisor instance specifically.
+          echo "Stopping cadvisor to break a critical scrape target"
+          docker compose stop cadvisor
+
+          fired=0
+          for _ in $(seq 1 60); do
+            if docker compose logs --no-log-prefix alert_sink 2>/dev/null \
+              | grep -Eq 'status=firing alertname=CriticalTargetDown .*service=cadvisor'; then
+              fired=1
+              break
+            fi
+            sleep 5
+          done
+          if [ "$fired" -ne 1 ]; then
+            echo "::error::CriticalTargetDown for cadvisor did not fire within 5 minutes"
+            docker compose exec -T prometheus wget -qO- http://127.0.0.1:9090/api/v1/rules || true
+            docker compose logs --tail=50 alertmanager alert_sink
+            exit 1
+          fi
+          echo "CriticalTargetDown for cadvisor fired and reached the sink"
+
+          echo "Restarting cadvisor to resolve the alert"
+          docker compose start cadvisor
+
+          resolved=0
+          for _ in $(seq 1 48); do
+            if docker compose logs --no-log-prefix alert_sink 2>/dev/null \
+              | grep -Eq 'status=resolved alertname=CriticalTargetDown .*service=cadvisor'; then
+              resolved=1
+              break
+            fi
+            sleep 5
+          done
+          if [ "$resolved" -ne 1 ]; then
+            echo "::error::CriticalTargetDown for cadvisor did not resolve within 4 minutes"
+            docker compose logs --tail=50 alertmanager alert_sink
+            exit 1
+          fi
+          echo "CriticalTargetDown for cadvisor resolved"
+
+      - name: Collect diagnostics on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          echo "=== Prometheus targets ==="
+          docker compose exec -T prometheus wget -qO- http://127.0.0.1:9090/api/v1/targets || true
+          echo "=== Logs ==="
+          docker compose logs --tail=80 prometheus alertmanager alert_sink grafana node_exporter cadvisor postgres_exporter nginx postgres || true
+
+      - name: Tear down stack
+        if: always()
+        run: docker compose down -v --remove-orphans
+
+  applications:
+    name: Application services and Actuator scraping
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Prepare ephemeral environment file
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          password="ci-grafana-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          sed -i "s|^GRAFANA_ADMIN_PASSWORD=.*|GRAFANA_ADMIN_PASSWORD=${password}|" .env
+          echo "GRAFANA_ADMIN_PASSWORD=${password}" >> "$GITHUB_ENV"
+
+      - name: Build application images
+        run: docker compose build auth chat nginx
+
+      - name: Start database, services, gateway and Prometheus
+        run: docker compose up -d --wait --wait-timeout 300 postgres auth chat nginx prometheus
+
+      - name: Generate traffic through the gateway and the services
+        run: |
+          set -euo pipefail
+
+          login_code="$(curl -ks -o /dev/null -w '%{http_code}' -X POST \
+            https://localhost:4430/api/v1/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"ci-probe@example.com","password":"wrong-password"}')"
+          echo "auth /login through the gateway -> HTTP $login_code"
+          case "$login_code" in
+            400|401|403) ;;
+            *) echo "::error::auth is not reachable through the gateway (HTTP $login_code)"; exit 1 ;;
+          esac
+
+          chat_code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8083/api/v1/conversations || true)"
+          echo "chat unauthenticated request -> HTTP $chat_code"
+          case "$chat_code" in
+            401|403) ;;
+            *) echo "::error::chat did not reject an unauthenticated request (HTTP $chat_code)"; exit 1 ;;
+          esac
+
+      - name: Verify Spring Boot targets and HTTP metrics
+        run: |
+          set -euo pipefail
+          spring_up() {
+            docker compose exec -T prometheus wget -qO- http://127.0.0.1:9090/api/v1/targets \
+              | jq -e '[.data.activeTargets[] | select(.labels.job | startswith("spring-"))] as $targets
+                       | ($targets | length) > 0 and all($targets[]; .health == "up")' >/dev/null
+          }
+          spring_metric() {
+            docker compose exec -T prometheus wget -qO- "http://127.0.0.1:9090/api/v1/query?query=$1" \
+              | jq -e '[.data.result[] | select(.metric.job | startswith("spring-"))] | length > 0' >/dev/null
+          }
+
+          # Micrometer registers http_server_requests_* on the first instrumented
+          # request, so allow a few scrapes before asserting the series exist.
+          for attempt in $(seq 1 24); do
+            if spring_up; then break; fi
+            echo "attempt $attempt: waiting for spring scrape targets"
+            sleep 5
+          done
+          spring_up
+          echo "All Spring Boot scrape targets are UP"
+
+          for query in up http_server_requests_seconds_count jvm_memory_used_bytes hikaricp_connections_active; do
+            for attempt in $(seq 1 12); do
+              if spring_metric "$query"; then break; fi
+              sleep 5
+            done
+            spring_metric "$query"
+            echo "OK   $query"
+          done
+
+      - name: Verify management endpoints are not publicly reachable
+        run: |
+          set -euo pipefail
+          for path in /actuator/prometheus /api/v1/auth/actuator/prometheus; do
+            code="$(curl -ks -o /dev/null -w '%{http_code}' "https://localhost:4430$path")"
+            if [ "$code" = "200" ]; then
+              echo "::error::$path is exposed through the public gateway"
+              exit 1
+            fi
+            echo "OK   $path is not exposed (HTTP $code)"
+          done
+
+          if curl -fsS --max-time 2 http://127.0.0.1:9001/actuator/health >/dev/null 2>&1; then
+            echo "::error::management port 9001 is published on the host"
+            exit 1
+          fi
+          echo "Management port 9001 is internal only"
+
+      - name: Collect diagnostics on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=100 auth chat postgres nginx prometheus || true
+
+      - name: Tear down stack
+        if: always()
+        run: docker compose down -v --remove-orphans
+
+  reliability:
+    name: Health checks, status page and disaster recovery
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Prepare ephemeral environment file
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          password="ci-grafana-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          sed -i "s|^GRAFANA_ADMIN_PASSWORD=.*|GRAFANA_ADMIN_PASSWORD=${password}|" .env
+          echo "GRAFANA_ADMIN_PASSWORD=${password}" >> "$GITHUB_ENV"
+
+      - name: Build the stack
+        run: docker compose build auth chat nginx status_page backup
+
+      - name: Start the whole stack and require every healthcheck to pass
+        run: |
+          set -euo pipefail
+          docker compose up -d --wait --wait-timeout 480
+          services="$(docker compose ps --format json | jq -s '.')"
+          echo "$services" | jq -r '.[] | "\(.Service)\t\(.Health)\t\(.Status)"'
+          echo "$services" | jq -e 'length >= 13 and all(.[]; .Health == "healthy")' >/dev/null
+          echo "All $(echo "$services" | jq 'length') services are healthy"
+
+      - name: Verify the gateway liveness endpoint and the status page
+        run: |
+          set -euo pipefail
+          code="$(curl -ks -o /dev/null -w '%{http_code}' https://localhost:4430/healthz)"
+          if [ "$code" != "200" ]; then
+            echo "::error::gateway /healthz returned $code"
+            exit 1
+          fi
+          echo "/healthz -> 200"
+
+          redirect="$(curl -ks -o /dev/null -w '%{http_code} %{redirect_url}' https://localhost:4430/status)"
+          echo "/status -> $redirect"
+          case "$redirect" in
+            301*https://localhost:4430/status/) echo "/status redirects to /status/" ;;
+            *) echo "::error::/status did not redirect to /status/"; exit 1 ;;
+          esac
+          curl -ksf -o /dev/null https://localhost:4430/status/
+          echo "HTML page is served"
+
+          body=""
+          for attempt in $(seq 1 36); do
+            body="$(curl -ks https://localhost:4430/status/api/status)"
+            if echo "$body" | jq -e '.overall == "operational"' >/dev/null 2>&1; then break; fi
+            echo "attempt $attempt: waiting for all components to report up"
+            sleep 5
+          done
+          echo "$body" | jq -e '.overall == "operational"' >/dev/null
+          echo "$body" | jq -e '[.checks[] | select(.status != "up")] | length == 0' >/dev/null
+          echo "$body" | jq -e '(.checks | length) >= 8' >/dev/null
+          echo "$body" | jq -r '.checks[] | "\(.name)\t\(.status)\t\(.detail)"'
+
+          # Every documented dependency must be covered, not just the easy ones.
+          for expected in 'API gateway' 'Auth service' 'Chat service' 'PostgreSQL' 'Prometheus' 'Alertmanager' 'Grafana' 'Database backups'; do
+            if ! echo "$body" | jq -e --arg name "$expected" 'any(.checks[]; .name == $name)' >/dev/null; then
+              echo "::error::status page does not check '$expected'"
+              exit 1
+            fi
+          done
+
+      - name: Verify an automated backup is complete and self-consistent
+        run: |
+          set -euo pipefail
+          docker compose run --rm backup --once
+          test -d backups/latest
+          ( cd backups/latest && sha256sum -c SHA256SUMS )
+          jq -e '.status == "ok" and ((.files | length) >= 3)' backups/latest/manifest.json >/dev/null
+          jq -e '[.files[].path] | (index("postgres.dump") != null) and (index("grafana.db") != null)' \
+            backups/latest/manifest.json >/dev/null
+          test -s backups/latest/postgres.toc
+          grep -q 'TABLE' backups/latest/postgres.toc
+          echo "Backup bundle verified: $(ls backups/latest | tr '\n' ' ')"
+
+          # The status page must see the fresh backup, not a stale marker.
+          backup_state="$(curl -ks https://localhost:4430/status/api/status \
+            | jq -r '.checks[] | select(.name == "Database backups") | .status')"
+          if [ "$backup_state" != "up" ]; then
+            echo "::error::status page reports backups as '$backup_state' after a fresh backup"
+            exit 1
+          fi
+          echo "Status page sees the new backup"
+
+      - name: Verify the status page detects an outage and recovers
+        run: |
+          set -euo pipefail
+          docker compose stop chat
+
+          seen=0
+          for attempt in $(seq 1 24); do
+            body="$(curl -ks https://localhost:4430/status/api/status)"
+            if echo "$body" | jq -e '.overall == "degraded" and (any(.checks[]; .name == "Chat service" and .status == "down"))' >/dev/null; then
+              seen=1
+              break
+            fi
+            echo "attempt $attempt: waiting for the outage to be reported"
+            sleep 5
+          done
+          if [ "$seen" -ne 1 ]; then
+            echo "::error::status page did not report the chat service as down"
+            curl -ks https://localhost:4430/status/api/status || true
+            exit 1
+          fi
+          echo "$body" | jq -r '.checks[] | select(.name == "Chat service") | "chat: \(.status) (\(.detail))"'
+
+          docker compose start chat
+          recovered=0
+          for attempt in $(seq 1 48); do
+            if curl -ks https://localhost:4430/status/api/status | jq -e '.overall == "operational"' >/dev/null; then
+              recovered=1
+              break
+            fi
+            echo "attempt $attempt: waiting for recovery"
+            sleep 5
+          done
+          if [ "$recovered" -ne 1 ]; then
+            echo "::error::status page did not return to operational after chat restarted"
+            curl -ks https://localhost:4430/status/api/status || true
+            exit 1
+          fi
+          echo "Status page recovered to operational"
+
+      - name: Restore drill - back up, destroy, restore, verify
+        run: |
+          set -euo pipefail
+          psql_exec() {
+            docker compose exec -T postgres sh -c "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" $1"
+          }
+
+          psql_exec "-c \"CREATE TABLE ci_drill_marker (id int primary key, note text); INSERT INTO ci_drill_marker VALUES (1, 'before-restore');\""
+          docker compose run --rm backup --once
+
+          echo "Simulating the disaster: stop the writers, drop the table"
+          docker compose stop auth chat
+          psql_exec "-c \"DROP TABLE ci_drill_marker;\""
+
+          set +e
+          docker compose run --rm --entrypoint restore.sh backup /backups/latest > /tmp/restore-guard.log 2>&1
+          guard=$?
+          set -e
+          if [ "$guard" -ne 3 ]; then
+            echo "::error::restore without --yes exited $guard (expected 3)"
+            cat /tmp/restore-guard.log
+            exit 1
+          fi
+          echo "Restore refused to run without --yes (exit 3)"
+
+          docker compose run --rm --entrypoint restore.sh backup /backups/latest --yes
+          row="$(psql_exec "-tAc \"SELECT note FROM ci_drill_marker WHERE id = 1;\"" | tr -d '[:space:]')"
+          if [ "$row" != "before-restore" ]; then
+            echo "::error::restored row is '$row' (expected 'before-restore')"
+            exit 1
+          fi
+          echo "Restored row: $row"
+
+          psql_exec "-c \"DROP TABLE ci_drill_marker;\""
+          docker compose start auth chat
+
+          recovered=0
+          for attempt in $(seq 1 48); do
+            if curl -ks https://localhost:4430/status/api/status | jq -e '.overall == "operational"' >/dev/null; then
+              recovered=1
+              break
+            fi
+            echo "attempt $attempt: waiting for the stack to recover after the restore"
+            sleep 5
+          done
+          if [ "$recovered" -ne 1 ]; then
+            echo "::error::stack did not recover after the restore"
+            exit 1
+          fi
+          echo "Stack recovered after the restore"
+
+      - name: Reject a corrupted backup bundle
+        run: |
+          set -euo pipefail
+          # cp -aL: /backups/latest is a symlink, and appending through a copied
+          # symlink would corrupt the real bundle instead of a copy.
+          docker compose run --rm --entrypoint sh backup -c \
+            'cp -aL /backups/latest /backups/tampercheck && printf corrupted >> /backups/tampercheck/postgres.dump'
+
+          set +e
+          docker compose run --rm --entrypoint restore.sh backup /backups/tampercheck --yes > /tmp/restore-tamper.log 2>&1
+          code=$?
+          set -e
+          docker compose run --rm --entrypoint sh backup -c 'rm -rf /backups/tampercheck'
+
+          if [ "$code" -eq 0 ]; then
+            echo "::error::restore accepted a corrupted bundle"
+            cat /tmp/restore-tamper.log
+            exit 1
+          fi
+          if ! grep -q 'checksum verification FAILED' /tmp/restore-tamper.log; then
+            echo "::error::restore failed for the wrong reason"
+            cat /tmp/restore-tamper.log
+            exit 1
+          fi
+          echo "Corrupted bundle rejected with exit $code"
+
+      - name: Collect diagnostics on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=80 status_page backup auth chat nginx postgres || true
+          ls -la backups backups/state 2>/dev/null || true
+          cat backups/state/last_error 2>/dev/null || true
+
+      - name: Tear down stack
+        if: always()
+        run: |
+          docker compose down -v --remove-orphans
+          rm -rf backups/20* backups/latest backups/state

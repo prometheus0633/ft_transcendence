@@ -1,6 +1,6 @@
 services:
-  # Public TLS gateway. Terminates HTTPS and routes to the frontend and the
-  # backend services on the internal network.
+  # Public TLS gateway. Terminates HTTPS and routes to the backend services on
+  # the internal network.
   nginx:
     build:
       context: infrastructure/nginx
@@ -9,27 +9,25 @@ services:
     restart: unless-stopped
     ports:
       - "4430:4430"
+    healthcheck:
+      # curl is installed in infrastructure/nginx/Dockerfile for this probe.
+      test: ["CMD", "curl", "-kfsS", "-o", "/dev/null", "https://127.0.0.1:4430/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - main_network
 
-  # frontend:
-  #   build:
-  #     context: frontend
-  #     dockerfile: Dockerfile
-  #   container_name: frontend_container
-  #   restart: unless-stopped
-  #   networks:
-  #     - main_network
-
   # Authentication & identity service (Spring Boot, port 8081).
-  # Only this backend service has application code today; booking/chat/
-  # notification are added here as they are implemented.
   auth:
     build:
       context: ./backend/auth
       dockerfile: Dockerfile
     container_name: auth_container
     restart: unless-stopped
+    ports:
+      - "8081:8081"
     environment:
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}
@@ -54,11 +52,47 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Set GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET}
       GOOGLE_REFRESH_TOKEN: ${GOOGLE_REFRESH_TOKEN:?Set GOOGLE_REFRESH_TOKEN}
+      MANAGEMENT_PORT: 9001
     depends_on:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9001/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks:
+      - main_network
+
+  # Real-time chat service (Spring Boot, port 8083).
+  chat:
+    build:
+      context: ./backend/chat
+      dockerfile: Dockerfile
+    container_name: chat_container
+    restart: unless-stopped
+    ports:
+      - "8083:8083"
+    environment:
+      PORT: 8083
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET to a real 32-byte secret}
+      AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-booking-auth}
+      CHAT_WS_TICKET_TTL_SECONDS: ${CHAT_WS_TICKET_TTL_SECONDS:-60}
+      AUTH_GRPC_TARGET: auth:9091
+      MANAGEMENT_PORT: 9001
+    depends_on:
+      postgres:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9001/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -84,9 +118,275 @@ services:
       timeout: 5s
       retries: 5
 
+  prometheus:
+    image: prom/prometheus:v3.15.1
+    container_name: prometheus_container
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-15d}'
+      - '--storage.tsdb.wal-compression'
+    volumes:
+      - prometheus_data:/prometheus
+      - ./infrastructure/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 1g
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "/bin/busybox", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - main_network
+
+  alertmanager:
+    image: prom/alertmanager:v0.34.2
+    container_name: alertmanager_container
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+    volumes:
+      - alertmanager_data:/alertmanager
+      - ./infrastructure/monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "/bin/busybox", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9093/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - main_network
+
+  # Internal webhook receiver for Alertmanager notifications. It only logs
+  # delivered alerts so the delivery path can be verified without external
+  # credentials. Not published and not routed by nginx.
+  alert_sink:
+    build:
+      context: ./infrastructure/monitoring/alert-sink
+      dockerfile: Dockerfile
+    container_name: alert_sink_container
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    cpus: 0.25
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    networks:
+      - main_network
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.60.6
+    container_name: cadvisor_container
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 0.5
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /run:/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - main_network
+
+  node_exporter:
+    image: prom/node-exporter:v1.12.1
+    container_name: node_exporter_container
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: 0.25
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--path.rootfs=/rootfs'
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9100/metrics"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - main_network
+
+  postgres_exporter:
+    image: prometheuscommunity/postgres-exporter:v0.20.1
+    container_name: postgres_exporter_container
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: 0.25
+    environment:
+      DATA_SOURCE_URI: "postgres:5432/${POSTGRES_DB}?sslmode=disable"
+      DATA_SOURCE_USER: ${POSTGRES_USER}
+      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # No dedicated health endpoint; scraping /metrics proves the exporter
+      # itself answers and that it can still reach the database.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9187/metrics"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks:
+      - main_network
+
+  grafana:
+    image: grafana/grafana:13.3.0
+    container_name: grafana_container
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?Set GRAFANA_ADMIN_USER in .env}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SERVER_ROOT_URL: "https://localhost:4430/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:3000/api/health >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - main_network
+
+  # Operations status page: one read-only page that aggregates the health of
+  # the gateway, Spring services, database, monitoring stack and the backup
+  # freshness marker. Served only through the TLS gateway at /status/.
+  status_page:
+    build:
+      context: ./infrastructure/status-page
+      dockerfile: Dockerfile
+    container_name: status_page_container
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    cpus: 0.25
+    volumes:
+      # Read-only: the page only stat()s the backup markers.
+      - ./backups:/backups:ro
+    # When a container is gone its DNS name does not resolve, and the default
+    # resolver retries make each probe wait ~10s. One short attempt keeps the
+    # page responsive exactly when something is down.
+    dns_opt:
+      - "timeout:1"
+      - "attempts:1"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - main_network
+
+  # Scheduled backup sidecar: PostgreSQL dump + Grafana SQLite copy +
+  # Alertmanager state, checksummed manifest, retention pruning.
+  # Restore:
+  #   docker compose run --rm --entrypoint restore.sh backup /backups/latest --yes
+  backup:
+    build:
+      context: ./infrastructure/backup
+      dockerfile: Dockerfile
+    container_name: backup_container
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 0.5
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_DIR: /backups
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+      # uid:gid that owns ./backups on the host (see `.env.example`). Empty
+      # means "inherit the mount owner", which is wrong if Docker created the
+      # directory itself.
+      BACKUP_OWNER: ${BACKUP_OWNER:-}
+      GIT_COMMIT: ${GIT_COMMIT:-unknown}
+    volumes:
+      - ./backups:/backups
+      - grafana_data:/grafana
+      - alertmanager_data:/alertmanager
+    tmpfs:
+      - /tmp
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # The scheduler touches /tmp/heartbeat every 30s.
+      test: ["CMD-SHELL", "test $(( $$(date +%s) - $$(cat /tmp/heartbeat 2>/dev/null || echo 0) )) -lt 300"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    networks:
+      - main_network
+
 networks:
   main_network:
     driver: bridge
 
 volumes:
   postgres_data:
+  grafana_data:
+  prometheus_data:
+  alertmanager_data:
