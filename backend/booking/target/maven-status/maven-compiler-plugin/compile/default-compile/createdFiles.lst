@@ -1,0 +1,4 @@
+com/booking/booking/entity/PropertyAvailability.class
+com/booking/booking/repository/PropertyAvailabilityRepository.class
+com/booking/booking/dto/request/PropertyAvailabilityRequest.class
+com/booking/booking/dto/response/PropertyAvailabilityResponse.class

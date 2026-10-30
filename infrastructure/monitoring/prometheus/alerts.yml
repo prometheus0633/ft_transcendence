@@ -1,0 +1,78 @@
+groups:
+  - name: monitoring-targets
+    rules:
+      - alert: CriticalTargetDown
+        expr: up{job=~"prometheus|alertmanager|node_exporter|cadvisor|postgres_exporter|spring-auth|spring-chat"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical monitoring target {{ $labels.job }} is unavailable"
+          description: "Prometheus cannot scrape {{ $labels.instance }} for 2 minutes."
+
+      - alert: PostgreSQLUnavailable
+        expr: pg_up == 0 or absent(pg_up)
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL exporter cannot reach the database"
+          description: "Check PostgreSQL health, credentials, and postgres_exporter logs."
+
+  - name: host-resources
+    rules:
+      - alert: HighHostCPU
+        expr: 100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) > 90
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Host CPU usage is above 90%"
+          description: "Host {{ $labels.instance }} CPU has remained above 90% for 10 minutes."
+
+      - alert: LowHostMemory
+        expr: 100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Less than 10% host memory is available"
+          description: "Host {{ $labels.instance }} available memory has remained below 10%."
+
+      - alert: HostDiskAlmostFull
+        expr: 100 * node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs",mountpoint!~"/run.*|/var/lib/docker.*"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs",mountpoint!~"/run.*|/var/lib/docker.*"} < 10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Host filesystem has less than 10% available"
+          description: "Filesystem {{ $labels.mountpoint }} on {{ $labels.instance }} is nearly full."
+
+  - name: application
+    rules:
+      - alert: HighHttp5xxRate
+        expr: sum by (service) (rate(http_server_requests_seconds_count{job=~"spring-.*",status=~"5.."}[5m])) / clamp_min(sum by (service) (rate(http_server_requests_seconds_count{job=~"spring-.*"}[5m])), 0.001) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "HTTP 5xx rate is above 5% for {{ $labels.service }}"
+          description: "More than 5% of requests have failed with 5xx responses for 10 minutes."
+
+      - alert: HighHttpRequestLatency
+        expr: histogram_quantile(0.95, sum by (service, le) (rate(http_server_requests_seconds_bucket{job=~"spring-.*"}[5m]))) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 HTTP request latency exceeds 1 second for {{ $labels.service }}"
+          description: "p95 request latency has remained above 1 second for 10 minutes."
+
+      - alert: HighJvmHeapUsage
+        expr: 100 * sum by (service) (jvm_memory_used_bytes{job=~"spring-.*",area="heap"}) / clamp_min(sum by (service) (jvm_memory_max_bytes{job=~"spring-.*",area="heap"}), 1) > 90
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "JVM heap usage exceeds 90% for {{ $labels.service }}"
+          description: "Heap utilization has remained above 90% for 10 minutes."
