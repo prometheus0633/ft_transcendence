@@ -1,6 +1,7 @@
 FROM nginx:bookworm
 
-RUN apt-get update && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends openssl curl \
+    && rm -rf /var/lib/apt/lists/*
 
 # Generate a self-signed TLS certificate for local HTTPS testing.
 # The nginx.conf expects cert.pem/key.pem under /etc/nginx/ssl.
