@@ -14,7 +14,8 @@ dist/
 **/dist/
 coverage/
 
-backend/auth/target
+# Maven build output (both services, not just auth)
+**/target/
 
 # Local backup bundles (data, not configuration)
 backups/*
