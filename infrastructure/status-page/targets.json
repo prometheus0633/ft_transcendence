@@ -1,0 +1,89 @@
+{
+  "title": "ft_transcendence status",
+  "refresh_seconds": 15,
+  "timeout_seconds": 3,
+  "history_size": 240,
+  "groups": [
+    {
+      "name": "Edge",
+      "checks": [
+        {
+          "name": "API gateway",
+          "description": "nginx TLS entry point on https://localhost:4430",
+          "type": "http",
+          "url": "https://nginx:4430/healthz",
+          "insecure_tls": true
+        },
+        {
+          "name": "Frontend",
+          "description": "Static frontend served by the frontend container",
+          "type": "http",
+          "url": "http://frontend:3000/"
+        }
+      ]
+    },
+    {
+      "name": "Applications",
+      "checks": [
+        {
+          "name": "Auth service",
+          "description": "Spring Boot Actuator health, including the database check",
+          "type": "http",
+          "url": "http://auth:9001/actuator/health",
+          "body_contains": ["\"status\":\"UP\""]
+        },
+        {
+          "name": "Chat service",
+          "description": "Spring Boot Actuator health, including the database check",
+          "type": "http",
+          "url": "http://chat:9001/actuator/health",
+          "body_contains": ["\"status\":\"UP\""]
+        }
+      ]
+    },
+    {
+      "name": "Data and monitoring",
+      "checks": [
+        {
+          "name": "PostgreSQL",
+          "description": "TCP accept on the database port",
+          "type": "tcp",
+          "host": "postgres",
+          "port": 5432
+        },
+        {
+          "name": "Prometheus",
+          "description": "Ready endpoint of the metrics database",
+          "type": "http",
+          "url": "http://prometheus:9090/-/ready"
+        },
+        {
+          "name": "Alertmanager",
+          "description": "Alert routing health endpoint",
+          "type": "http",
+          "url": "http://alertmanager:9093/-/healthy"
+        },
+        {
+          "name": "Grafana",
+          "description": "Grafana HTTP API and its own database",
+          "type": "http",
+          "url": "http://grafana:3000/api/health",
+          "body_contains": ["\"database\": \"ok\""]
+        }
+      ]
+    },
+    {
+      "name": "Operations",
+      "checks": [
+        {
+          "name": "Database backups",
+          "description": "Age of the last successful backup. Warning at 26h, failure at 50h.",
+          "type": "file_age",
+          "path": "/backups/state/last_success",
+          "max_age_seconds": 93600,
+          "fail_age_seconds": 180000
+        }
+      ]
+    }
+  ]
+}
