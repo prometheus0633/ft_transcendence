@@ -372,6 +372,10 @@ services:
       BACKUP_DIR: /backups
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
       BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+      # uid:gid that owns ./backups on the host (see `.env.example`). Empty
+      # means "inherit the mount owner", which is wrong if Docker created the
+      # directory itself.
+      BACKUP_OWNER: ${BACKUP_OWNER:-}
       GIT_COMMIT: ${GIT_COMMIT:-unknown}
     volumes:
       - ./backups:/backups
