@@ -30,11 +30,18 @@ chat:
   auth-grpc-target: ${AUTH_GRPC_TARGET:auth:9091}
 
 management:
+  server:
+    # Dedicated container-internal listener. Do not publish this port from Compose.
+    port: ${MANAGEMENT_PORT:9001}
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,prometheus
   endpoint:
     health:
       probes:
         enabled: true
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

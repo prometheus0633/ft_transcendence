@@ -60,7 +60,7 @@ public class SecurityConfig {
                                 "/api/auth/google/authorize",
                                 "/oauth2/**",
                                 "/login/oauth2/**").permitAll()
-                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint))
                 .oauth2Login(oauth -> oauth.successHandler(googleSuccessHandler))
