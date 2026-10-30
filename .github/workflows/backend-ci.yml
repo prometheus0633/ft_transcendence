@@ -1,0 +1,131 @@
+name: Backend CI
+
+# Builds, tests and containerises the Java services.
+#
+# One matrix job per service (auth, chat) so a failure names the service and
+# the two run in parallel:
+#
+#   1. verify       - `mvn verify` (compile, unit tests, package) on JDK 17,
+#                     with the Maven cache reused between runs
+#   2. assertions   - tests must actually have run and must not be skipped:
+#                     a green build with zero executed tests is a red flag
+#   3. container    - the service Dockerfile still builds (it is what Compose
+#                     and the reliability job use)
+#
+# Heavy end-to-end coverage (Actuator scraping, gateway routing, metrics) lives
+# in devops-ci.yml; this workflow is the fast per-service gate.
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+    paths:
+      - "backend/auth/**"
+      - "backend/chat/**"
+      - ".github/workflows/backend-ci.yml"
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "backend/auth/**"
+      - "backend/chat/**"
+      - ".github/workflows/backend-ci.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.ref }}-${{ matrix.service }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    strategy:
+      # Report both services even when one fails.
+      fail-fast: false
+      matrix:
+        service: [auth, chat]
+
+    defaults:
+      run:
+        working-directory: backend/${{ matrix.service }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: backend/${{ matrix.service }}/pom.xml
+
+      - name: Compile, test and package
+        run: mvn --batch-mode --no-transfer-progress clean verify
+
+      - name: Require tests to have run
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          reports=(target/surefire-reports/TEST-*.xml)
+          if [ "${#reports[@]}" -eq 0 ]; then
+            echo "::error::no Surefire test reports were produced; the build ran no tests"
+            exit 1
+          fi
+          executed="$(grep -ho 'tests="[0-9]*"' "${reports[@]}" \
+            | sed -E 's/[^0-9]//g' | paste -sd+ - | bc)"
+          skipped="$(grep -ho 'skipped="[0-9]*"' "${reports[@]}" \
+            | sed -E 's/[^0-9]//g' | paste -sd+ - | bc)"
+          echo "${{ matrix.service }}: ${executed} tests executed, ${skipped} skipped"
+          if [ "${executed:-0}" -eq 0 ]; then
+            echo "::error::the test suite executed 0 tests"
+            exit 1
+          fi
+          if [ "${skipped:-0}" -ge "${executed}" ]; then
+            echo "::error::every test was skipped; that is not a passing suite"
+            exit 1
+          fi
+
+      - name: Publish test summary
+        if: always()
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          {
+            echo "### ${{ matrix.service }} test results"
+            echo
+            echo "| Suite | Tests | Failures | Errors | Skipped | Time (s) |"
+            echo "|---|---|---|---|---|---|"
+            for report in target/surefire-reports/TEST-*.xml; do
+              name="$(basename "$report" .xml | sed -E 's/^TEST-//')"
+              attrs="$(grep -o '<testsuite [^>]*' "$report" | head -1)"
+              get() { printf '%s' "$attrs" | sed -nE "s/.* $1=\"([0-9.]+)\".*/\1/p"; }
+              echo "| \`$name\` | $(get tests) | $(get failures) | $(get errors) | $(get skipped) | $(get time) |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.service }}-surefire-reports
+          path: backend/${{ matrix.service }}/target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Build container image
+        run: docker build --tag "transcendence-${{ matrix.service }}:ci" .
+
+      - name: Report dependency drift (informational)
+        continue-on-error: true
+        run: mvn --batch-mode --no-transfer-progress dependency:analyze
