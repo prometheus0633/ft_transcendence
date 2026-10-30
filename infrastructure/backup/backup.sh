@@ -139,17 +139,25 @@ run_backup() {
 
     ( cd "$dir" && sha256sum ./* > SHA256SUMS )
     write_manifest "$dir"
-    # This sidecar runs as root (it must read the Grafana volume), so hand the
-    # artifacts back to whoever owns the bind mount; otherwise the developer
-    # needs sudo just to prune old test backups from the host.
-    dir_owner=$(stat -c '%u:%g' "$BACKUP_DIR" 2>/dev/null || echo root:root)
-    chown -R "$dir_owner" "$dir" "$STATE_DIR" 2>/dev/null || \
-        log "WARNING: could not hand $dir back to $dir_owner"
+    # This sidecar runs as root (it must read the Grafana volume), so the
+    # artifacts must be handed back to the host user or they cannot be pruned
+    # without sudo. BACKUP_OWNER=uid:gid is authoritative and also repairs a
+    # bind mount that Docker re-created as root; otherwise inherit the mount
+    # owner.
+    dir_owner=${BACKUP_OWNER:-}
+    if [ -n "$dir_owner" ]; then
+        chown "$dir_owner" "$BACKUP_DIR" 2>/dev/null || \
+            log "WARNING: could not chown $BACKUP_DIR to $dir_owner"
+    else
+        dir_owner=$(stat -c '%u:%g' "$BACKUP_DIR" 2>/dev/null || echo "0:0")
+    fi
     now_iso > "$STATE_DIR/last_success"
     rm -f "$STATE_DIR/last_error"
     # Relative target so the link is also valid when ./backups is inspected
     # from the host (the absolute /backups path only exists in the container).
     ln -sfn "$id" "$BACKUP_DIR/latest"
+    chown -R "$dir_owner" "$dir" "$STATE_DIR" 2>/dev/null || \
+        log "WARNING: could not hand $dir back to $dir_owner"
     chown -h "$dir_owner" "$BACKUP_DIR/latest" 2>/dev/null || true
     prune_old_backups
     log "backup $id completed ($(du -sh "$dir" | awk '{print $1}'))"
