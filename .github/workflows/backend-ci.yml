@@ -1,19 +1,5 @@
-name: Backend CI
 
-# Builds, tests and containerises the Java services.
-#
-# One matrix job per service (auth, chat) so a failure names the service and
-# the two run in parallel:
-#
-#   1. verify       - `mvn verify` (compile, unit tests, package) on JDK 17,
-#                     with the Maven cache reused between runs
-#   2. assertions   - tests must actually have run and must not be skipped:
-#                     a green build with zero executed tests is a red flag
-#   3. container    - the service Dockerfile still builds (it is what Compose
-#                     and the reliability job use)
-#
-# Heavy end-to-end coverage (Actuator scraping, gateway routing, metrics) lives
-# in devops-ci.yml; this workflow is the fast per-service gate.
+name: Backend CI
 
 on:
   push:
@@ -38,10 +24,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: backend-ci-${{ github.ref }}-${{ matrix.service }}
-  cancel-in-progress: true
-
 jobs:
   verify:
     name: ${{ matrix.service }}
@@ -49,10 +31,13 @@ jobs:
     timeout-minutes: 20
 
     strategy:
-      # Report both services even when one fails.
       fail-fast: false
       matrix:
         service: [auth, chat]
+
+    concurrency:
+      group: backend-ci-${{ github.ref }}-${{ matrix.service }}
+      cancel-in-progress: true
 
     defaults:
       run:
@@ -73,58 +58,108 @@ jobs:
       - name: Compile, test and package
         run: mvn --batch-mode --no-transfer-progress clean verify
 
-      - name: Require tests to have run
+      - name: Validate test execution
+        shell: bash
         run: |
-          set -euo pipefail
-          shopt -s nullglob
-          reports=(target/surefire-reports/TEST-*.xml)
-          if [ "${#reports[@]}" -eq 0 ]; then
-            echo "::error::no Surefire test reports were produced; the build ran no tests"
-            exit 1
-          fi
-          executed="$(grep -ho 'tests="[0-9]*"' "${reports[@]}" \
-            | sed -E 's/[^0-9]//g' | paste -sd+ - | bc)"
-          skipped="$(grep -ho 'skipped="[0-9]*"' "${reports[@]}" \
-            | sed -E 's/[^0-9]//g' | paste -sd+ - | bc)"
-          echo "${{ matrix.service }}: ${executed} tests executed, ${skipped} skipped"
-          if [ "${executed:-0}" -eq 0 ]; then
-            echo "::error::the test suite executed 0 tests"
-            exit 1
-          fi
-          if [ "${skipped:-0}" -ge "${executed}" ]; then
-            echo "::error::every test was skipped; that is not a passing suite"
-            exit 1
-          fi
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          reports = []
+
+          for directory in (
+              "target/surefire-reports",
+              "target/failsafe-reports"
+          ):
+              reports.extend(Path(directory).glob("TEST-*.xml"))
+
+          if not reports:
+              print("::error::No test reports were produced.")
+              sys.exit(1)
+
+          total = 0
+          skipped = 0
+          failures = 0
+          errors = 0
+
+          for report in reports:
+              root = ET.parse(report).getroot()
+
+              for suite in root.iter("testsuite"):
+                  total += int(suite.get("tests", 0))
+                  skipped += int(suite.get("skipped", 0))
+                  failures += int(suite.get("failures", 0))
+                  errors += int(suite.get("errors", 0))
+
+          executed = total - skipped
+
+          print(f"Total tests: {total}")
+          print(f"Executed: {executed}")
+          print(f"Skipped: {skipped}")
+          print(f"Failures: {failures}")
+          print(f"Errors: {errors}")
+
+          if executed <= 0:
+              print("::error::No tests were actually executed.")
+              sys.exit(1)
+          PY
 
       - name: Publish test summary
         if: always()
+        shell: bash
         run: |
-          set -euo pipefail
-          shopt -s nullglob
-          {
-            echo "### ${{ matrix.service }} test results"
-            echo
-            echo "| Suite | Tests | Failures | Errors | Skipped | Time (s) |"
-            echo "|---|---|---|---|---|---|"
-            for report in target/surefire-reports/TEST-*.xml; do
-              name="$(basename "$report" .xml | sed -E 's/^TEST-//')"
-              attrs="$(grep -o '<testsuite [^>]*' "$report" | head -1)"
-              get() { printf '%s' "$attrs" | sed -nE "s/.* $1=\"([0-9.]+)\".*/\1/p"; }
-              echo "| \`$name\` | $(get tests) | $(get failures) | $(get errors) | $(get skipped) | $(get time) |"
-            done
-          } >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          print("### ${{ matrix.service }} test results")
+          print()
+          print("| Suite | Tests | Failures | Errors | Skipped | Time (s) |")
+          print("|---|---:|---:|---:|---:|---:|")
+
+          reports = []
+
+          for directory in (
+              "target/surefire-reports",
+              "target/failsafe-reports"
+          ):
+              reports.extend(Path(directory).glob("TEST-*.xml"))
+
+          if not reports:
+              print("| No test reports found | - | - | - | - | - |")
+
+          for report in sorted(reports):
+              root = ET.parse(report).getroot()
+
+              for suite in root.iter("testsuite"):
+                  name = report.stem.removeprefix("TEST-")
+
+                  print(
+                      f"| `{name}` "
+                      f"| {suite.get('tests', 0)} "
+                      f"| {suite.get('failures', 0)} "
+                      f"| {suite.get('errors', 0)} "
+                      f"| {suite.get('skipped', 0)} "
+                      f"| {suite.get('time', 0)} |"
+                  )
+          PY
 
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.service }}-surefire-reports
-          path: backend/${{ matrix.service }}/target/surefire-reports/
+          name: ${{ matrix.service }}-test-reports
+          path: |
+            backend/${{ matrix.service }}/target/surefire-reports/
+            backend/${{ matrix.service }}/target/failsafe-reports/
           if-no-files-found: warn
           retention-days: 7
 
       - name: Build container image
-        run: docker build --tag "transcendence-${{ matrix.service }}:ci" .
+        run: |
+          docker build \
+            --tag "transcendence-${{ matrix.service }}:ci" .
 
       - name: Report dependency drift (informational)
         continue-on-error: true
