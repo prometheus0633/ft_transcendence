@@ -1,0 +1,32 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  # Single catch-all route. Add child routes later if a team wants different
+  # receivers or intervals per severity.
+  receiver: internal-webhook
+  group_by: [alertname, job, service, instance]
+  group_wait: 30s
+  # Short interval so a resolved notification is not held for minutes; with
+  # repeat_interval at 4h this still avoids notification spam.
+  group_interval: 1m
+  repeat_interval: 4h
+
+receivers:
+  # Internal sink: a container on main_network that logs every delivered alert.
+  # The URL is not a secret, so it is safe in Git. This proves the full
+  # Prometheus -> Alertmanager -> receiver path without an external account.
+  # Inspect deliveries with: docker compose logs -f alert_sink
+  #
+  # To deliver for real, replace webhook_configs with an email_configs or
+  # slack_configs receiver and keep the credential out of Git:
+  #   - mount a git-ignored secret file (for example ./secrets/smtp_password)
+  #     and reference it via auth_password_file / api_url_file
+  #   - never commit passwords, app passwords, or webhook URLs
+  # Alertmanager has no environment-variable interpolation, so *_file fields
+  # are the supported way to inject a secret at runtime.
+  - name: internal-webhook
+    webhook_configs:
+      - url: http://alert_sink:8080/alerts
+        send_resolved: true
+        max_alerts: 20

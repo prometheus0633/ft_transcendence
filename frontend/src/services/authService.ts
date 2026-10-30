@@ -63,7 +63,20 @@ export async function register(input: RegisterInput) {
 }
 
 export async function requestPasswordReset(input: PasswordResetRequestInput) {
-  return apiRequest<void>('/auth/forgot-password', {
+  return apiRequest<void>('/auth/recovery', {
+    method: 'POST',
+    body: input,
+    redirectOnUnauthorized: false,
+  })
+}
+
+export type ResetPasswordInput = {
+  token: string
+  newPassword: string
+}
+
+export async function resetPassword(input: ResetPasswordInput) {
+  return apiRequest<void>('/auth/reset-password', {
     method: 'POST',
     body: input,
     redirectOnUnauthorized: false,

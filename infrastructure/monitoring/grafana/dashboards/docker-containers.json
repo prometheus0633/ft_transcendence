@@ -1,0 +1,20 @@
+{
+  "uid": "ft-containers",
+  "title": "Docker Containers",
+  "description": "Container resource metrics from cAdvisor. cAdvisor does not provide a reliable cumulative container restart counter.",
+  "tags": ["docker", "cadvisor"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {"from": "now-1h", "to": "now"},
+  "templating": {"list": [{"name": "container", "label": "Container", "type": "query", "datasource": {"type": "prometheus", "uid": "prometheus"}, "query": "label_values(container_cpu_usage_seconds_total, name)", "current": {"selected": true, "text": "All", "value": "$__all"}, "includeAll": true, "allValue": ".*", "refresh": 1, "sort": 1}]},
+  "panels": [
+    {"id": 1, "title": "CPU cores used", "type": "timeseries", "description": "Rate of cumulative container CPU time; one core equals 1.0.", "datasource": {"type": "prometheus", "uid": "prometheus"}, "targets": [{"refId": "A", "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{name=~\"$container\",image!=\"\"}[5m]))", "legendFormat": "{{name}}"}], "fieldConfig": {"defaults": {"unit": "none", "min": 0}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}},
+    {"id": 2, "title": "Memory working set", "type": "timeseries", "description": "Container working set memory; excludes inactive file cache where supported.", "datasource": {"type": "prometheus", "uid": "prometheus"}, "targets": [{"refId": "A", "expr": "container_memory_working_set_bytes{name=~\"$container\",image!=\"\"}", "legendFormat": "{{name}}"}], "fieldConfig": {"defaults": {"unit": "bytes", "min": 0}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}},
+    {"id": 3, "title": "Network receive", "type": "timeseries", "description": "Container network receive throughput.", "datasource": {"type": "prometheus", "uid": "prometheus"}, "targets": [{"refId": "A", "expr": "sum by (name) (rate(container_network_receive_bytes_total{name=~\"$container\",image!=\"\"}[5m]))", "legendFormat": "{{name}}"}], "fieldConfig": {"defaults": {"unit": "Bps", "min": 0}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8}},
+    {"id": 4, "title": "Network transmit", "type": "timeseries", "description": "Container network transmit throughput.", "datasource": {"type": "prometheus", "uid": "prometheus"}, "targets": [{"refId": "A", "expr": "sum by (name) (rate(container_network_transmit_bytes_total{name=~\"$container\",image!=\"\"}[5m]))", "legendFormat": "{{name}}"}], "fieldConfig": {"defaults": {"unit": "Bps", "min": 0}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8}},
+    {"id": 5, "title": "Filesystem read throughput", "type": "timeseries", "description": "Container filesystem bytes read per second; availability depends on host/runtime support.", "datasource": {"type": "prometheus", "uid": "prometheus"}, "targets": [{"refId": "A", "expr": "sum by (name) (rate(container_fs_reads_bytes_total{name=~\"$container\",image!=\"\"}[5m]))", "legendFormat": "{{name}}"}], "fieldConfig": {"defaults": {"unit": "Bps", "min": 0}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16}},
+    {"id": 6, "title": "Filesystem write throughput", "type": "timeseries", "description": "Container filesystem bytes written per second; availability depends on host/runtime support.", "datasource": {"type": "prometheus", "uid": "prometheus"}, "targets": [{"refId": "A", "expr": "sum by (name) (rate(container_fs_writes_bytes_total{name=~\"$container\",image!=\"\"}[5m]))", "legendFormat": "{{name}}"}], "fieldConfig": {"defaults": {"unit": "Bps", "min": 0}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16}}
+  ]
+}
