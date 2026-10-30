@@ -2,9 +2,13 @@ name: DevOps CI
 
 # Verifies the infrastructure and observability stack end to end.
 #
-#   1. validate     - Compose model, Prometheus/Alertmanager config, dashboards
+#   1. validate     - Compose model, Prometheus/Alertmanager config, dashboards,
+#                     status page checks and backup/restore scripts
 #   2. monitoring   - boots Prometheus/Grafana/Alertmanager/exporters and checks them
 #   3. applications - boots auth + chat and checks Actuator scraping and gateway exposure
+#   4. reliability  - boots the whole stack, requires every healthcheck to pass,
+#                     exercises the status page (up, outage, recovery) and runs a
+#                     real backup -> destroy -> restore drill plus a corruption test
 #
 # Prometheus, Alertmanager, Grafana and the exporters publish no host ports, so
 # runtime checks either run inside a container (`docker compose exec`) or go
@@ -188,6 +192,35 @@ jobs:
             echo "::error::duplicate dashboard uid(s): $duplicates"
             exit 1
           fi
+
+      - name: Validate status page and backup tooling
+        run: |
+          set -euo pipefail
+          jq -e '(.groups | length > 0) and ([.groups[].checks[] | select((.name | length) == 0)] | length == 0)' \
+            infrastructure/status-page/targets.json >/dev/null
+          jq -e '[.groups[].checks[] | .type] | all(. == "http" or . == "tcp" or . == "file_age")' \
+            infrastructure/status-page/targets.json >/dev/null
+          python3 -c 'compile(open("infrastructure/status-page/app.py").read(), "app.py", "exec")'
+          sh -n infrastructure/backup/backup.sh
+          sh -n infrastructure/backup/restore.sh
+          # The status page must read backups read-only, and the sidecar must see
+          # the state it archives.
+          jq -e '.services.status_page.volumes[] | select(.target == "/backups" and .read_only == true)' \
+            "$RUNNER_TEMP/compose.json" >/dev/null
+          jq -e '.services.backup.volumes | map(.source) | index("grafana_data")' "$RUNNER_TEMP/compose.json" >/dev/null
+          jq -e '.services.backup.volumes | map(.source) | index("alertmanager_data")' "$RUNNER_TEMP/compose.json" >/dev/null
+          jq -e '.services.backup.healthcheck' "$RUNNER_TEMP/compose.json" >/dev/null
+
+          # Neither operations service may publish a host port.
+          jq -e '((.services.status_page.ports // []) | length) + ((.services.backup.ports // []) | length) == 0' \
+            "$RUNNER_TEMP/compose.json" >/dev/null
+          # Every service must report a real health state, not just "Up".
+          jq -e '[.services[] | select((.healthcheck // null) == null)] | length == 0' \
+            "$RUNNER_TEMP/compose.json" >/dev/null
+          # The gateway must expose the liveness probe and the status page route.
+          grep -q 'location = /healthz' infrastructure/nginx/nginx.conf
+          grep -q 'location /status/' infrastructure/nginx/nginx.conf
+          echo "status page, backup and gateway wiring valid"
 
   monitoring:
     name: Monitoring stack integration
@@ -512,3 +545,224 @@ jobs:
       - name: Tear down stack
         if: always()
         run: docker compose down -v --remove-orphans
+
+  reliability:
+    name: Health checks, status page and disaster recovery
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Prepare ephemeral environment file
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          password="ci-grafana-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          sed -i "s|^GRAFANA_ADMIN_PASSWORD=.*|GRAFANA_ADMIN_PASSWORD=${password}|" .env
+          echo "GRAFANA_ADMIN_PASSWORD=${password}" >> "$GITHUB_ENV"
+
+      - name: Build the stack
+        run: docker compose build auth chat frontend nginx status_page backup
+
+      - name: Start the whole stack and require every healthcheck to pass
+        run: |
+          set -euo pipefail
+          docker compose up -d --wait --wait-timeout 480
+          services="$(docker compose ps --format json | jq -s '.')"
+          echo "$services" | jq -r '.[] | "\(.Service)\t\(.Health)\t\(.Status)"'
+          echo "$services" | jq -e 'length >= 14 and all(.[]; .Health == "healthy")' >/dev/null
+          echo "All $(echo "$services" | jq 'length') services are healthy"
+
+      - name: Verify the gateway liveness endpoint and the status page
+        run: |
+          set -euo pipefail
+          code="$(curl -ks -o /dev/null -w '%{http_code}' https://localhost:4430/healthz)"
+          if [ "$code" != "200" ]; then
+            echo "::error::gateway /healthz returned $code"
+            exit 1
+          fi
+          echo "/healthz -> 200"
+
+          redirect="$(curl -ks -o /dev/null -w '%{http_code} %{redirect_url}' https://localhost:4430/status)"
+          echo "/status -> $redirect"
+          case "$redirect" in
+            301*https://localhost:4430/status/) echo "/status redirects to /status/" ;;
+            *) echo "::error::/status did not redirect to /status/"; exit 1 ;;
+          esac
+          curl -ksf -o /dev/null https://localhost:4430/status/
+          echo "HTML page is served"
+
+          body=""
+          for attempt in $(seq 1 36); do
+            body="$(curl -ks https://localhost:4430/status/api/status)"
+            if echo "$body" | jq -e '.overall == "operational"' >/dev/null 2>&1; then break; fi
+            echo "attempt $attempt: waiting for all components to report up"
+            sleep 5
+          done
+          echo "$body" | jq -e '.overall == "operational"' >/dev/null
+          echo "$body" | jq -e '[.checks[] | select(.status != "up")] | length == 0' >/dev/null
+          echo "$body" | jq -e '(.checks | length) >= 9' >/dev/null
+          echo "$body" | jq -r '.checks[] | "\(.name)\t\(.status)\t\(.detail)"'
+
+          # Every documented dependency must be covered, not just the easy ones.
+          for expected in 'API gateway' 'Frontend' 'Auth service' 'Chat service' 'PostgreSQL' 'Prometheus' 'Alertmanager' 'Grafana' 'Database backups'; do
+            if ! echo "$body" | jq -e --arg name "$expected" 'any(.checks[]; .name == $name)' >/dev/null; then
+              echo "::error::status page does not check '$expected'"
+              exit 1
+            fi
+          done
+
+      - name: Verify an automated backup is complete and self-consistent
+        run: |
+          set -euo pipefail
+          docker compose run --rm backup --once
+          test -d backups/latest
+          ( cd backups/latest && sha256sum -c SHA256SUMS )
+          jq -e '.status == "ok" and ((.files | length) >= 3)' backups/latest/manifest.json >/dev/null
+          jq -e '[.files[].path] | (index("postgres.dump") != null) and (index("grafana.db") != null)' \
+            backups/latest/manifest.json >/dev/null
+          test -s backups/latest/postgres.toc
+          grep -q 'TABLE' backups/latest/postgres.toc
+          echo "Backup bundle verified: $(ls backups/latest | tr '\n' ' ')"
+
+          # The status page must see the fresh backup, not a stale marker.
+          backup_state="$(curl -ks https://localhost:4430/status/api/status \
+            | jq -r '.checks[] | select(.name == "Database backups") | .status')"
+          if [ "$backup_state" != "up" ]; then
+            echo "::error::status page reports backups as '$backup_state' after a fresh backup"
+            exit 1
+          fi
+          echo "Status page sees the new backup"
+
+      - name: Verify the status page detects an outage and recovers
+        run: |
+          set -euo pipefail
+          docker compose stop chat
+
+          seen=0
+          for attempt in $(seq 1 24); do
+            body="$(curl -ks https://localhost:4430/status/api/status)"
+            if echo "$body" | jq -e '.overall == "degraded" and (any(.checks[]; .name == "Chat service" and .status == "down"))' >/dev/null; then
+              seen=1
+              break
+            fi
+            echo "attempt $attempt: waiting for the outage to be reported"
+            sleep 5
+          done
+          if [ "$seen" -ne 1 ]; then
+            echo "::error::status page did not report the chat service as down"
+            curl -ks https://localhost:4430/status/api/status || true
+            exit 1
+          fi
+          echo "$body" | jq -r '.checks[] | select(.name == "Chat service") | "chat: \(.status) (\(.detail))"'
+
+          docker compose start chat
+          recovered=0
+          for attempt in $(seq 1 48); do
+            if curl -ks https://localhost:4430/status/api/status | jq -e '.overall == "operational"' >/dev/null; then
+              recovered=1
+              break
+            fi
+            echo "attempt $attempt: waiting for recovery"
+            sleep 5
+          done
+          if [ "$recovered" -ne 1 ]; then
+            echo "::error::status page did not return to operational after chat restarted"
+            curl -ks https://localhost:4430/status/api/status || true
+            exit 1
+          fi
+          echo "Status page recovered to operational"
+
+      - name: Restore drill - back up, destroy, restore, verify
+        run: |
+          set -euo pipefail
+          psql_exec() {
+            docker compose exec -T postgres sh -c "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" $1"
+          }
+
+          psql_exec "-c \"CREATE TABLE ci_drill_marker (id int primary key, note text); INSERT INTO ci_drill_marker VALUES (1, 'before-restore');\""
+          docker compose run --rm backup --once
+
+          echo "Simulating the disaster: stop the writers, drop the table"
+          docker compose stop auth chat
+          psql_exec "-c \"DROP TABLE ci_drill_marker;\""
+
+          set +e
+          docker compose run --rm --entrypoint restore.sh backup /backups/latest > /tmp/restore-guard.log 2>&1
+          guard=$?
+          set -e
+          if [ "$guard" -ne 3 ]; then
+            echo "::error::restore without --yes exited $guard (expected 3)"
+            cat /tmp/restore-guard.log
+            exit 1
+          fi
+          echo "Restore refused to run without --yes (exit 3)"
+
+          docker compose run --rm --entrypoint restore.sh backup /backups/latest --yes
+          row="$(psql_exec "-tAc \"SELECT note FROM ci_drill_marker WHERE id = 1;\"" | tr -d '[:space:]')"
+          if [ "$row" != "before-restore" ]; then
+            echo "::error::restored row is '$row' (expected 'before-restore')"
+            exit 1
+          fi
+          echo "Restored row: $row"
+
+          psql_exec "-c \"DROP TABLE ci_drill_marker;\""
+          docker compose start auth chat
+
+          recovered=0
+          for attempt in $(seq 1 48); do
+            if curl -ks https://localhost:4430/status/api/status | jq -e '.overall == "operational"' >/dev/null; then
+              recovered=1
+              break
+            fi
+            echo "attempt $attempt: waiting for the stack to recover after the restore"
+            sleep 5
+          done
+          if [ "$recovered" -ne 1 ]; then
+            echo "::error::stack did not recover after the restore"
+            exit 1
+          fi
+          echo "Stack recovered after the restore"
+
+      - name: Reject a corrupted backup bundle
+        run: |
+          set -euo pipefail
+          # cp -aL: /backups/latest is a symlink, and appending through a copied
+          # symlink would corrupt the real bundle instead of a copy.
+          docker compose run --rm --entrypoint sh backup -c \
+            'cp -aL /backups/latest /backups/tampercheck && printf corrupted >> /backups/tampercheck/postgres.dump'
+
+          set +e
+          docker compose run --rm --entrypoint restore.sh backup /backups/tampercheck --yes > /tmp/restore-tamper.log 2>&1
+          code=$?
+          set -e
+          docker compose run --rm --entrypoint sh backup -c 'rm -rf /backups/tampercheck'
+
+          if [ "$code" -eq 0 ]; then
+            echo "::error::restore accepted a corrupted bundle"
+            cat /tmp/restore-tamper.log
+            exit 1
+          fi
+          if ! grep -q 'checksum verification FAILED' /tmp/restore-tamper.log; then
+            echo "::error::restore failed for the wrong reason"
+            cat /tmp/restore-tamper.log
+            exit 1
+          fi
+          echo "Corrupted bundle rejected with exit $code"
+
+      - name: Collect diagnostics on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=80 status_page backup auth chat nginx postgres || true
+          ls -la backups backups/state 2>/dev/null || true
+          cat backups/state/last_error 2>/dev/null || true
+
+      - name: Tear down stack
+        if: always()
+        run: |
+          docker compose down -v --remove-orphans
+          rm -rf backups/20* backups/latest backups/state

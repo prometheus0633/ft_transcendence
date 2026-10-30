@@ -9,6 +9,13 @@ services:
     restart: unless-stopped
     ports:
       - "4430:4430"
+    healthcheck:
+      # curl is installed in infrastructure/nginx/Dockerfile for this probe.
+      test: ["CMD", "curl", "-kfsS", "-o", "/dev/null", "https://127.0.0.1:4430/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - main_network
 
@@ -18,6 +25,12 @@ services:
       dockerfile: Dockerfile
     container_name: frontend_container
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - main_network
 
@@ -211,6 +224,12 @@ services:
       - /run:/run:ro
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     networks:
       - main_network
 
@@ -231,6 +250,12 @@ services:
       - '--path.procfs=/host/proc'
       - '--path.sysfs=/host/sys'
       - '--path.rootfs=/rootfs'
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9100/metrics"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - main_network
 
@@ -250,6 +275,14 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      # No dedicated health endpoint; scraping /metrics proves the exporter
+      # itself answers and that it can still reach the database.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9187/metrics"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     networks:
       - main_network
 
@@ -280,6 +313,82 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    networks:
+      - main_network
+
+  # Operations status page: one read-only page that aggregates the health of
+  # the gateway, frontend, Spring services, database, monitoring stack and the
+  # backup freshness marker. Served only through the TLS gateway at /status/.
+  status_page:
+    build:
+      context: ./infrastructure/status-page
+      dockerfile: Dockerfile
+    container_name: status_page_container
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    cpus: 0.25
+    volumes:
+      # Read-only: the page only stat()s the backup markers.
+      - ./backups:/backups:ro
+    # When a container is gone its DNS name does not resolve, and the default
+    # resolver retries make each probe wait ~10s. One short attempt keeps the
+    # page responsive exactly when something is down.
+    dns_opt:
+      - "timeout:1"
+      - "attempts:1"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - main_network
+
+  # Scheduled backup sidecar: PostgreSQL dump + Grafana SQLite copy +
+  # Alertmanager state, checksummed manifest, retention pruning.
+  # Restore:
+  #   docker compose run --rm --entrypoint restore.sh backup /backups/latest --yes
+  backup:
+    build:
+      context: ./infrastructure/backup
+      dockerfile: Dockerfile
+    container_name: backup_container
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 0.5
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_DIR: /backups
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+      GIT_COMMIT: ${GIT_COMMIT:-unknown}
+    volumes:
+      - ./backups:/backups
+      - grafana_data:/grafana
+      - alertmanager_data:/alertmanager
+    tmpfs:
+      - /tmp
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # The scheduler touches /tmp/heartbeat every 30s.
+      test: ["CMD-SHELL", "test $(( $$(date +%s) - $$(cat /tmp/heartbeat 2>/dev/null || echo 0) )) -lt 300"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     networks:
       - main_network
 

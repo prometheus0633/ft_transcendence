@@ -16,6 +16,10 @@ coverage/
 
 backend/auth/target
 
+# Local backup bundles (data, not configuration)
+backups/*
+!backups/.gitkeep
+
 # Logs
 *.log
 npm-debug.log*
