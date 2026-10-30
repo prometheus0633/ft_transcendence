@@ -5,6 +5,9 @@ on:
     branches:
       - feat/backend-auth
       - feat/devops
+      - auth
+      - "feat/*auth*"
+      - "*auth*"
     paths:
       - "backend/auth/**"
       - ".github/workflows/auth-ci.yml"
