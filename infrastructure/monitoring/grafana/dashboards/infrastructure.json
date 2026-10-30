@@ -1,0 +1,20 @@
+{
+  "uid": "ft-infrastructure",
+  "title": "Infrastructure",
+  "description": "Host CPU, memory, filesystem and network metrics from Node Exporter.",
+  "tags": ["infrastructure", "node-exporter"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {"from": "now-1h", "to": "now"},
+  "templating": {"list": [{"name": "instance", "label": "Host", "type": "query", "datasource": {"type": "prometheus", "uid": "prometheus"}, "query": "label_values(node_cpu_seconds_total, instance)", "current": {"selected": true, "text": "All", "value": "$__all"}, "includeAll": true, "allValue": ".*", "refresh": 1, "sort": 1}]},
+  "panels": [
+    {"id": 1, "title": "CPU utilization", "type": "timeseries", "description": "Non-idle host CPU percentage.", "datasource": {"type": "prometheus", "uid": "prometheus"}, "targets": [{"refId": "A", "expr": "100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{instance=~\"$instance\",mode=\"idle\"}[5m])))", "legendFormat": "{{instance}}"}], "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100, "thresholds": {"mode": "absolute", "steps": [{"value": 0, "color": "green"}, {"value": 80, "color": "yellow"}, {"value": 90, "color": "red"}]}}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}},
+    {"id": 2, "title": "Memory used", "type": "timeseries", "description": "Host memory utilization based on MemAvailable.", "datasource": {"type": "prometheus", "uid": "prometheus"}, "targets": [{"refId": "A", "expr": "100 * (1 - node_memory_MemAvailable_bytes{instance=~\"$instance\"} / node_memory_MemTotal_bytes{instance=~\"$instance\"})", "legendFormat": "{{instance}}"}], "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100, "thresholds": {"mode": "absolute", "steps": [{"value": 0, "color": "green"}, {"value": 80, "color": "yellow"}, {"value": 90, "color": "red"}]}}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}},
+    {"id": 3, "title": "Filesystem available", "type": "timeseries", "description": "Available bytes on host filesystems, excluding virtual and container overlay filesystems.", "datasource": {"type": "prometheus", "uid": "prometheus"}, "targets": [{"refId": "A", "expr": "node_filesystem_avail_bytes{instance=~\"$instance\",fstype!~\"tmpfs|overlay|squashfs\"}", "legendFormat": "{{mountpoint}}"}], "fieldConfig": {"defaults": {"unit": "bytes", "min": 0}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8}},
+    {"id": 4, "title": "Network receive", "type": "timeseries", "description": "Bytes received per second by host network interface.", "datasource": {"type": "prometheus", "uid": "prometheus"}, "targets": [{"refId": "A", "expr": "rate(node_network_receive_bytes_total{instance=~\"$instance\",device!=\"lo\"}[5m])", "legendFormat": "{{device}}"}], "fieldConfig": {"defaults": {"unit": "Bps", "min": 0}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8}},
+    {"id": 5, "title": "Network transmit", "type": "timeseries", "description": "Bytes transmitted per second by host network interface.", "datasource": {"type": "prometheus", "uid": "prometheus"}, "targets": [{"refId": "A", "expr": "rate(node_network_transmit_bytes_total{instance=~\"$instance\",device!=\"lo\"}[5m])", "legendFormat": "{{device}}"}], "fieldConfig": {"defaults": {"unit": "Bps", "min": 0}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16}},
+    {"id": 6, "title": "Filesystem utilization", "type": "timeseries", "description": "Percentage used on non-virtual host filesystems.", "datasource": {"type": "prometheus", "uid": "prometheus"}, "targets": [{"refId": "A", "expr": "100 * (1 - node_filesystem_avail_bytes{instance=~\"$instance\",fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes{instance=~\"$instance\",fstype!~\"tmpfs|overlay|squashfs\"})", "legendFormat": "{{mountpoint}}"}], "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100, "thresholds": {"mode": "absolute", "steps": [{"value": 0, "color": "green"}, {"value": 80, "color": "yellow"}, {"value": 90, "color": "red"}]}}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16}}
+  ]
+}
