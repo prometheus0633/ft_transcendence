@@ -396,6 +396,89 @@ services:
     networks:
       - main_network
 
+   #ELK
+  es_perms:
+    image: alpine:3
+    restart: "no"
+    command: chown -R 1000:0 /snapshots
+    volumes:
+      - es_snapshots:/snapshots
+    networks:
+      - main_network
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+    container_name: elasticsearch_container
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "false"
+      path.repo: /usr/share/elasticsearch/snapshots
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+      - es_snapshots:/usr/share/elasticsearch/snapshots
+    depends_on:
+      es_perms:
+        condition: service_completed_successfully
+    networks:
+      - main_network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -u elastic:$${ELASTIC_PASSWORD} http://localhost:9200/_cluster/health | grep -qE 'green|yellow'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  es_init:
+    image: curlimages/curl:latest
+    restart: "no"
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      KIBANA_PASSWORD: ${KIBANA_PASSWORD}
+      LOGSTASH_WRITER_PASSWORD: ${LOGSTASH_WRITER_PASSWORD}
+    volumes:
+      - ./infrastructure/elk/setup.sh:/setup.sh:ro
+    entrypoint: ["/bin/sh", "/setup.sh"]
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    networks:
+      - main_network
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.15.0
+    container_name: logstash_container
+    restart: unless-stopped
+    environment:
+      LS_JAVA_OPTS: -Xms256m -Xmx256m
+      LOGSTASH_WRITER_PASSWORD: ${LOGSTASH_WRITER_PASSWORD}
+    volumes:
+      - ./infrastructure/elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
+    depends_on:
+      es_init:
+        condition: service_completed_successfully
+    networks:
+      - main_network
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.0
+    container_name: kibana_container
+    restart: unless-stopped
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${KIBANA_PASSWORD}
+    ports:
+      - "5601:5601"      # development only, removed in Stage 9
+    depends_on:
+      es_init:
+        condition: service_completed_successfully
+    networks:
+      - main_network
+
 networks:
   main_network:
     driver: bridge
@@ -405,3 +488,5 @@ volumes:
   grafana_data:
   prometheus_data:
   alertmanager_data:
+  es_data:
+  es_snapshots:
