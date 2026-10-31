@@ -1,5 +1,8 @@
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/+$/, '')
-const TOKEN_STORAGE_KEY = 'gather_access_token'
+const TOKEN_STORAGE_KEY = 'rent_access_token'
+const USER_STORAGE_KEY = 'rent_user'
+const LEGACY_TOKEN_STORAGE_KEY = 'gather_access_token'
+const LEGACY_USER_STORAGE_KEY = 'gather_user'
 
 type RequestOptions = Omit<RequestInit, 'body'> & {
   body?: unknown
@@ -17,15 +20,37 @@ export class ApiError extends Error {
 }
 
 export function getAccessToken() {
-  return localStorage.getItem(TOKEN_STORAGE_KEY)
+  return localStorage.getItem(TOKEN_STORAGE_KEY) ?? localStorage.getItem(LEGACY_TOKEN_STORAGE_KEY)
 }
 
 export function saveAccessToken(token: string) {
   localStorage.setItem(TOKEN_STORAGE_KEY, token)
 }
 
+export function getStoredUser<T>() {
+  const storedUser =
+    localStorage.getItem(USER_STORAGE_KEY) ?? localStorage.getItem(LEGACY_USER_STORAGE_KEY)
+  if (!storedUser) {
+    return null
+  }
+
+  try {
+    return JSON.parse(storedUser) as T
+  } catch {
+    localStorage.removeItem(USER_STORAGE_KEY)
+    return null
+  }
+}
+
+export function saveStoredUser(user: unknown) {
+  localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user))
+}
+
 export function clearAccessToken() {
   localStorage.removeItem(TOKEN_STORAGE_KEY)
+  localStorage.removeItem(USER_STORAGE_KEY)
+  localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY)
+  localStorage.removeItem(LEGACY_USER_STORAGE_KEY)
 }
 
 async function readResponseBody(response: Response) {
