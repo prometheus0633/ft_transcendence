@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.micro_service.property.PropertyApplicationTests
+-------------------------------------------------------------------------------
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.235 s -- in com.micro_service.property.PropertyApplicationTests

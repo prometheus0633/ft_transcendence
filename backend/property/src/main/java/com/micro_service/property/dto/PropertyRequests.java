@@ -1,0 +1,41 @@
+package com.micro_service.property.dto;
+
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+public final class PropertyRequests {
+    private PropertyRequests() {}
+
+    public record Create(
+            @NotBlank @Size(max = 200) String title,
+            @Size(max = 10000) String description,
+            @NotBlank @Size(max = 200) String address,
+            @NotNull @DecimalMin(value = "0.01") BigDecimal pricePerNight,
+            @Min(1) int maxGuests,
+            List<@Valid Availability> availability) {}
+
+    public record Update(
+            @Size(max = 200) String title,
+            @Size(max = 10000) String description,
+            @Size(max = 200) String address,
+            @DecimalMin(value = "0.01") BigDecimal pricePerNight,
+            @Min(1) Integer maxGuests) {}
+
+    public record Image(@NotBlank @Size(max = 2048) String imageUrl, Integer displayOrder) {}
+
+    public record Availability(@NotNull LocalDate availableFrom, @NotNull LocalDate availableTo) {
+        @AssertTrue(message = "availableTo must be after availableFrom")
+        public boolean isValidRange() {
+            return availableFrom != null && availableTo != null
+                    && availableFrom.isBefore(availableTo);
+        }
+    }
+}

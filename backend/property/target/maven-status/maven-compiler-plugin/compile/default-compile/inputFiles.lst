@@ -1,0 +1,13 @@
+/home/osboxes/Downloads/property/src/main/java/com/micro_service/property/PropertyApplication.java
+/home/osboxes/Downloads/property/src/main/java/com/micro_service/property/controller/BookingAvailabilityController.java
+/home/osboxes/Downloads/property/src/main/java/com/micro_service/property/controller/PropertyController.java
+/home/osboxes/Downloads/property/src/main/java/com/micro_service/property/controller/UserPropertyController.java
+/home/osboxes/Downloads/property/src/main/java/com/micro_service/property/dto/PropertyRequests.java
+/home/osboxes/Downloads/property/src/main/java/com/micro_service/property/dto/PropertyResponses.java
+/home/osboxes/Downloads/property/src/main/java/com/micro_service/property/entity/Property.java
+/home/osboxes/Downloads/property/src/main/java/com/micro_service/property/entity/PropertyAvailability.java
+/home/osboxes/Downloads/property/src/main/java/com/micro_service/property/entity/PropertyImage.java
+/home/osboxes/Downloads/property/src/main/java/com/micro_service/property/entity/PropertyStatus.java
+/home/osboxes/Downloads/property/src/main/java/com/micro_service/property/repository/PropertyRepository.java
+/home/osboxes/Downloads/property/src/main/java/com/micro_service/property/security/UserIdentity.java
+/home/osboxes/Downloads/property/src/main/java/com/micro_service/property/service/PropertyService.java
