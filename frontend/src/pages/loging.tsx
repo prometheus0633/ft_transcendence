@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
-import { login } from '../services/authService'
+import { login, type AuthUser } from '../services/authService'
 import '../App.css'
 
 type LoginPageProps = {
   onCreateAccount: () => void
   onForgotPassword: () => void
-  onLogin: () => void
+  onLogin: (user?: AuthUser) => void
 }
 
 function LoginPage({ onCreateAccount, onForgotPassword, onLogin }: LoginPageProps) {
@@ -20,11 +20,11 @@ function LoginPage({ onCreateAccount, onForgotPassword, onLogin }: LoginPageProp
 
     const formData = new FormData(event.currentTarget)
     try {
-      await login({
+      const response = await login({
         email: String(formData.get('email')),
         password: String(formData.get('password')),
       })
-      onLogin()
+      onLogin(response.user)
     } catch (error) {
       setLoginError(error instanceof ApiError ? error.message : 'Unable to sign in. Please try again.')
     } finally {

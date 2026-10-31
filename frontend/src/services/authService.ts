@@ -1,4 +1,4 @@
-import { apiRequest, saveAccessToken } from '../api/client'
+import { apiRequest, clearAccessToken, saveAccessToken, saveStoredUser } from '../api/client'
 
 export type LoginInput = {
   email: string
@@ -17,8 +17,11 @@ export type PasswordResetRequestInput = {
 
 export type AuthUser = {
   id: string | number
+  displayName?: string
   username?: string
   email?: string
+  phoneNumber?: string
+  role?: string
 }
 
 export type AuthResponse = {
@@ -32,6 +35,9 @@ function storeToken(response: AuthResponse) {
   const token = response.accessToken ?? response.token ?? response.access_token
   if (token) {
     saveAccessToken(token)
+  }
+  if (response.user) {
+    saveStoredUser(response.user)
   }
 }
 
@@ -68,4 +74,25 @@ export async function requestPasswordReset(input: PasswordResetRequestInput) {
     body: input,
     redirectOnUnauthorized: false,
   })
+}
+
+export async function updateProfile(input: { phoneNumber: string }) {
+  const response = await apiRequest<AuthUser>('/users/me', {
+    method: 'PATCH',
+    body: input,
+    redirectOnUnauthorized: false,
+  })
+  saveStoredUser(response)
+  return response
+}
+
+export async function logout() {
+  try {
+    await apiRequest<void>('/auth/logout', {
+      method: 'POST',
+      redirectOnUnauthorized: false,
+    })
+  } finally {
+    clearAccessToken()
+  }
 }

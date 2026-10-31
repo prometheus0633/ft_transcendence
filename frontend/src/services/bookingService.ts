@@ -2,7 +2,13 @@ import { apiRequest } from '../api/client'
 
 export type Booking = {
   id: string | number
-  propertyId: string | number
+  propertyId?: string | number
+  propertyTitle?: string
+  title?: string
+  date?: string
+  bookingDate?: string
+  cancelledAt?: string
+  createdAt?: string
   status: string
   [key: string]: unknown
 }
