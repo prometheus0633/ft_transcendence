@@ -4,12 +4,9 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -24,9 +21,8 @@ public class Booking {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "property_id", nullable = false)
-    private Property property;
+    @Column(name = "property_id", nullable = false)
+    private UUID propertyId;
 
     @Column(name = "guest_id", nullable = false)
     private UUID guestId;
@@ -63,9 +59,9 @@ public class Booking {
     protected Booking() {
     }
 
-    public Booking(Property property, UUID guestId, LocalDate checkIn, LocalDate checkOut,
+    public Booking(UUID propertyId, UUID guestId, LocalDate checkIn, LocalDate checkOut,
                    int guestCount, BigDecimal totalAmount, String currency) {
-        this.property = property;
+        this.propertyId = propertyId;
         this.guestId = guestId;
         this.checkIn = checkIn;
         this.checkOut = checkOut;
@@ -87,7 +83,7 @@ public class Booking {
     }
 
     public UUID getId() { return id; }
-    public Property getProperty() { return property; }
+    public UUID getPropertyId() { return propertyId; }
     public UUID getGuestId() { return guestId; }
     public LocalDate getCheckIn() { return checkIn; }
     public LocalDate getCheckOut() { return checkOut; }

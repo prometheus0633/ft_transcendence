@@ -1,55 +1,5 @@
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 
-CREATE TABLE properties (
-    id UUID PRIMARY KEY,
-    host_id UUID NOT NULL,
-    title VARCHAR(200) NOT NULL,
-    description TEXT,
-    address VARCHAR(100) NOT NULL,
-    city VARCHAR(100) NOT NULL,
-    country VARCHAR(100) NOT NULL,
-    price_per_night NUMERIC(12, 2) NOT NULL,
-    max_guests INTEGER NOT NULL,
-    status VARCHAR(20) NOT NULL DEFAULT 'DRAFT',
-    created_at TIMESTAMPTZ NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT properties_price_check CHECK (price_per_night >= 0),
-    CONSTRAINT properties_max_guests_check CHECK (max_guests > 0),
-    CONSTRAINT properties_status_check
-        CHECK (status IN ('DRAFT', 'PUBLISHED', 'SUSPENDED'))
-);
-
-CREATE INDEX properties_host_id_idx ON properties (host_id);
-CREATE INDEX properties_location_idx ON properties (city, country);
-CREATE INDEX properties_status_idx ON properties (status);
-
-CREATE TABLE property_images (
-    id UUID PRIMARY KEY,
-    property_id UUID NOT NULL,
-    image_url VARCHAR(2048) NOT NULL,
-    display_order INTEGER NOT NULL DEFAULT 0,
-    CONSTRAINT property_images_property_fk
-        FOREIGN KEY (property_id) REFERENCES properties (id) ON DELETE CASCADE,
-    CONSTRAINT property_images_display_order_check CHECK (display_order >= 0)
-);
-
-CREATE INDEX property_images_property_id_idx ON property_images (property_id);
-
-CREATE TABLE amenities (
-    id UUID PRIMARY KEY,
-    name VARCHAR(100) NOT NULL UNIQUE
-);
-
-CREATE TABLE property_amenities (
-    property_id UUID NOT NULL,
-    amenity_id UUID NOT NULL,
-    PRIMARY KEY (property_id, amenity_id),
-    CONSTRAINT property_amenities_property_fk
-        FOREIGN KEY (property_id) REFERENCES properties (id) ON DELETE CASCADE,
-    CONSTRAINT property_amenities_amenity_fk
-        FOREIGN KEY (amenity_id) REFERENCES amenities (id) ON DELETE CASCADE
-);
-
 CREATE TABLE bookings (
     id UUID PRIMARY KEY,
     property_id UUID NOT NULL,
@@ -63,8 +13,6 @@ CREATE TABLE bookings (
     payment_status VARCHAR(20) NOT NULL DEFAULT 'UNPAID',
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT bookings_property_fk
-        FOREIGN KEY (property_id) REFERENCES properties (id),
     CONSTRAINT bookings_dates_check CHECK (check_out > check_in),
     CONSTRAINT bookings_guest_count_check CHECK (guest_count > 0),
     CONSTRAINT bookings_total_amount_check CHECK (total_amount >= 0),
