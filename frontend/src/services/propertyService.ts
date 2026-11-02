@@ -25,6 +25,10 @@ export type CreatePropertyInput = {
   images: string[]
 }
 
+export type PropertyUpdateInput = Partial<CreatePropertyInput> & {
+  availability?: Array<{ startDate: string; endDate: string }>
+}
+
 export function listProperties() {
   return apiRequest<Property[]>('/properties')
 }
@@ -37,7 +41,7 @@ export function createProperty(input: CreatePropertyInput) {
   return apiRequest<Property>('/properties', { method: 'POST', body: input })
 }
 
-export function updateProperty(id: string | number, input: Partial<CreatePropertyInput>) {
+export function updateProperty(id: string | number, input: PropertyUpdateInput) {
   return apiRequest<Property>(`/properties/${id}`, { method: 'PATCH', body: input })
 }
 

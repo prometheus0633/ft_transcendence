@@ -1,4 +1,10 @@
-import { apiRequest, clearAccessToken, saveAccessToken, saveStoredUser } from '../api/client'
+import {
+  API_BASE_URL,
+  apiRequest,
+  clearAccessToken,
+  saveAccessToken,
+  saveStoredUser,
+} from '../api/client'
 
 export type LoginInput = {
   email: string
@@ -62,6 +68,20 @@ export async function register(input: RegisterInput) {
       displayName: input.username,
       role: 'CLIENT',
     },
+    redirectOnUnauthorized: false,
+  })
+  storeToken(response)
+  return response
+}
+
+export function getGoogleAuthorizationUrl() {
+  return `${API_BASE_URL}/auth/google/authorize`
+}
+
+export async function exchangeGoogleCode(code: string) {
+  const response = await apiRequest<AuthResponse>('/auth/google/exchange', {
+    method: 'POST',
+    body: { code },
     redirectOnUnauthorized: false,
   })
   storeToken(response)
