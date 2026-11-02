@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import { logout, updateProfile, type AuthUser } from '../services/authService'
 import { listBookings, type Booking } from '../services/bookingService'
+import NotificationBell from '../components/NotificationBell'
 import '../App.css'
 
 type ProfilePageProps = {
@@ -110,7 +111,11 @@ function ProfilePage({ user, onBack, onHostDashboard, onUserUpdated, onLogout }:
     }
   }
 
-  function becomeHost() {
+  function openHostProfile() {
+    if (isHost) {
+      onHostDashboard()
+      return
+    }
     if (localPhoneNumber.length !== 9) {
       setError('Add and save a phone number before becoming a host.')
       return
@@ -121,6 +126,7 @@ function ProfilePage({ user, onBack, onHostDashboard, onUserUpdated, onLogout }:
 
   return (
     <div className="explore-page">
+      <NotificationBell />
       <aside className="explore-sidebar">
         <a className="explore-logo" href="#explore" onClick={onBack} aria-label="Rent Right home">
           <span className="explore-logo-mark">✦</span>
@@ -166,10 +172,9 @@ function ProfilePage({ user, onBack, onHostDashboard, onUserUpdated, onLogout }:
             <button
               className="host-button"
               type="button"
-              onClick={becomeHost}
-              disabled={isHost}
+              onClick={openHostProfile}
             >
-              {isHost ? 'Host account ready' : 'Become a host'}
+              {isHost ? 'Manage hosting' : 'Become a host'}
             </button>
           </div>
 

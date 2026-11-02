@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import { logout, type AuthUser } from '../services/authService'
 import { createProperty, type CreatePropertyInput } from '../services/propertyService'
+import NotificationBell from '../components/NotificationBell'
 import '../App.css'
 
 type HostDashboardProps = {
@@ -18,6 +19,8 @@ const emptyForm: CreatePropertyInput = {
   maxGuests: 1,
   images: [],
 }
+
+const MAX_PROPERTY_PHOTOS = 5
 
 function HostDashboard({ user, onBack, onLogout }: HostDashboardProps) {
   const [form, setForm] = useState<CreatePropertyInput>(emptyForm)
@@ -43,16 +46,58 @@ function HostDashboard({ user, onBack, onLogout }: HostDashboardProps) {
 
   function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? [])
+    if (files.length > MAX_PROPERTY_PHOTOS) {
+      setPhotoFiles([])
+      setError(`You can add a maximum of ${MAX_PROPERTY_PHOTOS} photos per property.`)
+      return
+    }
     setPhotoFiles(files)
     setError('')
   }
 
-  function fileToDataUrl(file: File) {
+  function fileToWebpDataUrl(file: File) {
     return new Promise<string>((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(String(reader.result))
-      reader.onerror = () => reject(new Error(`Unable to read ${file.name}`))
-      reader.readAsDataURL(file)
+      const objectUrl = URL.createObjectURL(file)
+      const image = new Image()
+
+      image.onload = () => {
+        URL.revokeObjectURL(objectUrl)
+        const canvas = document.createElement('canvas')
+        canvas.width = image.naturalWidth
+        canvas.height = image.naturalHeight
+        const context = canvas.getContext('2d')
+
+        if (!context) {
+          reject(new Error(`Unable to process ${file.name}.`))
+          return
+        }
+
+        context.drawImage(image, 0, 0)
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) {
+              reject(new Error(`Unable to convert ${file.name} to WebP.`))
+              return
+            }
+            if (blob.type !== 'image/webp') {
+              reject(new Error('This browser does not support WebP image conversion.'))
+              return
+            }
+
+            const reader = new FileReader()
+            reader.onload = () => resolve(String(reader.result))
+            reader.onerror = () => reject(new Error(`Unable to read the converted ${file.name}.`))
+            reader.readAsDataURL(blob)
+          },
+          'image/webp',
+          0.85,
+        )
+      }
+      image.onerror = () => {
+        URL.revokeObjectURL(objectUrl)
+        reject(new Error(`Unable to load ${file.name}.`))
+      }
+      image.src = objectUrl
     })
   }
 
@@ -84,7 +129,7 @@ function HostDashboard({ user, onBack, onLogout }: HostDashboardProps) {
     setIsSaving(true)
 
     try {
-      const images = await Promise.all(photoFiles.map(fileToDataUrl))
+      const images = await Promise.all(photoFiles.map(fileToWebpDataUrl))
       await createProperty({
         title: form.title.trim(),
         description: form.description.trim(),
@@ -110,6 +155,7 @@ function HostDashboard({ user, onBack, onLogout }: HostDashboardProps) {
 
   return (
     <div className="explore-page">
+      <NotificationBell />
       <aside className="explore-sidebar">
         <button className="explore-logo host-logo-button" type="button" onClick={onBack}>
           <span className="explore-logo-mark">✦</span>
@@ -218,13 +264,16 @@ function HostDashboard({ user, onBack, onLogout }: HostDashboardProps) {
             </label>
             <label className="photo-upload">
               Property photos
-              <span className="photo-help">Add at least one clear photo. You can select multiple images.</span>
+              <span className="photo-help" id="property-photo-help">
+                Add 1 to {MAX_PROPERTY_PHOTOS} clear photos. WebP conversion happens automatically.
+              </span>
               <input
                 type="file"
                 accept="image/*"
                 multiple
                 onChange={handlePhotoChange}
                 required={photoFiles.length === 0}
+                aria-describedby="property-photo-help"
                 key={photoInputKey}
               />
               {photoFiles.length > 0 && (

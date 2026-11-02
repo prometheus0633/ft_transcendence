@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { logout, type AuthUser } from '../services/authService'
 import { ApiError } from '../api/client'
 import { createBooking } from '../services/bookingService'
+import NotificationBell from '../components/NotificationBell'
+import { addNotification } from '../services/notificationService'
 import '../App.css'
 
 type Property = {
@@ -11,6 +13,7 @@ type Property = {
   location: string
   price: string
   image: string
+  images: string[]
   ownerUsername: string
   description?: string
 }
@@ -20,6 +23,14 @@ type PropertyPageProps = {
   user: AuthUser | null
   onBack: () => void
   onLogout: () => void
+}
+
+const MINIMUM_STAY_DAYS = 3
+
+function addDays(dateValue: string, days: number) {
+  const date = new Date(`${dateValue}T00:00:00`)
+  date.setDate(date.getDate() + days)
+  return date.toISOString().split('T')[0]
 }
 
 function PropertyPage({ property, user, onBack, onLogout }: PropertyPageProps) {
@@ -36,9 +47,22 @@ function PropertyPage({ property, user, onBack, onLogout }: PropertyPageProps) {
     .map((part) => part[0].toUpperCase())
     .join('')
   const today = new Date().toISOString().split('T')[0]
+  const minimumEndDate = startDate ? addDays(startDate, MINIMUM_STAY_DAYS) : today
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0)
+  const images = property.images.length > 0 ? property.images : [property.image]
+  const selectedImage = images[selectedImageIndex] ?? images[0]
+
+  function showPreviousImage() {
+    setSelectedImageIndex((current) => (current - 1 + images.length) % images.length)
+  }
+
+  function showNextImage() {
+    setSelectedImageIndex((current) => (current + 1) % images.length)
+  }
 
   return (
     <div className="explore-page">
+      <NotificationBell />
       <aside className="explore-sidebar">
         <button className="explore-logo host-logo-button" type="button" onClick={onBack}>
           <span className="explore-logo-mark">✦</span>
@@ -81,7 +105,30 @@ function PropertyPage({ property, user, onBack, onLogout }: PropertyPageProps) {
             ← Back to apartments
           </button>
           <div className="property-hero">
-            <img src={property.image} alt={property.title} />
+            <img src={selectedImage} alt={`${property.title} photo ${selectedImageIndex + 1}`} />
+            {images.length > 1 && (
+              <>
+                <button
+                  className="property-photo-arrow property-photo-previous"
+                  type="button"
+                  aria-label="Show previous property photo"
+                  onClick={showPreviousImage}
+                >
+                  ‹
+                </button>
+                <button
+                  className="property-photo-arrow property-photo-next"
+                  type="button"
+                  aria-label="Show next property photo"
+                  onClick={showNextImage}
+                >
+                  ›
+                </button>
+                <span className="property-photo-counter" aria-live="polite">
+                  {selectedImageIndex + 1} / {images.length}
+                </span>
+              </>
+            )}
           </div>
           <div className="property-page-grid">
             <div>
@@ -106,13 +153,14 @@ function PropertyPage({ property, user, onBack, onLogout }: PropertyPageProps) {
                 onClick={async () => {
                   setError('')
                   setNotice('')
-                  if (!startDate || !endDate || endDate <= startDate) {
-                    setError('Choose a start date and an end date after it.')
+                  if (!startDate || !endDate || endDate < minimumEndDate) {
+                    setError(`Choose a stay of at least ${MINIMUM_STAY_DAYS} days.`)
                     return
                   }
                   setIsBooking(true)
                   try {
                     await createBooking({ propertyId: property.id, date: startDate })
+                    addNotification(`Booking request sent for ${property.title}.`)
                     setNotice(`Booking created for ${property.title} from ${startDate} to ${endDate}.`)
                   } catch (requestError) {
                     setError(requestError instanceof ApiError ? requestError.message : 'Unable to create this booking.')
@@ -124,8 +172,30 @@ function PropertyPage({ property, user, onBack, onLogout }: PropertyPageProps) {
                 {isBooking ? 'Booking…' : 'Rent now'}
               </button>
               <div className="property-date-fields">
-                <label>Start date<input type="date" min={today} value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
-                <label>End date<input type="date" min={startDate || today} value={endDate} onChange={(event) => setEndDate(event.target.value)} /></label>
+                <label>
+                  Start date
+                  <input
+                    type="date"
+                    min={today}
+                    value={startDate}
+                    onChange={(event) => {
+                      const value = event.target.value
+                      setStartDate(value)
+                      if (endDate && endDate < addDays(value, MINIMUM_STAY_DAYS)) {
+                        setEndDate('')
+                      }
+                    }}
+                  />
+                </label>
+                <label>
+                  End date
+                  <input
+                    type="date"
+                    min={minimumEndDate}
+                    value={endDate}
+                    onChange={(event) => setEndDate(event.target.value)}
+                  />
+                </label>
               </div>
               <button
                 className="card-icon-button property-chat-button"

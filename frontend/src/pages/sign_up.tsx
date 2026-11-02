@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
-import { register } from '../services/authService'
+import GoogleIcon from '../components/GoogleIcon'
+import { getGoogleAuthorizationUrl, register } from '../services/authService'
 import '../App.css'
 
 type SignupPageProps = {
@@ -119,6 +120,18 @@ function SignupPage({ onBackToLogin }: SignupPageProps) {
                 {isSubmitting ? 'Creating account…' : 'Create account'}
               </button>
             </form>
+
+            <div className="auth-divider" aria-hidden="true">
+              <span>or</span>
+            </div>
+            <button
+              className="google-button"
+              type="button"
+              onClick={() => window.location.assign(getGoogleAuthorizationUrl())}
+            >
+              <GoogleIcon />
+              Continue with Google
+            </button>
 
             <p className="signup-prompt">
               Already have an account?{' '}

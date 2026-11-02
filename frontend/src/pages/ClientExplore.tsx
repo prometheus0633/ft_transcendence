@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { logout } from '../services/authService'
 import { listProperties, type Property } from '../services/propertyService'
 import { listConversations, type Conversation } from '../services/chatService'
+import NotificationBell from '../components/NotificationBell'
 import '../App.css'
 import type { AuthUser } from '../services/authService'
 
@@ -12,6 +13,7 @@ type Apartment = {
   location: string
   price: string
   image: string
+  images: string[]
   ownerUsername: string
   description?: string
 }
@@ -43,16 +45,19 @@ const demoConversations: Conversation[] = [
 ]
 
 function getPropertyImage(property: Property) {
-  const firstImage = property.images?.[0]
-  if (typeof firstImage === 'string') {
-    return firstImage
-  }
-  if (typeof firstImage === 'object' && firstImage !== null) {
-    const image = firstImage as { url?: unknown; imageUrl?: unknown }
-    if (typeof image.url === 'string') return image.url
-    if (typeof image.imageUrl === 'string') return image.imageUrl
-  }
-  return ''
+  return getPropertyImages(property)[0] ?? ''
+}
+
+function getPropertyImages(property: Property) {
+  return (property.images ?? []).flatMap((image) => {
+    if (typeof image === 'string') return [image]
+    if (typeof image === 'object' && image !== null) {
+      const value = image as { url?: unknown; imageUrl?: unknown }
+      if (typeof value.url === 'string') return [value.url]
+      if (typeof value.imageUrl === 'string') return [value.imageUrl]
+    }
+    return []
+  })
 }
 
 function toApartment(property: Property): Apartment {
@@ -63,6 +68,7 @@ function toApartment(property: Property): Apartment {
     location: property.address,
     price: `$${property.pricePerNight}`,
     image: getPropertyImage(property),
+    images: getPropertyImages(property),
     ownerUsername: String(property.hostId ?? 'property host'),
     description: property.description,
   }
@@ -227,6 +233,7 @@ function ClientExplore({ user, onLogout, onProfile, onProperty }: ClientExploreP
 
   return (
     <div className="explore-page">
+      <NotificationBell />
       <aside className="explore-sidebar">
         <a className="explore-logo" href="#" aria-label="Rent Right home">
           <span className="explore-logo-mark">✦</span>
