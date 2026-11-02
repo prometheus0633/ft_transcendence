@@ -1,6 +1,6 @@
 services:
-  # Public TLS gateway. Terminates HTTPS and routes to the frontend and the
-  # backend services on the internal network.
+  # Public TLS gateway. Terminates HTTPS and routes to the backend services on
+  # the internal network.
   nginx:
     build:
       context: infrastructure/nginx
@@ -9,12 +9,19 @@ services:
     restart: unless-stopped
     ports:
       - "4430:4430"
+    healthcheck:
+      # curl is installed in infrastructure/nginx/Dockerfile for this probe.
+      test: ["CMD", "curl", "-kfsS", "-o", "/dev/null", "https://127.0.0.1:4430/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - main_network
 
   frontend:
     build:
-      context: frontend
+      context: ./frontend
       dockerfile: Dockerfile
     container_name: frontend_container
     restart: unless-stopped
@@ -42,26 +49,18 @@ services:
       # Behind the TLS gateway the browser sees https, so scope the refresh
       # cookie to the gateway path and keep it insecure only for local http.
       AUTH_REFRESH_COOKIE_SECURE: ${AUTH_REFRESH_COOKIE_SECURE}
-      # Password-recovery delivery: none | smtp (password) | gmail (OAuth2).
-      # Opt-in: with the default "none" the rest of the stack — and the auth
-      # service — still start when no mail credentials exist. Set
-      # AUTH_MAIL_PROVIDER=smtp together with SMTP_USERNAME/SMTP_PASSWORD to
-      # send real recovery mail; the service refuses to start on a half-
-      # configured provider instead of failing per request.
-      AUTH_MAIL_PROVIDER: ${AUTH_MAIL_PROVIDER:-none}
-      AUTH_SMTP_FROM: ${AUTH_SMTP_FROM:-no-reply@example.com}
-      AUTH_PASSWORD_RESET_URL: ${AUTH_PASSWORD_RESET_URL:-https://localhost:4430/reset-password}
-      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      AUTH_SMTP_ENABLED: ${AUTH_SMTP_ENABLED:-true}
+      AUTH_SMTP_FROM: ${AUTH_SMTP_FROM:?Set AUTH_SMTP_FROM}
+      AUTH_PASSWORD_RESET_URL: ${AUTH_PASSWORD_RESET_URL:?Set AUTH_PASSWORD_RESET_URL}
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
       SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_USERNAME: ${SMTP_USERNAME:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:?Set SMTP_USERNAME}
       SMTP_AUTH: ${SMTP_AUTH:-true}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
-      # Google sign-in (OAuth2 login) and the SPA hand-off target.
+      AUTH_GMAIL_OAUTH_ENABLED: ${AUTH_GMAIL_OAUTH_ENABLED:-true}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Set GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET}
-      GOOGLE_REFRESH_TOKEN: ${GOOGLE_REFRESH_TOKEN:-unset}
-      AUTH_GOOGLE_CALLBACK_URL: ${AUTH_GOOGLE_CALLBACK_URL:-https://localhost:4430/auth/callback}
+      GOOGLE_REFRESH_TOKEN: ${GOOGLE_REFRESH_TOKEN:?Set GOOGLE_REFRESH_TOKEN}
       MANAGEMENT_PORT: 9001
     depends_on:
       postgres:
@@ -107,6 +106,36 @@ services:
       timeout: 5s
       retries: 10
       start_period: 40s
+    networks:
+      - main_network
+
+  # Property and availability service (Spring Boot, port 8080).
+  property:
+    build:
+      context: ./backend/property
+      dockerfile: Dockerfile
+    container_name: property_container
+    restart: unless-stopped
+    ports:
+      - "8082:8080"
+    environment:
+      PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET to a real 32-byte secret}
+      AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-booking-auth}
+      # Override this development fallback with a strong secret in production.
+      PROPERTY_SERVICE_SECRET: ${PROPERTY_SERVICE_SECRET:-dev-property-service-secret}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/properties >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     networks:
       - main_network
 
@@ -219,6 +248,12 @@ services:
       - /run:/run:ro
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     networks:
       - main_network
 
@@ -239,6 +274,12 @@ services:
       - '--path.procfs=/host/proc'
       - '--path.sysfs=/host/sys'
       - '--path.rootfs=/rootfs'
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9100/metrics"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - main_network
 
@@ -258,6 +299,14 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      # No dedicated health endpoint; scraping /metrics proves the exporter
+      # itself answers and that it can still reach the database.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9187/metrics"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     networks:
       - main_network
 
@@ -288,6 +337,86 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    networks:
+      - main_network
+
+  # Operations status page: one read-only page that aggregates the health of
+  # the gateway, Spring services, database, monitoring stack and the backup
+  # freshness marker. Served only through the TLS gateway at /status/.
+  status_page:
+    build:
+      context: ./infrastructure/status-page
+      dockerfile: Dockerfile
+    container_name: status_page_container
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    cpus: 0.25
+    volumes:
+      # Read-only: the page only stat()s the backup markers.
+      - ./backups:/backups:ro
+    # When a container is gone its DNS name does not resolve, and the default
+    # resolver retries make each probe wait ~10s. One short attempt keeps the
+    # page responsive exactly when something is down.
+    dns_opt:
+      - "timeout:1"
+      - "attempts:1"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - main_network
+
+  # Scheduled backup sidecar: PostgreSQL dump + Grafana SQLite copy +
+  # Alertmanager state, checksummed manifest, retention pruning.
+  # Restore:
+  #   docker compose run --rm --entrypoint restore.sh backup /backups/latest --yes
+  backup:
+    build:
+      context: ./infrastructure/backup
+      dockerfile: Dockerfile
+    container_name: backup_container
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 0.5
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_DIR: /backups
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+      # uid:gid that owns ./backups on the host (see `.env.example`). Empty
+      # means "inherit the mount owner", which is wrong if Docker created the
+      # directory itself.
+      BACKUP_OWNER: ${BACKUP_OWNER:-}
+      GIT_COMMIT: ${GIT_COMMIT:-unknown}
+    volumes:
+      - ./backups:/backups
+      - grafana_data:/grafana
+      - alertmanager_data:/alertmanager
+    tmpfs:
+      - /tmp
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # The scheduler touches /tmp/heartbeat every 30s.
+      test: ["CMD-SHELL", "test $(( $$(date +%s) - $$(cat /tmp/heartbeat 2>/dev/null || echo 0) )) -lt 300"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     networks:
       - main_network
 
