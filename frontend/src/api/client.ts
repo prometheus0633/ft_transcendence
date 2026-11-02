@@ -16,6 +16,10 @@ export class ApiError extends Error {
   }
 }
 
+export function apiUrl(path: string) {
+  return `${API_BASE_URL}${path}`
+}
+
 export function getAccessToken() {
   return localStorage.getItem(TOKEN_STORAGE_KEY)
 }
@@ -66,7 +70,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     requestHeaders.set('Authorization', `Bearer ${token}`)
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(apiUrl(path), {
     ...requestInit,
     headers: requestHeaders,
     body: body === undefined ? undefined : JSON.stringify(body),
