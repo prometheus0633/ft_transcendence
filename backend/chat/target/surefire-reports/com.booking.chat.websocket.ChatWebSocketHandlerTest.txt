@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.booking.chat.websocket.ChatWebSocketHandlerTest
+-------------------------------------------------------------------------------
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.482 s -- in com.booking.chat.websocket.ChatWebSocketHandlerTest

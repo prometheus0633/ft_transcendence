@@ -42,18 +42,26 @@ services:
       # Behind the TLS gateway the browser sees https, so scope the refresh
       # cookie to the gateway path and keep it insecure only for local http.
       AUTH_REFRESH_COOKIE_SECURE: ${AUTH_REFRESH_COOKIE_SECURE}
-      AUTH_SMTP_ENABLED: ${AUTH_SMTP_ENABLED:-true}
-      AUTH_SMTP_FROM: ${AUTH_SMTP_FROM:?Set AUTH_SMTP_FROM}
-      AUTH_PASSWORD_RESET_URL: ${AUTH_PASSWORD_RESET_URL:?Set AUTH_PASSWORD_RESET_URL}
-      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+      # Password-recovery delivery: none | smtp (password) | gmail (OAuth2).
+      # Opt-in: with the default "none" the rest of the stack — and the auth
+      # service — still start when no mail credentials exist. Set
+      # AUTH_MAIL_PROVIDER=smtp together with SMTP_USERNAME/SMTP_PASSWORD to
+      # send real recovery mail; the service refuses to start on a half-
+      # configured provider instead of failing per request.
+      AUTH_MAIL_PROVIDER: ${AUTH_MAIL_PROVIDER:-none}
+      AUTH_SMTP_FROM: ${AUTH_SMTP_FROM:-no-reply@example.com}
+      AUTH_PASSWORD_RESET_URL: ${AUTH_PASSWORD_RESET_URL:-https://localhost:4430/reset-password}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
       SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_USERNAME: ${SMTP_USERNAME:?Set SMTP_USERNAME}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_AUTH: ${SMTP_AUTH:-true}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
-      AUTH_GMAIL_OAUTH_ENABLED: ${AUTH_GMAIL_OAUTH_ENABLED:-true}
+      # Google sign-in (OAuth2 login) and the SPA hand-off target.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Set GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET}
-      GOOGLE_REFRESH_TOKEN: ${GOOGLE_REFRESH_TOKEN:?Set GOOGLE_REFRESH_TOKEN}
+      GOOGLE_REFRESH_TOKEN: ${GOOGLE_REFRESH_TOKEN:-unset}
+      AUTH_GOOGLE_CALLBACK_URL: ${AUTH_GOOGLE_CALLBACK_URL:-https://localhost:4430/auth/callback}
       MANAGEMENT_PORT: 9001
     depends_on:
       postgres:

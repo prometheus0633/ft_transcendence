@@ -74,8 +74,11 @@ SHA-256 hashed, expire after two minutes, and are single-use.
   cookie. Only their SHA-256 hash is stored, and they are **rotated** on every
   refresh — the presented token is revoked and a new one issued.
 - Passwords are stored as BCrypt hashes and are never included in API responses.
-- Recovery tokens are single-use, expire after one hour, and are delivered
-  through the configured SMTP server without being logged.
+- Recovery tokens are single-use, expire after one hour, and are delivered by
+  email without being logged. Delivery happens after the transaction commits
+  and a mail failure is only logged, so `/recovery` always answers `202`.
+- Google sign-in returns a single-use, 2-minute code to the SPA, which
+exchanges it for tokens at `/api/v1/auth/google/exchange`.
 
 ## Configuration
 
@@ -83,12 +86,19 @@ SHA-256 hashed, expire after two minutes, and are single-use.
 `AUTH_JWT_SECRET` (required in real deployments, min 32 bytes), `AUTH_JWT_ISSUER`,
 `AUTH_ACCESS_TTL_SECONDS`, `AUTH_REFRESH_TTL_SECONDS`,
 `AUTH_REFRESH_COOKIE_NAME`, `AUTH_REFRESH_COOKIE_SECURE`,
-`AUTH_REFRESH_COOKIE_PATH`, `AUTH_SMTP_ENABLED`, `AUTH_SMTP_FROM`, and
+`AUTH_REFRESH_COOKIE_PATH`, `AUTH_MAIL_PROVIDER`, `AUTH_SMTP_FROM`, and
 `AUTH_PASSWORD_RESET_URL`.
 
-Gmail OAuth2 delivery uses `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and
-`GOOGLE_REFRESH_TOKEN`. These credentials must be supplied through deployment
-secrets and must not be committed to source control.
+`AUTH_MAIL_PROVIDER` picks the recovery-mail transport: `none` (default;
+nothing is sent), `smtp` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`,
+`SMTP_PASSWORD` — e.g. Gmail with an app password) or `gmail` (Gmail SMTP with
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`).
+
+Google sign-in uses the same `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, with
+`https://localhost:4430/login/oauth2/code/google` registered as the authorised
+redirect URI. Credentials must be supplied through deployment secrets and must
+not be committed to source control. See DOCUMENTATION.md §8.1 for the full
+setup.
 
 ## Database
 
