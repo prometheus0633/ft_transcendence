@@ -17,9 +17,6 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
-    table: auth_flyway_schema_history
-    baseline-on-migrate: true
-    baseline-version: 0
   security:
     oauth2:
       client:
@@ -74,21 +71,14 @@ auth:
     refresh-token: ${GOOGLE_REFRESH_TOKEN:unset}
 
 management:
-  server:
-    # Dedicated container-internal listener. Do not publish this port from Compose.
-    port: ${MANAGEMENT_PORT:9001}
   endpoints:
     web:
       exposure:
-        include: health,prometheus
+        include: health,info
   endpoint:
     health:
       probes:
         enabled: true
-  metrics:
-    distribution:
-      percentiles-histogram:
-        http.server.requests: true
   health:
     mail:
       enabled: false
