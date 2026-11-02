@@ -1,0 +1,30 @@
+server:
+  port: ${PORT:8082}
+
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/booking}
+    username: ${SPRING_DATASOURCE_USERNAME:booking_user}
+    password: ${SPRING_DATASOURCE_PASSWORD:password}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+auth:
+  jwt:
+    issuer: ${AUTH_JWT_ISSUER:booking-auth}
+    secret: ${AUTH_JWT_SECRET:dev-only-insecure-secret-change-me-32bytes-min}
+
+property:
+  service:
+    base-url: ${PROPERTY_SERVICE_BASE_URL:http://localhost:8080/api}
+    secret: ${PROPERTY_SERVICE_SECRET:dev-property-service-secret}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
