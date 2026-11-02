@@ -1,4 +1,4 @@
-import { apiRequest, saveAccessToken } from '../api/client'
+import { apiRequest, apiUrl, saveAccessToken } from '../api/client'
 
 export type LoginInput = {
   email: string
@@ -81,4 +81,23 @@ export async function resetPassword(input: ResetPasswordInput) {
     body: input,
     redirectOnUnauthorized: false,
   })
+}
+
+/**
+ * Full-page URL that starts the Google OAuth2 handshake. The auth service
+ * redirects back to /auth/callback on this origin with a single-use code.
+ */
+export function googleSignInUrl() {
+  return apiUrl('/auth/google/authorize')
+}
+
+/** Swaps the one-time OAuth2 code for an access token and refresh cookie. */
+export async function exchangeGoogleCode(code: string) {
+  const response = await apiRequest<AuthResponse>('/auth/google/exchange', {
+    method: 'POST',
+    body: { code },
+    redirectOnUnauthorized: false,
+  })
+  storeToken(response)
+  return response
 }

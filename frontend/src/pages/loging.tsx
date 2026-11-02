@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
-import { login } from '../services/authService'
+import { googleSignInUrl, login } from '../services/authService'
 import '../App.css'
 
 type LoginPageProps = {
@@ -80,6 +80,16 @@ function LoginPage({ onCreateAccount, onForgotPassword, onLogin }: LoginPageProp
             {isSubmitting ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
+
+        <div className="auth-divider">or</div>
+
+        <button
+          className="google-button"
+          type="button"
+          onClick={() => window.location.assign(googleSignInUrl())}
+        >
+          Continue with Google
+        </button>
 
         <p className="signup-prompt">
           Don&apos;t have an account?{' '}

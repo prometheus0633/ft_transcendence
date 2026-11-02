@@ -1,0 +1,6 @@
+com/booking/chat/websocket/ChatWebSocketHandlerTest.class
+com/booking/chat/controller/ChatControllerTest.class
+com/booking/chat/websocket/TicketHandshakeInterceptorTest.class
+com/booking/chat/service/WsTicketServiceTest.class
+com/booking/chat/service/ChatServiceTest.class
+com/booking/chat/security/JwtAuthenticationFilterTest.class
