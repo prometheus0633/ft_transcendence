@@ -471,8 +471,9 @@ services:
       ELASTICSEARCH_HOSTS: http://elasticsearch:9200
       ELASTICSEARCH_USERNAME: kibana_system
       ELASTICSEARCH_PASSWORD: ${KIBANA_PASSWORD}
-    ports:
-      - "5601:5601"      # development only, removed in Stage 9
+      SERVER_BASEPATH: /kibana
+      SERVER_REWRITEBASEPATH: "true"
+      SERVER_PUBLICBASEURL: https://localhost:4430/kibana
     depends_on:
       es_init:
         condition: service_completed_successfully
