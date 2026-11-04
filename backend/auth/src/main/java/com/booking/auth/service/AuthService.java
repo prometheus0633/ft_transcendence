@@ -25,11 +25,15 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 import com.booking.auth.notification.PasswordResetNotifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Authentication use cases: registration, login, refresh-token rotation,
@@ -40,6 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class AuthService {
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
     private static final long RESET_TTL_SECONDS = 3600;
 
     private final UserRepository userRepository;
@@ -219,12 +224,43 @@ public class AuthService {
                     user.getId(),
                     tokenHasher.hash(rawToken),
                     now.plusSeconds(RESET_TTL_SECONDS)));
-            if (passwordResetNotifier == null) {
-                throw new IllegalStateException(
-                        "Password recovery delivery is not configured");
-            }
-            passwordResetNotifier.send(user, rawToken);
+            deliverAfterCommit(user, rawToken);
         });
+    }
+
+    /**
+     * Hands the mail off after the transaction commits: a slow or unavailable
+     * mail server must not hold the database transaction open, roll back the
+     * freshly created token, or turn the request into a 5xx that would reveal
+     * whether the address is registered.
+     */
+    private void deliverAfterCommit(User user, String rawToken) {
+        if (passwordResetNotifier == null) {
+            log.warn("Password recovery requested but no mail provider is configured "
+                    + "(set AUTH_MAIL_PROVIDER to smtp or gmail)");
+            return;
+        }
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            deliver(user, rawToken);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                deliver(user, rawToken);
+            }
+        });
+    }
+
+    private void deliver(User user, String rawToken) {
+        try {
+            passwordResetNotifier.send(user, rawToken);
+        } catch (RuntimeException ex) {
+            // Logged without the recipient address: user ids are enough to
+            // correlate with the mail provider's own logs.
+            log.error("Password recovery email could not be delivered for user {}",
+                    user.getId(), ex);
+        }
     }
 
     /** Validates and consumes a recovery token while changing the password. */
@@ -245,6 +281,7 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         resetToken.markUsed(now);
         refreshTokenRepository.revokeAllForUser(user.getId(), now);
+        log.info("Password reset completed for user {}", user.getId());
     }
 
     private AuthResult issueTokens(User user) {

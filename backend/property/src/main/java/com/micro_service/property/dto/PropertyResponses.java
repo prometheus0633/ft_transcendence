@@ -17,6 +17,24 @@ public final class PropertyResponses {
 
     public record Availability(UUID id, LocalDate availableFrom, LocalDate availableTo) {}
 
+    public record PropertyDetails(BigDecimal pricePerNight, int maxGuests) {
+        public static PropertyDetails from(Property property) {
+            return new PropertyDetails(property.getPricePerNight(), property.getMaxGuests());
+        }
+    }
+
+    public record PublicPropertyView(UUID id, String title, String description,
+                                     BigDecimal pricePerNight, int maxGuests, List<Image> images) {
+        public static PublicPropertyView from(Property property) {
+            return new PublicPropertyView(property.getId(), property.getTitle(),
+                    property.getDescription(), property.getPricePerNight(), property.getMaxGuests(),
+                    property.getImages().stream()
+                            .map(image -> new Image(image.getId(), image.getImageUrl(),
+                                    image.getDisplayOrder()))
+                            .toList());
+        }
+    }
+
     public record PropertyView(UUID id, UUID ownerId, String title, String description,
                                String address, BigDecimal pricePerNight, int maxGuests,
                                PropertyStatus status, List<Image> images,

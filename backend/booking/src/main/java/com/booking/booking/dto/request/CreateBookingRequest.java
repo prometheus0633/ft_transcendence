@@ -23,7 +23,6 @@ public record CreateBookingRequest(
         @Positive
         int guestCount,
 
-        @NotNull
         @PositiveOrZero
         BigDecimal totalAmount,
 

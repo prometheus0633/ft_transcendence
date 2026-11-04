@@ -123,6 +123,13 @@ public class PropertyService {
         return repository.save(property);
     }
 
+    @Transactional
+    public Property releaseAvailability(UUID id, PropertyRequests.Availability request) {
+        Property property = find(id);
+        addAvailabilityRange(property, request);
+        return repository.save(property);
+    }
+
     private void addAvailabilityRange(Property property, PropertyRequests.Availability request) {
         if (!request.isValidRange()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,

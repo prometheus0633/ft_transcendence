@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.micro_service.property.dto.PropertyRequests;
 import com.micro_service.property.dto.PropertyResponses;
 import com.micro_service.property.security.UserIdentity;
@@ -30,16 +31,17 @@ public class PropertyController {
     }
 
     @GetMapping
-    public List<PropertyResponses.PropertyView> listPublished() {
-        return service.published().stream().map(PropertyResponses.PropertyView::from).toList();
+    public List<PropertyResponses.PublicPropertyView> listPublished() {
+        return service.published().stream().map(PropertyResponses.PublicPropertyView::from).toList();
     }
 
     @GetMapping("/{propertyId}")
-    public PropertyResponses.PropertyView get(@PathVariable UUID propertyId) {
-        return PropertyResponses.PropertyView.from(service.getPublic(propertyId));
+    public PropertyResponses.PublicPropertyView get(@PathVariable UUID propertyId) {
+        return PropertyResponses.PublicPropertyView.from(service.getPublic(propertyId));
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('OWNER', 'ADMIN')")
     public ResponseEntity<PropertyResponses.PropertyView> create(
             @Valid @RequestBody PropertyRequests.Create request,
             Principal principal, @RequestHeader(value = "X-User-Id", required = false) String userId) {
@@ -49,6 +51,7 @@ public class PropertyController {
     }
 
     @PatchMapping("/{propertyId}")
+    @PreAuthorize("hasAnyRole('OWNER', 'ADMIN')")
     public PropertyResponses.PropertyView update(@PathVariable UUID propertyId,
             @Valid @RequestBody PropertyRequests.Update request, Principal principal,
             @RequestHeader(value = "X-User-Id", required = false) String userId) {
@@ -57,6 +60,7 @@ public class PropertyController {
     }
 
     @DeleteMapping("/{propertyId}")
+    @PreAuthorize("hasAnyRole('OWNER', 'ADMIN')")
     public ResponseEntity<Void> delete(@PathVariable UUID propertyId, Principal principal,
             @RequestHeader(value = "X-User-Id", required = false) String userId) {
         service.archive(UserIdentity.resolve(principal, userId), propertyId);
@@ -64,6 +68,7 @@ public class PropertyController {
     }
 
     @PostMapping("/{propertyId}/images")
+    @PreAuthorize("hasAnyRole('OWNER', 'ADMIN')")
     public PropertyResponses.PropertyView addImage(@PathVariable UUID propertyId,
             @Valid @RequestBody PropertyRequests.Image request, Principal principal,
             @RequestHeader(value = "X-User-Id", required = false) String userId) {
@@ -72,6 +77,7 @@ public class PropertyController {
     }
 
     @DeleteMapping("/{propertyId}/images/{imageId}")
+    @PreAuthorize("hasAnyRole('OWNER', 'ADMIN')")
     public PropertyResponses.PropertyView removeImage(@PathVariable UUID propertyId,
             @PathVariable UUID imageId, Principal principal,
             @RequestHeader(value = "X-User-Id", required = false) String userId) {
@@ -80,6 +86,7 @@ public class PropertyController {
     }
 
     @PostMapping("/{propertyId}/availability")
+    @PreAuthorize("hasAnyRole('OWNER', 'ADMIN')")
     public PropertyResponses.PropertyView addAvailability(@PathVariable UUID propertyId,
             @Valid @RequestBody PropertyRequests.Availability request, Principal principal,
             @RequestHeader(value = "X-User-Id", required = false) String userId) {
@@ -88,6 +95,7 @@ public class PropertyController {
     }
 
     @DeleteMapping("/{propertyId}/availability/{availabilityId}")
+    @PreAuthorize("hasAnyRole('OWNER', 'ADMIN')")
     public PropertyResponses.PropertyView removeAvailability(@PathVariable UUID propertyId,
             @PathVariable UUID availabilityId, Principal principal,
             @RequestHeader(value = "X-User-Id", required = false) String userId) {
@@ -96,6 +104,7 @@ public class PropertyController {
     }
 
     @PostMapping("/{propertyId}/publish")
+    @PreAuthorize("hasAnyRole('OWNER', 'ADMIN')")
     public PropertyResponses.PropertyView publish(@PathVariable UUID propertyId, Principal principal,
             @RequestHeader(value = "X-User-Id", required = false) String userId) {
         return PropertyResponses.PropertyView.from(service.changePublication(
@@ -103,6 +112,7 @@ public class PropertyController {
     }
 
     @PostMapping("/{propertyId}/unpublish")
+    @PreAuthorize("hasAnyRole('OWNER', 'ADMIN')")
     public PropertyResponses.PropertyView unpublish(@PathVariable UUID propertyId, Principal principal,
             @RequestHeader(value = "X-User-Id", required = false) String userId) {
         return PropertyResponses.PropertyView.from(service.changePublication(

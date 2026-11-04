@@ -9,9 +9,15 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: booking
     open-in-view: false
   flyway:
     enabled: true
+    table: booking_flyway_schema_history
+    schemas: booking
+    default-schema: booking
 
 auth:
   jwt:
@@ -20,11 +26,21 @@ auth:
 
 property:
   service:
-    base-url: ${PROPERTY_SERVICE_BASE_URL:http://localhost:8080/api}
+    base-url: ${PROPERTY_SERVICE_BASE_URL:http://property:8080/api}
     secret: ${PROPERTY_SERVICE_SECRET:dev-property-service-secret}
 
 management:
+  server:
+    port: ${MANAGEMENT_PORT:9001}
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true

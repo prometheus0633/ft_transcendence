@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @Service
 public class BookingService {
@@ -43,6 +44,18 @@ public class BookingService {
     public BookingResponse createBooking(UUID guestId, CreateBookingRequest request) {
         requireUser(guestId);
         validateDates(request.checkIn(), request.checkOut());
+        PropertyAvailabilityClient.PropertyDetails property =
+                propertyAvailabilityClient.details(request.propertyId());
+        if (request.guestCount() > property.maxGuests()) {
+            throw new BookingValidationException("Guest count exceeds the property's maximum");
+        }
+        long nights = ChronoUnit.DAYS.between(request.checkIn(), request.checkOut());
+        java.math.BigDecimal calculatedAmount = property.pricePerNight()
+                .multiply(java.math.BigDecimal.valueOf(nights));
+        if (request.totalAmount() != null
+                && request.totalAmount().compareTo(calculatedAmount) != 0) {
+            throw new BookingValidationException("Total amount does not match the property price");
+        }
 
         if (bookingRepository.existsByPropertyIdAndStatusInAndCheckInLessThanAndCheckOutGreaterThan(
                 request.propertyId(), ACTIVE_STATUSES, request.checkOut(), request.checkIn())) {
@@ -50,15 +63,25 @@ public class BookingService {
         }
 
         propertyAvailabilityClient.reserve(request.propertyId(), request);
-        Booking booking = new Booking(
-                request.propertyId(), guestId, request.checkIn(), request.checkOut(),
-                request.guestCount(), request.totalAmount(), request.currency()
-        );
-        Booking saved = bookingRepository.save(booking);
-        historyRepository.save(new BookingStatusHistory(
-                saved, null, BookingStatus.PENDING_PAYMENT, guestId
-        ));
-        return toBookingResponse(saved);
+        try {
+            Booking booking = new Booking(
+                    request.propertyId(), guestId, request.checkIn(), request.checkOut(),
+                    request.guestCount(), calculatedAmount, request.currency()
+            );
+            Booking saved = bookingRepository.save(booking);
+            historyRepository.save(new BookingStatusHistory(
+                    saved, null, BookingStatus.PENDING_PAYMENT, guestId
+            ));
+            return toBookingResponse(saved);
+        } catch (DataIntegrityViolationException exception) {
+            propertyAvailabilityClient.release(request.propertyId(), request.checkIn(),
+                    request.checkOut());
+            throw new BookingConflictException("Property is already booked for the requested dates");
+        } catch (RuntimeException exception) {
+            propertyAvailabilityClient.release(request.propertyId(), request.checkIn(),
+                    request.checkOut());
+            throw exception;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -77,6 +100,17 @@ public class BookingService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<BookingResponse> getHostBookings(UUID ownerId) {
+        requireUser(ownerId);
+        List<UUID> propertyIds = propertyAvailabilityClient.ownedPropertyIds(ownerId);
+        if (propertyIds.isEmpty()) {
+            return List.of();
+        }
+        return bookingRepository.findByPropertyIdInOrderByCreatedAtDesc(propertyIds)
+                .stream().map(this::toBookingResponse).toList();
+    }
+
     @Transactional
     public BookingResponse cancelBooking(UUID guestId, UUID bookingId) {
         Booking booking = findBooking(bookingId);
@@ -88,6 +122,8 @@ public class BookingService {
         BookingStatus previousStatus = booking.getStatus();
         booking.cancel();
         Booking saved = bookingRepository.save(booking);
+        propertyAvailabilityClient.release(booking.getPropertyId(), booking.getCheckIn(),
+                booking.getCheckOut());
         historyRepository.save(new BookingStatusHistory(
                 saved, previousStatus, BookingStatus.CANCELLED, guestId
         ));

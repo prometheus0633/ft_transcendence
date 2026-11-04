@@ -7,6 +7,8 @@ import com.micro_service.property.entity.Property;
 import com.micro_service.property.entity.PropertyStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 
 public interface PropertyRepository extends JpaRepository<Property, UUID> {
     @EntityGraph(attributePaths = {"images", "availability"})
@@ -16,5 +18,6 @@ public interface PropertyRepository extends JpaRepository<Property, UUID> {
     List<Property> findByOwnerIdOrderByCreatedAtDesc(UUID ownerId);
 
     @EntityGraph(attributePaths = {"images", "availability"})
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Property> findWithImagesById(UUID id);
 }
