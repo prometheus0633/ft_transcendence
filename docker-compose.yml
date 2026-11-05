@@ -480,6 +480,19 @@ services:
     networks:
       - main_network
 
+  kibana_init:
+    image: curlimages/curl:latest
+    restart: "no"
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+    volumes:
+      - ./infrastructure/elk/kibana:/kibana:ro
+    entrypoint: ["/bin/sh", "/kibana/import.sh"]
+    depends_on:
+      - kibana
+    networks:
+      - main_network
+
 networks:
   main_network:
     driver: bridge
