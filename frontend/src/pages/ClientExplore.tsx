@@ -4,6 +4,7 @@ import { listProperties, type Property } from '../services/propertyService'
 import { listConversations, type Conversation } from '../services/chatService'
 import NotificationBell from '../components/NotificationBell'
 import '../App.css'
+import propertyPlaceholder from '../assets/hero.png'
 import type { AuthUser } from '../services/authService'
 
 type Apartment = {
@@ -14,6 +15,7 @@ type Apartment = {
   price: string
   image: string
   images: string[]
+  availability: Array<{ startDate: string; endDate: string }>
   ownerUsername: string
   description?: string
 }
@@ -60,16 +62,31 @@ function getPropertyImages(property: Property) {
   })
 }
 
+function apartmentAvailability(apartment: Apartment) {
+  return apartment.availability
+}
+
 function toApartment(property: Property): Apartment {
+  const images = getPropertyImages(property)
   return {
     id: property.id,
     title: property.title,
     category: 'Apartments',
     location: property.address,
     price: `$${property.pricePerNight}`,
-    image: getPropertyImage(property),
-    images: getPropertyImages(property),
-    ownerUsername: String(property.hostId ?? 'property host'),
+    image: getPropertyImage(property) || propertyPlaceholder,
+    images: images.length > 0 ? images : [propertyPlaceholder],
+    availability: (property.availability ?? []).flatMap((entry) => {
+      if (typeof entry !== 'object' || entry === null) return []
+      const value = entry as {
+        availableFrom?: unknown
+        availableTo?: unknown
+      }
+      return typeof value.availableFrom === 'string' && typeof value.availableTo === 'string'
+        ? [{ startDate: value.availableFrom, endDate: value.availableTo }]
+        : []
+    }),
+    ownerUsername: String(property.ownerId ?? property.hostId ?? 'property host'),
     description: property.description,
   }
 }
@@ -115,7 +132,7 @@ type ClientExploreProps = {
 function ClientExplore({ user, onLogout, onProfile, onProperty }: ClientExploreProps) {
   const [activeCategory, setActiveCategory] = useState('All apartments')
   const [search, setSearch] = useState('')
-  const [saved, setSaved] = useState<string[]>([])
+  const [saved, setSaved] = useState<Array<string | number>>([])
   const [notice, setNotice] = useState('')
   const [isAvailabilityFilterOpen, setIsAvailabilityFilterOpen] = useState(false)
   const [availabilityStart, setAvailabilityStart] = useState('')
@@ -173,18 +190,20 @@ function ClientExplore({ user, onLogout, onProfile, onProperty }: ClientExploreP
         `${apartment.title} ${apartment.location}`
           .toLowerCase()
           .includes(query)
-      // These demo properties are available for the selected range. Backend
-      // availability data can replace this check without changing the UI.
-      const matchesAvailability = true
+      const matchesAvailability =
+        !appliedAvailability.start ||
+        (apartmentAvailability(apartment).some(({ startDate, endDate }) =>
+          startDate <= appliedAvailability.start && endDate >= appliedAvailability.end,
+        ))
       return matchesCategory && matchesSearch && matchesAvailability
     })
-  }, [activeCategory, apartments, search])
+  }, [activeCategory, apartments, appliedAvailability, search])
 
-  function toggleSaved(title: string) {
+  function toggleSaved(id: string | number) {
     setSaved((current) =>
-      current.includes(title)
-        ? current.filter((item) => item !== title)
-        : [...current, title],
+      current.includes(id)
+        ? current.filter((item) => item !== id)
+        : [...current, id],
     )
   }
 
@@ -428,9 +447,9 @@ function ClientExplore({ user, onLogout, onProfile, onProperty }: ClientExploreP
           ) : visibleExperiences.length > 0 ? (
             <div className="experience-grid">
               {visibleExperiences.map((apartment) => {
-                const isSaved = saved.includes(apartment.title)
+                const isSaved = saved.includes(apartment.id)
                 return (
-                  <article className="experience-card" key={apartment.title}>
+                  <article className="experience-card" key={apartment.id}>
                     <div className="experience-art">
                       <button
                         className="property-image-button"
@@ -444,7 +463,7 @@ function ClientExplore({ user, onLogout, onProfile, onProperty }: ClientExploreP
                         className={isSaved ? 'save-button saved' : 'save-button'}
                         type="button"
                         aria-label={isSaved ? `Remove ${apartment.title} from saved` : `Save ${apartment.title}`}
-                        onClick={() => toggleSaved(apartment.title)}
+                        onClick={() => toggleSaved(apartment.id)}
                       >
                         {isSaved ? '♥' : '♡'}
                       </button>

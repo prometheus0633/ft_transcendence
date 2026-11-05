@@ -12,6 +12,9 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+    table: booking_flyway_schema_history
+    baseline-on-migrate: true
+    baseline-version: 0
 
 auth:
   jwt:
