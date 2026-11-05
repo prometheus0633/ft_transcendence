@@ -1,4 +1,4 @@
--- V4__create_booking_status_history_table.sql
+-- V2__create_booking_status_history_table.sql
 
 CREATE TABLE booking_status_history (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

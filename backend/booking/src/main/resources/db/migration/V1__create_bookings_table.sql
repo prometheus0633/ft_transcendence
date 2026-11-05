@@ -1,4 +1,4 @@
--- V3__create_bookings_table.sql
+-- V1__create_bookings_table.sql
 
 CREATE TABLE bookings (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
