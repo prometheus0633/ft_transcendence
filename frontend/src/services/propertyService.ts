@@ -2,12 +2,23 @@ import { apiRequest } from '../api/client'
 
 export type Property = {
   id: string | number
+  ownerId?: string
   hostId?: string
   title: string
   description?: string
   address: string
   pricePerNight: number
   maxGuests: number
+  propertyType?: string
+  bedrooms?: number
+  bathrooms?: number
+  cleaningFee?: number
+  currency?: string
+  checkInTime?: string
+  checkOutTime?: string
+  instantBooking?: boolean
+  cancellationPolicy?: string
+  amenities?: string[]
   status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' | string
   images?: unknown[]
   availability?: unknown[]
@@ -23,14 +34,27 @@ export type CreatePropertyInput = {
   pricePerNight: number
   maxGuests: number
   images: string[]
+  propertyType?: string
+  bedrooms?: number
+  bathrooms?: number
+  cleaningFee?: number
+  currency?: string
+  checkInTime?: string
+  checkOutTime?: string
+  instantBooking?: boolean
+  cancellationPolicy?: string
+  amenities?: string[]
 }
 
 export type PropertyUpdateInput = Partial<CreatePropertyInput> & {
-  availability?: Array<{ startDate: string; endDate: string }>
 }
 
 export function listProperties() {
   return apiRequest<Property[]>('/properties')
+}
+
+export function listOwnedProperties() {
+  return apiRequest<Property[]>('/users/me/properties')
 }
 
 export function getProperty(id: string | number) {
@@ -39,6 +63,28 @@ export function getProperty(id: string | number) {
 
 export function createProperty(input: CreatePropertyInput) {
   return apiRequest<Property>('/properties', { method: 'POST', body: input })
+}
+
+export function addPropertyImage(
+  id: string | number,
+  imageUrl: string,
+  displayOrder?: number,
+) {
+  return apiRequest<Property>(`/properties/${id}/images`, {
+    method: 'POST',
+    body: { imageUrl, displayOrder },
+  })
+}
+
+export function addPropertyAvailability(
+  id: string | number,
+  availableFrom: string,
+  availableTo: string,
+) {
+  return apiRequest<Property>(`/properties/${id}/availability`, {
+    method: 'POST',
+    body: { availableFrom, availableTo },
+  })
 }
 
 export function updateProperty(id: string | number, input: PropertyUpdateInput) {

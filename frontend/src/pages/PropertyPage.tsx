@@ -159,9 +159,21 @@ function PropertyPage({ property, user, onBack, onLogout }: PropertyPageProps) {
                   }
                   setIsBooking(true)
                   try {
-                    await createBooking({ propertyId: property.id, date: startDate })
-                    addNotification(`Booking request sent for ${property.title}.`)
-                    setNotice(`Booking created for ${property.title} from ${startDate} to ${endDate}.`)
+                    const nights = Math.round(
+                      (new Date(`${endDate}T00:00:00`).getTime() -
+                        new Date(`${startDate}T00:00:00`).getTime()) /
+                        (1000 * 60 * 60 * 24),
+                    )
+                    await createBooking({
+                      propertyId: property.id,
+                      checkIn: startDate,
+                      checkOut: endDate,
+                      guestCount: 1,
+                      totalAmount: Number(property.price.replace(/[^0-9.]/g, '')) * nights,
+                      currency: 'USD',
+                    })
+                    addNotification(`Booking accepted for ${property.title}.`)
+                    setNotice(`Booking accepted for ${property.title} from ${startDate} to ${endDate}.`)
                   } catch (requestError) {
                     setError(requestError instanceof ApiError ? requestError.message : 'Unable to create this booking.')
                   } finally {

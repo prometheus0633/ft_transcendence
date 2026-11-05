@@ -58,6 +58,11 @@ public class BookingService {
         historyRepository.save(new BookingStatusHistory(
                 saved, null, BookingStatus.PENDING_PAYMENT, guestId
         ));
+        saved.confirm();
+        saved = bookingRepository.save(saved);
+        historyRepository.save(new BookingStatusHistory(
+                saved, BookingStatus.PENDING_PAYMENT, BookingStatus.CONFIRMED, guestId
+        ));
         return toBookingResponse(saved);
     }
 
