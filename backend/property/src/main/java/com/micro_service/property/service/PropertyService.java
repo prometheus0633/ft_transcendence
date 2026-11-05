@@ -2,6 +2,8 @@ package com.micro_service.property.service;
 
 import java.util.List;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -40,8 +42,21 @@ public class PropertyService {
 
     @Transactional
     public Property create(UUID ownerId, PropertyRequests.Create request) {
+        validateHostingDetails(request.propertyType(), request.bedrooms(), request.bathrooms(),
+                request.cleaningFee(), request.currency(), request.checkInTime(),
+                request.checkOutTime(), request.cancellationPolicy(), request.amenities());
         Property property = new Property(ownerId, request.title(), request.description(),
                 request.address(), request.pricePerNight(), request.maxGuests());
+        property.update(null, null, null, null, null, request.propertyType(), request.bedrooms(),
+                request.bathrooms(), request.cleaningFee(), request.currency(), request.checkInTime(),
+                request.checkOutTime(), request.instantBooking(), request.cancellationPolicy(),
+                request.amenities());
+        property.setStatus(PropertyStatus.PUBLISHED);
+        if (request.images() != null) {
+            for (int index = 0; index < request.images().size(); index++) {
+                property.addImage(new PropertyImage(property, request.images().get(index), index));
+            }
+        }
         if (request.availability() != null) {
             request.availability().forEach(range -> addAvailabilityRange(property, range));
         }
@@ -49,9 +64,15 @@ public class PropertyService {
     }
 
     public Property update(UUID ownerId, UUID id, PropertyRequests.Update request) {
+        validateHostingDetails(request.propertyType(), request.bedrooms(), request.bathrooms(),
+                request.cleaningFee(), request.currency(), request.checkInTime(),
+                request.checkOutTime(), request.cancellationPolicy(), request.amenities());
         Property property = owned(id, ownerId);
         property.update(request.title(), request.description(), request.address(),
-                request.pricePerNight(), request.maxGuests());
+                request.pricePerNight(), request.maxGuests(), request.propertyType(),
+                request.bedrooms(), request.bathrooms(), request.cleaningFee(), request.currency(),
+                request.checkInTime(), request.checkOutTime(), request.instantBooking(),
+                request.cancellationPolicy(), request.amenities());
         return repository.save(property);
     }
 
@@ -67,6 +88,7 @@ public class PropertyService {
         return repository.save(property);
     }
 
+    @Transactional
     public Property addImage(UUID ownerId, UUID id, PropertyRequests.Image request) {
         Property property = owned(id, ownerId);
         int order = request.displayOrder() == null ? property.getImages().size()
@@ -84,12 +106,14 @@ public class PropertyService {
         return repository.save(property);
     }
 
+    @Transactional
     public Property addAvailability(UUID ownerId, UUID id, PropertyRequests.Availability request) {
         Property property = owned(id, ownerId);
         addAvailabilityRange(property, request);
         return repository.save(property);
     }
 
+    @Transactional
     public Property removeAvailability(UUID ownerId, UUID id, UUID availabilityId) {
         Property property = owned(id, ownerId);
         boolean removed = property.getAvailability()
@@ -155,6 +179,46 @@ public class PropertyService {
     private boolean touchesOrOverlaps(PropertyAvailability existing, LocalDate from, LocalDate to) {
         return !existing.getAvailableTo().isBefore(from)
                 && !existing.getAvailableFrom().isAfter(to);
+    }
+
+    private void validateHostingDetails(String propertyType, Integer bedrooms,
+            java.math.BigDecimal bathrooms, java.math.BigDecimal cleaningFee, String currency,
+            LocalTime checkInTime, LocalTime checkOutTime, String cancellationPolicy,
+            Set<String> amenities) {
+        if (propertyType != null && propertyType.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "propertyType must not be blank");
+        }
+        if (bedrooms != null && bedrooms < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "bedrooms must be greater than zero");
+        }
+        if (bathrooms != null && bathrooms.signum() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "bathrooms must be greater than zero");
+        }
+        if (cleaningFee != null && cleaningFee.signum() < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "cleaningFee must not be negative");
+        }
+        if (currency != null && !currency.matches("[A-Z]{3}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "currency must be a three-letter uppercase code");
+        }
+        if (checkInTime != null && checkOutTime != null && checkInTime.equals(checkOutTime)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "check-in and check-out times must be different");
+        }
+        if (cancellationPolicy != null
+                && !Set.of("FLEXIBLE", "MODERATE", "STRICT").contains(cancellationPolicy)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Unsupported cancellation policy");
+        }
+        if (amenities != null && amenities.stream().anyMatch(amenity -> amenity == null
+                || amenity.isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "amenities must not contain blank values");
+        }
     }
 
     private Property owned(UUID id, UUID ownerId) {

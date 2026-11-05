@@ -3,11 +3,16 @@ import { apiRequest } from '../api/client'
 export type Booking = {
   id: string | number
   propertyId?: string | number
-  propertyTitle?: string
-  title?: string
+  checkIn?: string
+  checkOut?: string
   date?: string
   bookingDate?: string
   cancelledAt?: string
+  guestCount?: number
+  nights?: number
+  totalAmount?: number
+  propertyTitle?: string
+  title?: string
   createdAt?: string
   status: string
   [key: string]: unknown
@@ -15,12 +20,15 @@ export type Booking = {
 
 export type CreateBookingInput = {
   propertyId: string | number
-  date: string
-  guests?: number
+  checkIn: string
+  checkOut: string
+  guestCount: number
+  totalAmount: number
+  currency: string
 }
 
 export function listBookings() {
-  return apiRequest<Booking[]>('/bookings')
+  return apiRequest<Booking[]>('/bookings/me')
 }
 
 export function getBooking(id: string | number) {

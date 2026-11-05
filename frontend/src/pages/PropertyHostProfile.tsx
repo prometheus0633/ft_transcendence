@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ApiError } from '../api/client'
 import NotificationBell from '../components/NotificationBell'
 import { logout, type AuthUser } from '../services/authService'
 import { listBookings, type Booking } from '../services/bookingService'
-import { listProperties, updateProperty, type Property } from '../services/propertyService'
+import {
+  addPropertyAvailability,
+  listOwnedProperties,
+  type Property,
+} from '../services/propertyService'
 import '../App.css'
 
 type PropertyHostProfileProps = {
@@ -18,9 +22,16 @@ type AvailabilityRange = { startDate: string; endDate: string }
 function getAvailability(property: Property): AvailabilityRange[] {
   return (property.availability ?? []).flatMap((entry) => {
     if (typeof entry === 'object' && entry !== null) {
-      const value = entry as { startDate?: unknown; endDate?: unknown }
-      if (typeof value.startDate === 'string' && typeof value.endDate === 'string') {
-        return [{ startDate: value.startDate, endDate: value.endDate }]
+      const value = entry as {
+        startDate?: unknown
+        endDate?: unknown
+        availableFrom?: unknown
+        availableTo?: unknown
+      }
+      const startDate = value.startDate ?? value.availableFrom
+      const endDate = value.endDate ?? value.availableTo
+      if (typeof startDate === 'string' && typeof endDate === 'string') {
+        return [{ startDate, endDate }]
       }
     }
     return []
@@ -50,15 +61,12 @@ function PropertyHostProfile({ user, onBack, onAddProperty, onLogout }: Property
 
   useEffect(() => {
     let isMounted = true
-    Promise.all([listProperties(), listBookings()])
+    Promise.all([listOwnedProperties(), listBookings()])
       .then(([propertyList, bookingList]) => {
         if (!isMounted) return
-        const hostProperties = propertyList.filter(
-          (property) => !property.hostId || String(property.hostId) === String(user?.id),
-        )
-        setProperties(hostProperties)
+        setProperties(propertyList)
         setBookings(bookingList)
-        setSelectedPropertyId(hostProperties[0]?.id ?? null)
+        setSelectedPropertyId(propertyList[0]?.id ?? null)
       })
       .catch((requestError) => {
         if (isMounted) {
@@ -73,11 +81,8 @@ function PropertyHostProfile({ user, onBack, onAddProperty, onLogout }: Property
 
   const selectedProperty = properties.find((property) => property.id === selectedPropertyId)
   const selectedRanges = selectedProperty ? getAvailability(selectedProperty) : []
-  const propertyBookings = useMemo(
-    () => bookings.filter((booking) => selectedProperty &&
-      String(booking.propertyId) === String(selectedProperty.id)),
-    [bookings, selectedProperty],
-  )
+  const propertyBookings = bookings.filter((booking) => selectedProperty &&
+    String(booking.propertyId) === String(selectedProperty.id))
 
   async function saveAvailability() {
     setMessage('')
@@ -88,11 +93,14 @@ function PropertyHostProfile({ user, onBack, onAddProperty, onLogout }: Property
     }
     setIsSaving(true)
     try {
-      const availability = [...selectedRanges, { startDate, endDate }]
-      const updatedProperty = await updateProperty(selectedProperty.id, { availability })
+      const updatedProperty = await addPropertyAvailability(
+        selectedProperty.id,
+        startDate,
+        endDate,
+      )
       setProperties((current) => current.map((property) =>
         property.id === selectedProperty.id
-          ? { ...property, ...updatedProperty, availability }
+          ? { ...property, ...updatedProperty }
           : property,
       ))
       setStartDate('')
@@ -133,7 +141,7 @@ function PropertyHostProfile({ user, onBack, onAddProperty, onLogout }: Property
             <div>
               <p className="explore-eyebrow">HOST PROFILE</p>
               <h1>Manage your properties</h1>
-              <p className="explore-intro">Review client reservations and control availability.</p>
+              <p className="explore-intro">Review client reservations and publish available dates.</p>
             </div>
             <button className="host-button" type="button" onClick={onAddProperty}>Add property</button>
           </div>
@@ -178,12 +186,12 @@ function PropertyHostProfile({ user, onBack, onAddProperty, onLogout }: Property
                 </section>
                 <section className="history-card" aria-labelledby="availability-title">
                   <h2 id="availability-title">Manage availability</h2>
-                  <p className="explore-intro">Block dates when this property is unavailable.</p>
+                  <p className="explore-intro">Add date ranges when guests can book this property.</p>
                   <div className="availability-management-form">
                     <label>From<input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
                     <label>To<input type="date" min={startDate} value={endDate} onChange={(event) => setEndDate(event.target.value)} /></label>
                     <button className="save-profile-button" type="button" onClick={saveAvailability} disabled={isSaving}>
-                      {isSaving ? 'Saving…' : 'Block dates'}
+                      {isSaving ? 'Saving…' : 'Add available dates'}
                     </button>
                   </div>
                   {selectedRanges.length > 0 && (

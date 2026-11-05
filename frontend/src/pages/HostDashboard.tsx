@@ -8,6 +8,7 @@ import '../App.css'
 type HostDashboardProps = {
   user: AuthUser | null
   onBack: () => void
+  onPropertyCreated: () => void
   onLogout: () => void
 }
 
@@ -22,7 +23,7 @@ const emptyForm: CreatePropertyInput = {
 
 const MAX_PROPERTY_PHOTOS = 5
 
-function HostDashboard({ user, onBack, onLogout }: HostDashboardProps) {
+function HostDashboard({ user, onBack, onPropertyCreated, onLogout }: HostDashboardProps) {
   const [form, setForm] = useState<CreatePropertyInput>(emptyForm)
   const [photoFiles, setPhotoFiles] = useState<File[]>([])
   const [photoInputKey, setPhotoInputKey] = useState(0)
@@ -141,7 +142,7 @@ function HostDashboard({ user, onBack, onLogout }: HostDashboardProps) {
       setForm(emptyForm)
       setPhotoFiles([])
       setPhotoInputKey((current) => current + 1)
-      setMessage('Property saved as a draft. You can publish it from your host tools.')
+      onPropertyCreated()
     } catch (requestError) {
       setError(
         requestError instanceof ApiError

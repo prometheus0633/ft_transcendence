@@ -131,11 +131,40 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/properties >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/healthz >/dev/null || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 30s
+    networks:
+      - main_network
+
+  booking:
+    build:
+      context: ./backend/booking
+      dockerfile: Dockerfile
+    container_name: booking_container
+    restart: unless-stopped
+    environment:
+      PORT: 8082
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET to a real 32-byte secret}
+      AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-booking-auth}
+      PROPERTY_SERVICE_BASE_URL: http://property:8080/api
+      PROPERTY_SERVICE_SECRET: ${PROPERTY_SERVICE_SECRET:-dev-property-service-secret}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      property:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
     networks:
       - main_network
 
@@ -412,7 +441,7 @@ services:
         condition: service_healthy
     healthcheck:
       # The scheduler touches /tmp/heartbeat every 30s.
-      test: ["CMD-SHELL", "test $(( $$(date +%s) - $$(cat /tmp/heartbeat 2>/dev/null || echo 0) )) -lt 300"]
+      test: ["CMD-SHELL", "now=$$(date +%s); beat=$$(cat /tmp/heartbeat 2>/dev/null || echo 0); test $$((now - beat)) -lt 300"]
       interval: 60s
       timeout: 5s
       retries: 3

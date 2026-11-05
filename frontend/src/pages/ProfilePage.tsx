@@ -32,7 +32,7 @@ function formatHistoryDate(value?: string) {
 }
 
 function isCancelledBooking(booking: Booking) {
-  return booking.status.toLowerCase() === 'cancelled' || Boolean(booking.cancelledAt)
+  return booking.status.toLowerCase() === 'cancelled'
 }
 
 function ProfilePage({ user, onBack, onHostDashboard, onUserUpdated, onLogout }: ProfilePageProps) {
@@ -245,19 +245,23 @@ function ProfilePage({ user, onBack, onHostDashboard, onUserUpdated, onLogout }:
               <div className="history-list">
                 {bookings.map((booking) => {
                   const cancelled = isCancelledBooking(booking)
-                  const bookingDate = booking.date ?? booking.bookingDate ?? booking.createdAt
-                  const title = booking.propertyTitle ?? booking.title ?? 'Rental'
+                  const bookingDate = booking.checkIn ?? booking.createdAt
+                  const title = booking.propertyTitle ?? booking.title ??
+                    `Property ${String(booking.propertyId ?? '').slice(0, 8)}`
 
                   return (
                     <article className="history-item" key={booking.id}>
                       <div>
                         <strong>{title}</strong>
-                        <span>{formatHistoryDate(bookingDate)}</span>
+                        <span>
+                          {formatHistoryDate(bookingDate)}
+                          {booking.checkOut ? ` – ${formatHistoryDate(booking.checkOut)}` : ''}
+                        </span>
                       </div>
                       <span className={cancelled ? 'history-status cancelled' : 'history-status'}>
                         {cancelled
                           ? `Cancelled${booking.cancelledAt ? ` on ${formatHistoryDate(booking.cancelledAt)}` : ''}`
-                          : 'Completed'}
+                          : booking.status === 'CONFIRMED' ? 'Accepted' : booking.status}
                       </span>
                     </article>
                   )

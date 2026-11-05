@@ -99,6 +99,11 @@ function App() {
       return (
         <HostDashboard
           user={user}
+          onPropertyCreated={() => {
+            setShowHostDashboard(false)
+            setShowHostProfile(false)
+            setShowProfile(true)
+          }}
           onBack={() => {
             setShowHostDashboard(false)
             setShowHostProfile(true)

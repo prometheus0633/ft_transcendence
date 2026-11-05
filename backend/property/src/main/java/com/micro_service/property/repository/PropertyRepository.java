@@ -9,12 +9,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
 
 public interface PropertyRepository extends JpaRepository<Property, UUID> {
-    @EntityGraph(attributePaths = {"images", "availability"})
+    @EntityGraph(attributePaths = {"images", "availability", "amenities"})
     List<Property> findByStatusOrderByCreatedAtDesc(PropertyStatus status);
 
-    @EntityGraph(attributePaths = {"images", "availability"})
+    @EntityGraph(attributePaths = {"images", "availability", "amenities"})
     List<Property> findByOwnerIdOrderByCreatedAtDesc(UUID ownerId);
 
-    @EntityGraph(attributePaths = {"images", "availability"})
+    @EntityGraph(attributePaths = {"images", "availability", "amenities"})
     Optional<Property> findWithImagesById(UUID id);
 }
