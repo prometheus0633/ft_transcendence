@@ -34,6 +34,10 @@ export type CreatePropertyInput = {
   pricePerNight: number
   maxGuests: number
   images: string[]
+  availability?: Array<{
+    availableFrom: string
+    availableTo: string
+  }>
   propertyType?: string
   bedrooms?: number
   bathrooms?: number

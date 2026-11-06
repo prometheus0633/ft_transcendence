@@ -62,6 +62,10 @@ public class Property {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @jakarta.persistence.Version
+    @Column(nullable = false)
+    private long version;
+
     protected Property() {
     }
 
