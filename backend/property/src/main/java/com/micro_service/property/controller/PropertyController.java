@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.micro_service.property.dto.PropertyRequests;
@@ -42,70 +41,62 @@ public class PropertyController {
     @PostMapping
     public ResponseEntity<PropertyResponses.PropertyView> create(
             @Valid @RequestBody PropertyRequests.Create request,
-            Principal principal, @RequestHeader(value = "X-User-Id", required = false) String userId) {
-        UUID ownerId = UserIdentity.resolve(principal, userId);
+            Principal principal) {
+        UUID ownerId = UserIdentity.resolve(principal);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(PropertyResponses.PropertyView.from(service.create(ownerId, request)));
     }
 
     @PatchMapping("/{propertyId}")
     public PropertyResponses.PropertyView update(@PathVariable UUID propertyId,
-            @Valid @RequestBody PropertyRequests.Update request, Principal principal,
-            @RequestHeader(value = "X-User-Id", required = false) String userId) {
-        return PropertyResponses.PropertyView.from(service.update(UserIdentity.resolve(principal, userId),
+            @Valid @RequestBody PropertyRequests.Update request, Principal principal) {
+        return PropertyResponses.PropertyView.from(service.update(UserIdentity.resolve(principal),
                 propertyId, request));
     }
 
     @DeleteMapping("/{propertyId}")
-    public ResponseEntity<Void> delete(@PathVariable UUID propertyId, Principal principal,
-            @RequestHeader(value = "X-User-Id", required = false) String userId) {
-        service.archive(UserIdentity.resolve(principal, userId), propertyId);
+    public ResponseEntity<Void> delete(@PathVariable UUID propertyId, Principal principal) {
+        service.archive(UserIdentity.resolve(principal), propertyId);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{propertyId}/images")
     public PropertyResponses.PropertyView addImage(@PathVariable UUID propertyId,
-            @Valid @RequestBody PropertyRequests.Image request, Principal principal,
-            @RequestHeader(value = "X-User-Id", required = false) String userId) {
+            @Valid @RequestBody PropertyRequests.Image request, Principal principal) {
         return PropertyResponses.PropertyView.from(service.addImage(
-                UserIdentity.resolve(principal, userId), propertyId, request));
+                UserIdentity.resolve(principal), propertyId, request));
     }
 
     @DeleteMapping("/{propertyId}/images/{imageId}")
     public PropertyResponses.PropertyView removeImage(@PathVariable UUID propertyId,
-            @PathVariable UUID imageId, Principal principal,
-            @RequestHeader(value = "X-User-Id", required = false) String userId) {
+            @PathVariable UUID imageId, Principal principal) {
         return PropertyResponses.PropertyView.from(service.removeImage(
-                UserIdentity.resolve(principal, userId), propertyId, imageId));
+                UserIdentity.resolve(principal), propertyId, imageId));
     }
 
     @PostMapping("/{propertyId}/availability")
     public PropertyResponses.PropertyView addAvailability(@PathVariable UUID propertyId,
-            @Valid @RequestBody PropertyRequests.Availability request, Principal principal,
-            @RequestHeader(value = "X-User-Id", required = false) String userId) {
+            @Valid @RequestBody PropertyRequests.Availability request, Principal principal) {
         return PropertyResponses.PropertyView.from(service.addAvailability(
-                UserIdentity.resolve(principal, userId), propertyId, request));
+                UserIdentity.resolve(principal), propertyId, request));
     }
 
     @DeleteMapping("/{propertyId}/availability/{availabilityId}")
     public PropertyResponses.PropertyView removeAvailability(@PathVariable UUID propertyId,
-            @PathVariable UUID availabilityId, Principal principal,
-            @RequestHeader(value = "X-User-Id", required = false) String userId) {
+            @PathVariable UUID availabilityId, Principal principal) {
         return PropertyResponses.PropertyView.from(service.removeAvailability(
-                UserIdentity.resolve(principal, userId), propertyId, availabilityId));
+                UserIdentity.resolve(principal), propertyId, availabilityId));
     }
 
     @PostMapping("/{propertyId}/publish")
-    public PropertyResponses.PropertyView publish(@PathVariable UUID propertyId, Principal principal,
-            @RequestHeader(value = "X-User-Id", required = false) String userId) {
+    public PropertyResponses.PropertyView publish(@PathVariable UUID propertyId, Principal principal) {
         return PropertyResponses.PropertyView.from(service.changePublication(
-                UserIdentity.resolve(principal, userId), propertyId, true));
+                UserIdentity.resolve(principal), propertyId, true));
     }
 
     @PostMapping("/{propertyId}/unpublish")
-    public PropertyResponses.PropertyView unpublish(@PathVariable UUID propertyId, Principal principal,
-            @RequestHeader(value = "X-User-Id", required = false) String userId) {
+    public PropertyResponses.PropertyView unpublish(@PathVariable UUID propertyId, Principal principal) {
         return PropertyResponses.PropertyView.from(service.changePublication(
-                UserIdentity.resolve(principal, userId), propertyId, false));
+                UserIdentity.resolve(principal), propertyId, false));
     }
 }

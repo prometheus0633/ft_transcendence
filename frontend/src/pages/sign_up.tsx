@@ -31,6 +31,7 @@ function SignupPage({ onBackToLogin }: SignupPageProps) {
         username: String(formData.get('name')),
         email: String(formData.get('email')),
         password: String(password),
+        role: formData.get('role') === 'OWNER' ? 'OWNER' : 'CLIENT',
       })
       setAccountCreated(true)
     } catch (error) {
@@ -65,6 +66,13 @@ function SignupPage({ onBackToLogin }: SignupPageProps) {
         ) : (
           <>
             <form className="login-form" onSubmit={handleSignup}>
+              <div className="field">
+                <label htmlFor="signup-role">Account type</label>
+                <select id="signup-role" name="role" defaultValue="CLIENT">
+                  <option value="CLIENT">I want to book stays</option>
+                  <option value="OWNER">I want to host a property</option>
+                </select>
+              </div>
               <div className="field">
                 <label htmlFor="signup-name">Username</label>
                 <input
