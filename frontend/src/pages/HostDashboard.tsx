@@ -185,6 +185,10 @@ function HostDashboard({
       setError('Add a title and an address for the property.')
       return
     }
+    if (!/benguer+r?ir/i.test(form.address)) {
+      setError('Properties are currently limited to Benguerir.')
+      return
+    }
     if (!form.description.trim()) {
       setError('Add a short description so guests know what to expect.')
       return
@@ -375,19 +379,19 @@ function HostDashboard({
                 />
               </label>
               <label>
-                Address
+                Address in Benguerir
                 <input
                   value={form.address}
                   onChange={(event) => updateField('address', event.target.value)}
                   maxLength={200}
-                  placeholder="12 Ocean Avenue, Agadir"
+                  placeholder="12 Avenue Mohammed VI, Benguerir"
                   required
                 />
               </label>
               <label>
                 Price per night
                 <div className="number-input">
-                  <span>$</span>
+                  <span>MAD</span>
                   <input
                     type="number"
                     min="0.01"
@@ -721,7 +725,7 @@ function HostDashboard({
                           <span>
                             {formatMoney(
                               Number(booking.totalAmount ?? 0),
-                              String(booking.currency ?? 'USD'),
+                              'MAD',
                             )}
                           </span>
                         </div>

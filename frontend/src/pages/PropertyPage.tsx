@@ -142,7 +142,7 @@ function PropertyPage({
         checkIn,
         checkOut,
         guestCount: guests,
-        currency: property.currency ?? 'USD',
+        currency: 'MAD',
       })
       addNotification(`Booking requested for ${property.title}.`)
       setNotice(
