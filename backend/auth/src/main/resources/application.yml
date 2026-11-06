@@ -14,12 +14,14 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+        default_schema: auth
   flyway:
     enabled: true
     locations: classpath:db/migration
     table: auth_flyway_schema_history
-    baseline-on-migrate: true
-    baseline-version: 0
+    schemas: auth
+    default-schema: auth
+    create-schemas: true
   security:
     oauth2:
       client:
@@ -38,7 +40,7 @@ spring:
             user-name-attribute: sub
   mail:
     host: ${SMTP_HOST:localhost}
-    port: ${SMTP_PORT:587}
+    port: ${SMTP_PORT:25}
     username: ${SMTP_USERNAME:}
     password: ${SMTP_PASSWORD:}
     properties:
@@ -47,11 +49,6 @@ spring:
           auth: ${SMTP_AUTH:false}
           starttls:
             enable: ${SMTP_STARTTLS:false}
-            required: ${SMTP_STARTTLS:false}
-          # Bounded waits: a hung mail server must never pin a request thread.
-          connectiontimeout: 5000
-          timeout: 5000
-          writetimeout: 5000
 
 server:
   port: ${PORT:8081}
@@ -68,35 +65,27 @@ auth:
   cookie-name: ${AUTH_REFRESH_COOKIE_NAME:refresh_token}
   cookie-secure: ${AUTH_REFRESH_COOKIE_SECURE:false}
   cookie-path: ${AUTH_REFRESH_COOKIE_PATH:/api/v1/auth}
-  # Password-recovery delivery: none | smtp (password) | gmail (OAuth2 XOAUTH2).
   smtp:
-    provider: ${AUTH_MAIL_PROVIDER:none}
+    enabled: ${AUTH_SMTP_ENABLED:false}
     from: ${AUTH_SMTP_FROM:no-reply@example.com}
     reset-url-base: ${AUTH_PASSWORD_RESET_URL:https://localhost:4430/reset-password}
   gmail:
+    enabled: ${AUTH_GMAIL_OAUTH_ENABLED:true}
     client-id: ${GOOGLE_CLIENT_ID:unset}
     client-secret: ${GOOGLE_CLIENT_SECRET:unset}
     refresh-token: ${GOOGLE_REFRESH_TOKEN:unset}
-  google:
-    # Where the OAuth2 success handler hands the one-time code back to the SPA.
-    callback-url: ${AUTH_GOOGLE_CALLBACK_URL:https://localhost:4430/auth/callback}
 
 management:
   server:
-    # Dedicated container-internal listener. Do not publish this port from Compose.
     port: ${MANAGEMENT_PORT:9001}
   endpoints:
     web:
       exposure:
-        include: health,prometheus
+        include: health,info
   endpoint:
     health:
       probes:
         enabled: true
-  metrics:
-    distribution:
-      percentiles-histogram:
-        http.server.requests: true
   health:
     mail:
       enabled: false
