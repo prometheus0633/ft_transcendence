@@ -8,8 +8,8 @@ import org.springframework.web.server.ResponseStatusException;
 public final class UserIdentity {
     private UserIdentity() {}
 
-    public static UUID resolve(Principal principal, String headerUserId) {
-        String value = principal != null ? principal.getName() : headerUserId;
+    public static UUID resolve(Principal principal) {
+        String value = principal != null ? principal.getName() : null;
         if (value == null || value.isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
         }

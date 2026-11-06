@@ -42,6 +42,10 @@ public class PropertyService {
     public Property create(UUID ownerId, PropertyRequests.Create request) {
         Property property = new Property(ownerId, request.title(), request.description(),
                 request.address(), request.pricePerNight(), request.maxGuests());
+        if (request.images() != null) {
+            request.images().forEach(imageUrl ->
+                    addImage(property, new PropertyRequests.Image(imageUrl, null)));
+        }
         if (request.availability() != null) {
             request.availability().forEach(range -> addAvailabilityRange(property, range));
         }
@@ -103,7 +107,9 @@ public class PropertyService {
 
     @Transactional
     public Property reserveAvailability(UUID id, PropertyRequests.Availability request) {
-        Property property = find(id);
+        Property property = repository.findForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Property not found"));
         PropertyAvailability matchingRange = property.getAvailability().stream()
                 .filter(range -> !request.availableFrom().isBefore(range.getAvailableFrom())
                         && !request.availableTo().isAfter(range.getAvailableTo()))
@@ -116,11 +122,22 @@ public class PropertyService {
             addAvailabilityRange(property, new PropertyRequests.Availability(
                     matchingRange.getAvailableFrom(), request.availableFrom()));
         }
+
         if (request.availableTo().isBefore(matchingRange.getAvailableTo())) {
             addAvailabilityRange(property, new PropertyRequests.Availability(
                     request.availableTo(), matchingRange.getAvailableTo()));
         }
         return repository.save(property);
+    }
+
+    private void addImage(Property property, PropertyRequests.Image request) {
+        int order = request.displayOrder() == null ? property.getImages().size()
+                : request.displayOrder();
+        if (order < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "displayOrder must not be negative");
+        }
+        property.addImage(new PropertyImage(property, request.imageUrl(), order));
     }
 
     private void addAvailabilityRange(Property property, PropertyRequests.Availability request) {

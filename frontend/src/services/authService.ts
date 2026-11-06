@@ -15,6 +15,7 @@ export type RegisterInput = {
   username: string
   email: string
   password: string
+  role?: 'CLIENT' | 'OWNER'
 }
 
 export type PasswordResetRequestInput = {
@@ -60,13 +61,11 @@ export async function login(input: LoginInput) {
 export async function register(input: RegisterInput) {
   const response = await apiRequest<AuthResponse>('/auth/register', {
     method: 'POST',
-    // The auth API contract is { email, password, displayName, role };
-    // public sign-up creates CLIENT accounts only.
     body: {
       email: input.email,
       password: input.password,
       displayName: input.username,
-      role: 'CLIENT',
+      role: input.role ?? 'CLIENT',
     },
     redirectOnUnauthorized: false,
   })

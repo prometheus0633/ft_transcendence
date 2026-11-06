@@ -19,6 +19,7 @@ const emptyForm: CreatePropertyInput = {
   pricePerNight: 0,
   maxGuests: 1,
   images: [],
+  availability: [],
 }
 
 const MAX_PROPERTY_PHOTOS = 5
@@ -27,6 +28,8 @@ function HostDashboard({ user, onBack, onPropertyCreated, onLogout }: HostDashbo
   const [form, setForm] = useState<CreatePropertyInput>(emptyForm)
   const [photoFiles, setPhotoFiles] = useState<File[]>([])
   const [photoInputKey, setPhotoInputKey] = useState(0)
+  const [availableFrom, setAvailableFrom] = useState('')
+  const [availableTo, setAvailableTo] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -126,6 +129,10 @@ function HostDashboard({ user, onBack, onPropertyCreated, onLogout }: HostDashbo
       setError('Enter at least one maximum guest.')
       return
     }
+    if (!availableFrom || !availableTo || availableTo <= availableFrom) {
+      setError('Choose a valid availability period before saving.')
+      return
+    }
 
     setIsSaving(true)
 
@@ -138,9 +145,12 @@ function HostDashboard({ user, onBack, onPropertyCreated, onLogout }: HostDashbo
         pricePerNight: Number(form.pricePerNight),
         maxGuests: Number(form.maxGuests),
         images,
+        availability: [{ availableFrom, availableTo }],
       })
       setForm(emptyForm)
       setPhotoFiles([])
+      setAvailableFrom('')
+      setAvailableTo('')
       setPhotoInputKey((current) => current + 1)
       onPropertyCreated()
     } catch (requestError) {
@@ -283,6 +293,28 @@ function HostDashboard({ user, onBack, onPropertyCreated, onLogout }: HostDashbo
                 </span>
               )}
             </label>
+            <div className="property-form-grid">
+              <label>
+                Available from
+                <input
+                  type="date"
+                  value={availableFrom}
+                  onChange={(event) => setAvailableFrom(event.target.value)}
+                  min={new Date().toISOString().split('T')[0]}
+                  required
+                />
+              </label>
+              <label>
+                Available until
+                <input
+                  type="date"
+                  value={availableTo}
+                  onChange={(event) => setAvailableTo(event.target.value)}
+                  min={availableFrom || new Date().toISOString().split('T')[0]}
+                  required
+                />
+              </label>
+            </div>
             {message && <p className="profile-message" role="status">{message}</p>}
             {error && <p className="error-message" role="alert">{error}</p>}
             <button className="save-profile-button property-submit" type="submit" disabled={isSaving}>

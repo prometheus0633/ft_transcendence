@@ -44,17 +44,12 @@ public class BookingService {
         requireUser(guestId);
         validateDates(request.checkIn(), request.checkOut());
 
-        if (bookingRepository.existsByPropertyIdAndStatusInAndCheckInLessThanAndCheckOutGreaterThan(
-                request.propertyId(), ACTIVE_STATUSES, request.checkOut(), request.checkIn())) {
-            throw new BookingConflictException("Property is already booked for the requested dates");
-        }
-
-        propertyAvailabilityClient.reserve(request.propertyId(), request);
         Booking booking = new Booking(
                 request.propertyId(), guestId, request.checkIn(), request.checkOut(),
                 request.guestCount(), request.totalAmount(), request.currency()
         );
         Booking saved = bookingRepository.save(booking);
+        propertyAvailabilityClient.reserve(request.propertyId(), request);
         historyRepository.save(new BookingStatusHistory(
                 saved, null, BookingStatus.PENDING_PAYMENT, guestId
         ));
