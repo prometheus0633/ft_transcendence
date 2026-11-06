@@ -40,9 +40,6 @@ public class User {
     @Column(name = "avatar_url", length = 512)
     private String avatarUrl;
 
-    @Column(name = "phone_number", length = 16)
-    private String phoneNumber;
-
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -55,14 +52,9 @@ public class User {
     }
 
     public User(String email, String displayName, String passwordHash, Role role) {
-        this(email, displayName, passwordHash, null, role);
-    }
-
-    public User(String email, String displayName, String passwordHash, String phoneNumber, Role role) {
         this.email = email;
         this.displayName = displayName;
         this.passwordHash = passwordHash;
-        this.phoneNumber = phoneNumber;
         this.role = role;
     }
 
@@ -104,9 +96,6 @@ public class User {
     public void setAvatarUrl(String avatarUrl) {
         this.avatarUrl = avatarUrl;
     }
-
-    public String getPhoneNumber() { return phoneNumber; }
-    public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
 
     public Instant getCreatedAt() {
         return createdAt;

@@ -46,6 +46,11 @@ public class BookingController {
         return bookingService.getGuestBookings(authenticatedUser.id(authentication));
     }
 
+    @GetMapping("/host")
+    public List<BookingResponse> getHostBookings(Authentication authentication) {
+        return bookingService.getHostBookings(authenticatedUser.id(authentication));
+    }
+
     @GetMapping("/{bookingId}")
     public BookingResponse getBooking(
             Authentication authentication,

@@ -11,16 +11,23 @@ import com.booking.booking.exception.BookingValidationException;
 import com.booking.booking.exception.ResourceNotFoundException;
 import com.booking.booking.repository.BookingRepository;
 import com.booking.booking.repository.BookingStatusHistoryRepository;
+import com.booking.booking.service.PropertyAvailabilityClient.PropertySnapshot;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class BookingService {
+
+    private static final Logger log = LoggerFactory.getLogger(BookingService.class);
 
     private static final Collection<BookingStatus> ACTIVE_STATUSES =
             List.of(BookingStatus.PENDING_PAYMENT, BookingStatus.CONFIRMED);
@@ -43,18 +50,59 @@ public class BookingService {
     public BookingResponse createBooking(UUID guestId, CreateBookingRequest request) {
         requireUser(guestId);
         validateDates(request.checkIn(), request.checkOut());
+        if (request.checkIn().isBefore(LocalDate.now())) {
+            throw new BookingValidationException("Check-in cannot be in the past");
+        }
+        if (request.guestCount() < 1) {
+            throw new BookingValidationException("At least one guest is required");
+        }
+
+        // The listing is authoritative for price, capacity and publication.
+        PropertySnapshot property = propertyAvailabilityClient.fetch(request.propertyId());
+        if (!"PUBLISHED".equalsIgnoreCase(property.status())) {
+            throw new BookingConflictException("This stay is no longer open for booking");
+        }
+        if (property.maxGuests() > 0 && request.guestCount() > property.maxGuests()) {
+            throw new BookingValidationException("This stay sleeps up to "
+                    + property.maxGuests() + " guests");
+        }
+        if (property.pricePerNight() == null
+                || property.pricePerNight().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BookingConflictException("This stay has no valid nightly price");
+        }
+
+        long nights = ChronoUnit.DAYS.between(request.checkIn(), request.checkOut());
+        BigDecimal total = property.pricePerNight()
+                .multiply(BigDecimal.valueOf(nights))
+                .setScale(2, RoundingMode.HALF_UP);
+
+        if (bookingRepository
+                .existsByPropertyIdAndStatusInAndCheckInLessThanAndCheckOutGreaterThan(
+                        request.propertyId(), ACTIVE_STATUSES, request.checkOut(),
+                        request.checkIn())) {
+            throw new BookingConflictException("Those dates are already booked");
+        }
 
         Booking booking = new Booking(
                 request.propertyId(), guestId, request.checkIn(), request.checkOut(),
-                request.guestCount(), request.totalAmount(), request.currency()
+                request.guestCount(), total, request.currency()
         );
-        Booking saved = bookingRepository.save(booking);
-        propertyAvailabilityClient.reserve(request.propertyId(), request);
-        saved.confirm();
-        saved = bookingRepository.save(saved);
-        historyRepository.save(new BookingStatusHistory(
-                saved, null, BookingStatus.CONFIRMED, guestId
-        ));
+        // Flush before touching the calendar so the overlap constraint is checked
+        // while we can still back out cleanly.
+        Booking saved = bookingRepository.saveAndFlush(booking);
+
+        try {
+            propertyAvailabilityClient.reserve(saved.getPropertyId(), saved.getId(),
+                    saved.getCheckIn(), saved.getCheckOut());
+            saved.confirm();
+            saved = bookingRepository.saveAndFlush(saved);
+            historyRepository.save(new BookingStatusHistory(
+                    saved, null, BookingStatus.CONFIRMED, guestId
+            ));
+        } catch (RuntimeException exception) {
+            releaseQuietly(saved);
+            throw exception;
+        }
         return toBookingResponse(saved);
     }
 
@@ -74,6 +122,20 @@ public class BookingService {
                 .toList();
     }
 
+    /** Every booking made against a listing owned by this host. */
+    @Transactional(readOnly = true)
+    public List<BookingResponse> getHostBookings(UUID hostId) {
+        requireUser(hostId);
+        List<UUID> propertyIds = propertyAvailabilityClient.ownedPropertyIds(hostId);
+        if (propertyIds.isEmpty()) {
+            return List.of();
+        }
+        return bookingRepository.findByPropertyIdInOrderByCheckInAsc(propertyIds)
+                .stream()
+                .map(this::toBookingResponse)
+                .toList();
+    }
+
     @Transactional
     public BookingResponse cancelBooking(UUID guestId, UUID bookingId) {
         Booking booking = findBooking(bookingId);
@@ -84,11 +146,25 @@ public class BookingService {
         }
         BookingStatus previousStatus = booking.getStatus();
         booking.cancel();
-        Booking saved = bookingRepository.save(booking);
+        Booking saved = bookingRepository.saveAndFlush(booking);
+
+        // Put the dates back on the host's calendar. If the property service is
+        // unreachable the cancellation is rolled back so dates are never lost.
+        propertyAvailabilityClient.release(saved.getPropertyId(), saved.getId());
+
         historyRepository.save(new BookingStatusHistory(
                 saved, previousStatus, BookingStatus.CANCELLED, guestId
         ));
         return toBookingResponse(saved);
+    }
+
+    private void releaseQuietly(Booking booking) {
+        try {
+            propertyAvailabilityClient.release(booking.getPropertyId(), booking.getId());
+        } catch (RuntimeException releaseFailure) {
+            log.warn("Could not release dates for failed booking {}: {}",
+                    booking.getId(), releaseFailure.getMessage());
+        }
     }
 
     private Booking findBooking(UUID bookingId) {

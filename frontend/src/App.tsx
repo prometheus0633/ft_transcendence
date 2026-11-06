@@ -1,14 +1,42 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { getAccessToken, getStoredUser } from './api/client'
+import type { ShellSection } from './components/AppShell'
+import BookingsPage from './pages/BookingsPage'
 import ClientExplore from './pages/ClientExplore'
 import HostDashboard from './pages/HostDashboard'
-import PropertyHostProfile from './pages/PropertyHostProfile'
+import MessagesPage from './pages/MessagesPage'
 import ProfilePage from './pages/ProfilePage'
 import PropertyPage from './pages/PropertyPage'
+import SavedPage from './pages/SavedPage'
 import ForgotPasswordPage from './pages/forgot_password.tsx'
 import LoginPage from './pages/loging.tsx'
 import SignupPage from './pages/sign_up.tsx'
-import { exchangeGoogleCode, type AuthUser } from './services/authService'
+import { exchangeGoogleCode, logout, type AuthUser } from './services/authService'
+import { createConversation } from './services/chatService'
+import { ensureChatSession, stopChatSession } from './services/chatInbox'
+import { SAVED_UPDATED_EVENT, readSavedIds, toggleSavedId } from './services/savedService'
+
+type View =
+  | { name: 'explore' }
+  | { name: 'bookings' }
+  | { name: 'saved' }
+  | { name: 'profile' }
+  | { name: 'host' }
+  | { name: 'messages'; conversationId?: string }
+  | { name: 'property'; propertyId: string }
+
+function viewFromPath(pathname: string): View {
+  return pathname === '/messages' ? { name: 'messages' } : { name: 'explore' }
+}
+
+const sectionViews: Record<ShellSection, View> = {
+  explore: { name: 'explore' },
+  bookings: { name: 'bookings' },
+  saved: { name: 'saved' },
+  messages: { name: 'messages' },
+  profile: { name: 'profile' },
+  host: { name: 'host' },
+}
 
 // The app is state-driven (no router yet); the initial view derives from the
 // entry URL so /register deep links open the sign-up form.
@@ -22,20 +50,11 @@ function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(Boolean(getAccessToken()))
   const [user, setUser] = useState<AuthUser | null>(getStoredUser<AuthUser>())
   const [googleAuthError, setGoogleAuthError] = useState('')
-  const [showProfile, setShowProfile] = useState(false)
-  const [showHostDashboard, setShowHostDashboard] = useState(false)
-  const [showHostProfile, setShowHostProfile] = useState(false)
-  const [selectedProperty, setSelectedProperty] = useState<{
-    id: string | number
-    title: string
-    category: string
-    location: string
-    price: string
-    image: string
-    images: string[]
-    ownerUsername: string
-    description?: string
-  } | null>(null)
+  const [messagesError, setMessagesError] = useState('')
+  const [view, setView] = useState<View>(() => viewFromPath(window.location.pathname))
+  const [savedIds, setSavedIds] = useState<string[]>(() =>
+    readSavedIds(getStoredUser<AuthUser>()?.id),
+  )
   const isGoogleCallback = window.location.pathname === '/auth/callback'
   const googleCallbackCode = new URLSearchParams(window.location.search).get('code')
   const displayedGoogleAuthError =
@@ -60,6 +79,81 @@ function App() {
       })
   }, [googleCallbackCode, isGoogleCallback])
 
+  // One chat session for the whole signed-in app: the socket and unread
+  // counts stay alive across pages and stop as soon as the user logs out.
+  useEffect(() => {
+    if (!isAuthenticated || user?.id === undefined || user?.id === null) return
+    ensureChatSession(String(user.id))
+    return () => stopChatSession()
+  }, [isAuthenticated, user?.id])
+
+  useEffect(() => {
+    function refreshSaved() {
+      setSavedIds(readSavedIds(user?.id))
+    }
+
+    refreshSaved()
+    window.addEventListener(SAVED_UPDATED_EVENT, refreshSaved)
+    return () => window.removeEventListener(SAVED_UPDATED_EVENT, refreshSaved)
+  }, [user?.id])
+
+  const navigate = useCallback((section: ShellSection) => {
+    const nextView = sectionViews[section]
+    setView(nextView)
+    window.history.pushState({}, '', section === 'messages' ? '/messages' : '/')
+  }, [])
+
+  useEffect(() => {
+    const handlePopState = () => setView(viewFromPath(window.location.pathname))
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  const openProperty = useCallback((propertyId: string) => {
+    setView({ name: 'property', propertyId })
+  }, [])
+
+  // Reuses an existing thread when there is one, then opens it. A failure to
+  // create still lands on the inbox so the user is never stuck on a dead click.
+  const openMessages = useCallback(
+    async (participantId?: string, propertyId?: string) => {
+      setMessagesError('')
+      setView({ name: 'messages' })
+      window.history.pushState({}, '', '/messages')
+
+      if (!participantId) {
+        return
+      }
+      try {
+        const conversation = await createConversation(participantId, propertyId)
+        setView({ name: 'messages', conversationId: conversation.id })
+      } catch {
+        setMessagesError('Unable to start a conversation with this host. Please try again.')
+      }
+    },
+    [],
+  )
+
+  const handleToggleSaved = useCallback(
+    (propertyId: string | number) => {
+      setSavedIds(toggleSavedId(user?.id, propertyId))
+    },
+    [user?.id],
+  )
+
+  const handleLogout = useCallback(async () => {
+    try {
+      await logout()
+    } finally {
+      setUser(null)
+      setIsAuthenticated(false)
+      setSavedIds([])
+      setView({ name: 'explore' })
+      setMessagesError('')
+      window.history.replaceState({}, '', '/')
+    }
+  }, [])
+
   if (displayedGoogleAuthError) {
     return (
       <main className="login-page">
@@ -78,85 +172,98 @@ function App() {
   }
 
   if (isAuthenticated) {
-    if (showHostProfile) {
-      return (
-        <PropertyHostProfile
-          user={user}
-          onBack={() => setShowHostProfile(false)}
-          onAddProperty={() => {
-            setShowHostProfile(false)
-            setShowHostDashboard(true)
-          }}
-          onLogout={() => {
-            setIsAuthenticated(false)
-            setUser(null)
-            setShowHostProfile(false)
-          }}
-        />
-      )
-    }
-    if (showHostDashboard) {
-      return (
-        <HostDashboard
-          user={user}
-          onPropertyCreated={() => {
-            setShowHostDashboard(false)
-            setShowHostProfile(true)
-            setShowProfile(false)
-          }}
-          onBack={() => {
-            setShowHostDashboard(false)
-            setShowHostProfile(true)
-          }}
-          onLogout={() => {
-            setIsAuthenticated(false)
-            setUser(null)
-            setShowHostDashboard(false)
-          }}
-        />
-      )
-    }
-    if (selectedProperty) {
+    if (view.name === 'property') {
       return (
         <PropertyPage
-          property={selectedProperty}
+          key={view.propertyId}
+          propertyId={view.propertyId}
           user={user}
-          onBack={() => setSelectedProperty(null)}
-          onLogout={() => {
-            setIsAuthenticated(false)
-            setUser(null)
-            setSelectedProperty(null)
+          savedIds={savedIds}
+          onToggleSaved={handleToggleSaved}
+          onMessageHost={(ownerId, propertyId) => {
+            void openMessages(String(ownerId), String(propertyId))
           }}
+          onNavigate={navigate}
+          onLogout={handleLogout}
         />
       )
     }
-    if (showProfile) {
+
+    if (view.name === 'messages') {
+      return (
+        <MessagesPage
+          key={`${view.conversationId ?? 'inbox'}:${messagesError}`}
+          user={user}
+          savedCount={savedIds.length}
+          initialConversationId={view.conversationId ?? null}
+          initialError={messagesError}
+          onNavigate={navigate}
+          onLogout={handleLogout}
+        />
+      )
+    }
+
+    if (view.name === 'bookings') {
+      return (
+        <BookingsPage
+          user={user}
+          savedCount={savedIds.length}
+          onOpenProperty={openProperty}
+          onMessageHost={(ownerId, propertyId) => {
+            void openMessages(ownerId, propertyId)
+          }}
+          onNavigate={navigate}
+          onLogout={handleLogout}
+        />
+      )
+    }
+
+    if (view.name === 'saved') {
+      return (
+        <SavedPage
+          user={user}
+          savedIds={savedIds}
+          onToggleSaved={handleToggleSaved}
+          onOpenProperty={openProperty}
+          onNavigate={navigate}
+          onLogout={handleLogout}
+        />
+      )
+    }
+
+    if (view.name === 'profile') {
       return (
         <ProfilePage
           user={user}
-          onBack={() => setShowProfile(false)}
-          onHostDashboard={() => {
-            setShowProfile(false)
-            setShowHostProfile(true)
-          }}
-          onUserUpdated={setUser}
-          onLogout={() => {
-            setIsAuthenticated(false)
-            setUser(null)
-            setShowProfile(false)
-          }}
+          savedCount={savedIds.length}
+          onNavigate={navigate}
+          onLogout={handleLogout}
         />
       )
     }
+
+    if (view.name === 'host') {
+      return (
+        <HostDashboard
+          user={user}
+          savedCount={savedIds.length}
+          onMessageGuest={(guestId, propertyId) => {
+            void openMessages(guestId, propertyId)
+          }}
+          onNavigate={navigate}
+          onLogout={handleLogout}
+        />
+      )
+    }
+
     return (
       <ClientExplore
         user={user}
-        onProperty={setSelectedProperty}
-        onProfile={() => setShowProfile(true)}
-        onLogout={() => {
-          setIsAuthenticated(false)
-          setUser(null)
-        }}
+        savedIds={savedIds}
+        onToggleSaved={handleToggleSaved}
+        onOpenProperty={openProperty}
+        onNavigate={navigate}
+        onLogout={handleLogout}
       />
     )
   }

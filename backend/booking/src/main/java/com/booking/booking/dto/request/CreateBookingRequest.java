@@ -3,12 +3,15 @@ package com.booking.booking.dto.request;
 import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Pattern;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/**
+ * The price is intentionally absent: the booking service reads the nightly price
+ * from the property service and computes the total itself, so a client cannot
+ * book a stay for an arbitrary amount.
+ */
 public record CreateBookingRequest(
         @NotNull
         UUID propertyId,
@@ -22,10 +25,6 @@ public record CreateBookingRequest(
 
         @Positive
         int guestCount,
-
-        @NotNull
-        @PositiveOrZero
-        BigDecimal totalAmount,
 
         @NotNull
         @Pattern(regexp = "[A-Z]{3}")

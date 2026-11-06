@@ -8,8 +8,6 @@ import jakarta.validation.constraints.Size;
  */
 public record UpdateProfileRequest(
         @Size(min = 3, max = 80) String displayName,
-        @Size(max = 512) String avatarUrl,
-        @jakarta.validation.constraints.Pattern(regexp = "\\+?[0-9]{9,15}")
-        String phoneNumber
+        @Size(max = 512) String avatarUrl
 ) {
 }

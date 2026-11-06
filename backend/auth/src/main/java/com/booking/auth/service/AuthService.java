@@ -155,7 +155,6 @@ public class AuthService {
                 email,
                 request.displayName().trim(),
                 passwordEncoder.encode(request.password()),
-                request.phoneNumber(),
                 request.role()
         );
         user = userRepository.save(user);

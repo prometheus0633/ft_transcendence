@@ -12,17 +12,23 @@ import org.springframework.data.jpa.repository.Query;
 import jakarta.persistence.LockModeType;
 
 public interface PropertyRepository extends JpaRepository<Property, UUID> {
-    @EntityGraph(attributePaths = {"images", "availability"})
+    @EntityGraph(attributePaths = {"images", "availability", "bookingBlocks"})
     List<Property> findByStatusOrderByCreatedAtDesc(PropertyStatus status);
 
-    @EntityGraph(attributePaths = {"images", "availability"})
-    List<Property> findByOwnerIdOrderByCreatedAtDesc(UUID ownerId);
+    // Removed (SUSPENDED) listings disappear from the host dashboard.
+    @EntityGraph(attributePaths = {"images", "availability", "bookingBlocks"})
+    List<Property> findByOwnerIdAndStatusNotOrderByCreatedAtDesc(UUID ownerId,
+                                                                PropertyStatus status);
 
-    @EntityGraph(attributePaths = {"images", "availability"})
+    @EntityGraph(attributePaths = {"images", "availability", "bookingBlocks"})
     Optional<Property> findWithImagesById(UUID id);
 
+    // Used by the booking service to answer "which listings does this host own?".
+    @Query("select p.id from Property p where p.ownerId = :ownerId and p.status <> :status")
+    List<UUID> findIdsByOwnerId(UUID ownerId, PropertyStatus status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @EntityGraph(attributePaths = {"images", "availability"})
+    @EntityGraph(attributePaths = {"images", "availability", "bookingBlocks"})
     @Query("select distinct p from Property p where p.id = :id")
     Optional<Property> findForUpdate(UUID id);
 }

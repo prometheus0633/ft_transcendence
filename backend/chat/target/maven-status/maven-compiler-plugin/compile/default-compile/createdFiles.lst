@@ -1,6 +1,7 @@
 com/booking/identity/v1/IdentityProto.class
 com/booking/chat/config/ChatProperties.class
 com/booking/identity/v1/IdentityServiceGrpc$IdentityServiceFutureStub.class
+com/booking/chat/dto/ChatDtos$SendMessage.class
 com/booking/chat/security/IdentityGrpcClient.class
 com/booking/chat/security/JwtAuthenticationFilter.class
 com/booking/chat/repository/ChatMessageRepository.class
