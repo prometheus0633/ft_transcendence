@@ -25,7 +25,7 @@ type PropertyPageProps = {
   onLogout: () => void
 }
 
-const MINIMUM_STAY_DAYS = 3
+const MINIMUM_STAY_DAYS = 1
 
 function addDays(dateValue: string, days: number) {
   const date = new Date(`${dateValue}T00:00:00`)

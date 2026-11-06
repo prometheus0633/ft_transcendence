@@ -15,6 +15,7 @@ export type RegisterInput = {
   username: string
   email: string
   password: string
+  phoneNumber: string
   role?: 'CLIENT' | 'OWNER'
 }
 
@@ -65,6 +66,7 @@ export async function register(input: RegisterInput) {
       email: input.email,
       password: input.password,
       displayName: input.username,
+      phoneNumber: input.phoneNumber,
       role: input.role ?? 'CLIENT',
     },
     redirectOnUnauthorized: false,
@@ -95,7 +97,7 @@ export async function requestPasswordReset(input: PasswordResetRequestInput) {
   })
 }
 
-export async function updateProfile(input: { phoneNumber: string }) {
+export async function updateProfile(input: { phoneNumber?: string }) {
   const response = await apiRequest<AuthUser>('/users/me', {
     method: 'PATCH',
     body: input,
