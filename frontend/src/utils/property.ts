@@ -54,7 +54,7 @@ export function getPricePerNight(property: Property) {
   return Number.isFinite(price) ? price : 0
 }
 
-export function formatMoney(value: number, currency = 'USD') {
+export function formatMoney(value: number, currency = 'MAD') {
   try {
     return new Intl.NumberFormat(undefined, {
       style: 'currency',
@@ -62,7 +62,7 @@ export function formatMoney(value: number, currency = 'USD') {
       maximumFractionDigits: Number.isInteger(value) ? 0 : 2,
     }).format(value)
   } catch {
-    return `$${value}`
+    return `MAD ${value}`
   }
 }
 

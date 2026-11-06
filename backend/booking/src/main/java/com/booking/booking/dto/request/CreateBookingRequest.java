@@ -27,7 +27,7 @@ public record CreateBookingRequest(
         int guestCount,
 
         @NotNull
-        @Pattern(regexp = "[A-Z]{3}")
+        @Pattern(regexp = "MAD", message = "Bookings must use MAD currency")
         String currency
 ) {
 }
