@@ -6,6 +6,8 @@ import { listBookings, type Booking } from '../services/bookingService'
 import {
   addPropertyAvailability,
   listOwnedProperties,
+  publishProperty,
+  unpublishProperty,
   type Property,
 } from '../services/propertyService'
 import '../App.css'
@@ -91,6 +93,7 @@ function PropertyHostProfile({ user, onBack, onAddProperty, onLogout }: Property
       setError('Choose a valid availability date range.')
       return
     }
+
     setIsSaving(true)
     try {
       const updatedProperty = await addPropertyAvailability(
@@ -108,6 +111,27 @@ function PropertyHostProfile({ user, onBack, onAddProperty, onLogout }: Property
       setMessage('Property availability updated.')
     } catch (requestError) {
       setError(requestError instanceof ApiError ? requestError.message : 'Unable to update availability.')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  async function togglePublication(property: Property) {
+    setError('')
+    setMessage('')
+    setIsSaving(true)
+    try {
+      const updatedProperty = property.status === 'PUBLISHED'
+        ? await unpublishProperty(property.id)
+        : await publishProperty(property.id)
+      setProperties((current) => current.map((item) =>
+        item.id === property.id ? { ...item, ...updatedProperty } : item,
+      ))
+      setMessage(updatedProperty.status === 'PUBLISHED'
+        ? 'Property published and visible to clients.'
+        : 'Property unpublished and hidden from clients.')
+    } catch (requestError) {
+      setError(requestError instanceof ApiError ? requestError.message : 'Unable to update publication.')
     } finally {
       setIsSaving(false)
     }
@@ -168,6 +192,14 @@ function PropertyHostProfile({ user, onBack, onAddProperty, onLogout }: Property
                     </button>
                   ))}
                 </div>
+                <button
+                  className="save-profile-button"
+                  type="button"
+                  onClick={() => togglePublication(selectedProperty)}
+                  disabled={isSaving}
+                >
+                  {selectedProperty.status === 'PUBLISHED' ? 'Unpublish property' : 'Publish property'}
+                </button>
               </section>
               <div className="host-management-grid">
                 <section className="history-card" aria-labelledby="reservations-title">

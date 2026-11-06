@@ -40,5 +40,5 @@ export function createBooking(input: CreateBookingInput) {
 }
 
 export function cancelBooking(id: string | number) {
-  return apiRequest<Booking>(`/bookings/${id}/cancel`, { method: 'POST' })
+  return apiRequest<Booking>(`/bookings/${id}/cancel`, { method: 'PATCH' })
 }

@@ -98,3 +98,11 @@ export function updateProperty(id: string | number, input: PropertyUpdateInput) 
 export function deleteProperty(id: string | number) {
   return apiRequest<void>(`/properties/${id}`, { method: 'DELETE' })
 }
+
+export function publishProperty(id: string | number) {
+  return apiRequest<Property>(`/properties/${id}/publish`, { method: 'POST' })
+}
+
+export function unpublishProperty(id: string | number) {
+  return apiRequest<Property>(`/properties/${id}/unpublish`, { method: 'POST' })
+}

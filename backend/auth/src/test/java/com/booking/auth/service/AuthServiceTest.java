@@ -79,7 +79,8 @@ class AuthServiceTest {
         when(userRepository.existsByEmailIgnoreCase("user@example.com")).thenReturn(true);
 
         assertThatThrownBy(() -> authService.register(
-                new RegisterRequest("User@Example.com", "password123", "User", Role.CLIENT)))
+                new RegisterRequest("User@Example.com", "password123", "User",
+                        "+212612345678", Role.CLIENT)))
                 .isInstanceOf(EmailAlreadyUsedException.class);
         verify(userRepository, never()).save(any());
     }
@@ -92,7 +93,8 @@ class AuthServiceTest {
         when(jwtService.accessTtlSeconds()).thenReturn(900L);
 
         var result = authService.register(
-                new RegisterRequest("new@example.com", "password123", "New User", Role.OWNER));
+                new RegisterRequest("new@example.com", "password123", "New User",
+                        "+212612345679", Role.OWNER));
 
         assertThat(result.response().accessToken()).isEqualTo("access-token");
         assertThat(result.response().user().email()).isEqualTo("new@example.com");
