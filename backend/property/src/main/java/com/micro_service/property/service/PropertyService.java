@@ -1,18 +1,21 @@
 package com.micro_service.property.service;
 
-import java.util.List;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import com.micro_service.property.dto.PropertyRequests;
 import com.micro_service.property.entity.Property;
+import com.micro_service.property.entity.PropertyBookingBlock;
 import com.micro_service.property.entity.PropertyImage;
 import com.micro_service.property.entity.PropertyAvailability;
 import com.micro_service.property.entity.PropertyStatus;
 import com.micro_service.property.repository.PropertyRepository;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PropertyService {
@@ -22,10 +25,12 @@ public class PropertyService {
         this.repository = repository;
     }
 
+    @Transactional(readOnly = true)
     public List<Property> published() {
         return repository.findByStatusOrderByCreatedAtDesc(PropertyStatus.PUBLISHED);
     }
 
+    @Transactional(readOnly = true)
     public Property getPublic(UUID id) {
         Property property = find(id);
         if (property.getStatus() != PropertyStatus.PUBLISHED) {
@@ -34,8 +39,22 @@ public class PropertyService {
         return property;
     }
 
+    /** Internal lookup used by the booking service; any status is visible. */
+    @Transactional(readOnly = true)
+    public Property getForService(UUID id) {
+        return find(id);
+    }
+
+    @Transactional(readOnly = true)
     public List<Property> ownedBy(UUID ownerId) {
-        return repository.findByOwnerIdOrderByCreatedAtDesc(ownerId);
+        return repository.findByOwnerIdAndStatusNotOrderByCreatedAtDesc(ownerId,
+                PropertyStatus.SUSPENDED);
+    }
+
+    /** Ids of the listings a host still manages, for the booking service. */
+    @Transactional(readOnly = true)
+    public List<UUID> ownedPropertyIds(UUID ownerId) {
+        return repository.findIdsByOwnerId(ownerId, PropertyStatus.SUSPENDED);
     }
 
     @Transactional
@@ -52,6 +71,7 @@ public class PropertyService {
         return repository.save(property);
     }
 
+    @Transactional
     public Property update(UUID ownerId, UUID id, PropertyRequests.Update request) {
         Property property = owned(id, ownerId);
         property.update(request.title(), request.description(), request.address(),
@@ -59,26 +79,38 @@ public class PropertyService {
         return repository.save(property);
     }
 
+    @Transactional
     public void archive(UUID ownerId, UUID id) {
         Property property = owned(id, ownerId);
         property.setStatus(PropertyStatus.SUSPENDED);
         repository.save(property);
     }
 
+    @Transactional
     public Property changePublication(UUID ownerId, UUID id, boolean publish) {
         Property property = owned(id, ownerId);
+        if (publish) {
+            if (property.getImages().isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Add at least one photo before publishing this property");
+            }
+            if (property.getAvailability().isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Open at least one date range before publishing this property");
+            }
+        }
         property.setStatus(publish ? PropertyStatus.PUBLISHED : PropertyStatus.DRAFT);
         return repository.save(property);
     }
 
+    @Transactional
     public Property addImage(UUID ownerId, UUID id, PropertyRequests.Image request) {
         Property property = owned(id, ownerId);
-        int order = request.displayOrder() == null ? property.getImages().size()
-                : request.displayOrder();
-        property.addImage(new PropertyImage(property, request.imageUrl(), order));
+        addImage(property, request);
         return repository.save(property);
     }
 
+    @Transactional
     public Property removeImage(UUID ownerId, UUID id, UUID imageId) {
         Property property = owned(id, ownerId);
         boolean removed = property.getImages().removeIf(image -> image.getId().equals(imageId));
@@ -88,12 +120,14 @@ public class PropertyService {
         return repository.save(property);
     }
 
+    @Transactional
     public Property addAvailability(UUID ownerId, UUID id, PropertyRequests.Availability request) {
         Property property = owned(id, ownerId);
         addAvailabilityRange(property, request);
         return repository.save(property);
     }
 
+    @Transactional
     public Property removeAvailability(UUID ownerId, UUID id, UUID availabilityId) {
         Property property = owned(id, ownerId);
         boolean removed = property.getAvailability()
@@ -105,29 +139,69 @@ public class PropertyService {
         return repository.save(property);
     }
 
+    /**
+     * Holds the requested dates for a booking. Sold dates live in their own
+     * collection, so host availability edits can never reopen a booked night.
+     * The call is idempotent for the same booking id.
+     */
     @Transactional
-    public Property reserveAvailability(UUID id, PropertyRequests.Availability request) {
+    public Property reserveAvailability(UUID id, PropertyRequests.Reservation request) {
         Property property = repository.findForUpdate(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Property not found"));
-        PropertyAvailability matchingRange = property.getAvailability().stream()
-                .filter(range -> !request.availableFrom().isBefore(range.getAvailableFrom())
-                        && !request.availableTo().isAfter(range.getAvailableTo()))
+        if (property.getStatus() != PropertyStatus.PUBLISHED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This stay is not available for booking");
+        }
+
+        LocalDate from = request.availableFrom();
+        LocalDate to = request.availableTo();
+        if (from == null || to == null || !to.isAfter(from)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "availableTo must be after availableFrom");
+        }
+
+        PropertyBookingBlock existingBlock = property.getBookingBlocks().stream()
+                .filter(block -> block.getBookingId().equals(request.bookingId()))
                 .findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Requested dates are not available"));
-
-        property.getAvailability().remove(matchingRange);
-        if (matchingRange.getAvailableFrom().isBefore(request.availableFrom())) {
-            addAvailabilityRange(property, new PropertyRequests.Availability(
-                    matchingRange.getAvailableFrom(), request.availableFrom()));
+                .orElse(null);
+        if (existingBlock != null) {
+            if (existingBlock.getAvailableFrom().equals(from)
+                    && existingBlock.getAvailableTo().equals(to)) {
+                return property;
+            }
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This booking already holds different dates");
         }
 
-        if (request.availableTo().isBefore(matchingRange.getAvailableTo())) {
-            addAvailabilityRange(property, new PropertyRequests.Availability(
-                    request.availableTo(), matchingRange.getAvailableTo()));
+        if (!isOpenFor(property.getAvailability(), from, to)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Those dates are not open for booking");
         }
+
+        boolean overlapsBlock = property.getBookingBlocks().stream()
+                .anyMatch(block -> block.getAvailableFrom().isBefore(to)
+                        && block.getAvailableTo().isAfter(from));
+        if (overlapsBlock) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Those dates are already booked");
+        }
+
+        property.addBookingBlock(new PropertyBookingBlock(property, request.bookingId(), from, to));
         return repository.save(property);
+    }
+
+    /** Frees the dates of a cancelled booking. Idempotent. */
+    @Transactional
+    public void releaseAvailability(UUID id, UUID bookingId) {
+        Property property = repository.findForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Property not found"));
+        boolean removed = property.getBookingBlocks()
+                .removeIf(block -> block.getBookingId().equals(bookingId));
+        if (removed) {
+            repository.save(property);
+        }
     }
 
     private void addImage(Property property, PropertyRequests.Image request) {
@@ -138,6 +212,33 @@ public class PropertyService {
                     "displayOrder must not be negative");
         }
         property.addImage(new PropertyImage(property, request.imageUrl(), order));
+    }
+
+    /**
+     * Whether the requested stay fits inside the open ranges. Adjacent ranges
+     * count as contiguous, so [from, to) is covered even when the host opened
+     * the window in several steps.
+     */
+    private boolean isOpenFor(java.util.Collection<PropertyAvailability> ranges,
+                              LocalDate from, LocalDate to) {
+        LocalDate cursor = from;
+        List<PropertyAvailability> candidates = new ArrayList<>(ranges);
+        candidates.sort(Comparator.comparing(PropertyAvailability::getAvailableFrom));
+        for (PropertyAvailability range : candidates) {
+            if (!range.getAvailableTo().isAfter(from) || range.getAvailableFrom().isAfter(to)) {
+                continue;
+            }
+            if (range.getAvailableFrom().isAfter(cursor)) {
+                return false;
+            }
+            if (range.getAvailableTo().isAfter(cursor)) {
+                cursor = range.getAvailableTo();
+            }
+            if (!cursor.isBefore(to)) {
+                return true;
+            }
+        }
+        return !cursor.isBefore(to);
     }
 
     private void addAvailabilityRange(Property property, PropertyRequests.Availability request) {

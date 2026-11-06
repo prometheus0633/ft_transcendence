@@ -14,6 +14,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import jakarta.servlet.DispatcherType;
 
 @Configuration
 @EnableConfigurationProperties(ChatProperties.class)
@@ -24,10 +25,22 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
+                        // Error dispatches must reach /error so real 4xx/5xx statuses survive.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers("/error").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
                         // The handshake is authenticated by its one-time ticket interceptor.
                         .requestMatchers("/api/v1/ws/chat", "/api/ws/chat").permitAll()
                         .anyRequest().authenticated())
+                // Answer 401 (not the 403 default) so the SPA clears an expired
+                // session and returns the user to sign-in instead of showing
+                // "Forbidden" on every chat screen.
+                .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
+                    response.setStatus(401);
+                    response.setContentType("application/json");
+                    response.getWriter().write(
+                            "{\"error\":\"UNAUTHENTICATED\",\"message\":\"Authentication is required\"}");
+                }))
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

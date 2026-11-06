@@ -1,79 +1,39 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { ApiError } from '../api/client'
-import { logout, updateProfile, type AuthUser } from '../services/authService'
+import { useEffect, useMemo, useState } from 'react'
+import AppShell, { type ShellSection } from '../components/AppShell'
+import type { AuthUser } from '../services/authService'
 import { listBookings, type Booking } from '../services/bookingService'
-import NotificationBell from '../components/NotificationBell'
+import { listProperties, type Property } from '../services/propertyService'
+import { formatDate } from '../utils/property'
+import { getDisplayName, getInitials } from '../utils/user'
 import '../App.css'
 
 type ProfilePageProps = {
   user: AuthUser | null
-  onBack: () => void
-  onHostDashboard: () => void
-  onUserUpdated: (user: AuthUser) => void
+  savedCount: number
+  onNavigate: (section: ShellSection) => void
   onLogout: () => void
 }
 
-const MOROCCO_PHONE_PREFIX = '+212'
-
-function getLocalPhoneNumber(phoneNumber?: string) {
-  const digits = phoneNumber?.replace(/\D/g, '') ?? ''
-  return digits.startsWith('212') ? digits.slice(3, 12) : digits.slice(-9)
-}
-
-function formatHistoryDate(value?: string) {
-  if (!value) {
-    return 'Date unavailable'
-  }
-
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date)
-}
-
-function isCancelledBooking(booking: Booking) {
-  return booking.status.toLowerCase() === 'cancelled'
-}
-
-function ProfilePage({ user, onBack, onHostDashboard, onUserUpdated, onLogout }: ProfilePageProps) {
-  const [localPhoneNumber, setLocalPhoneNumber] = useState(
-    getLocalPhoneNumber(user?.phoneNumber),
-  )
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
-  const [isSaving, setIsSaving] = useState(false)
+function ProfilePage({ user, savedCount, onNavigate, onLogout }: ProfilePageProps) {
   const [bookings, setBookings] = useState<Booking[]>([])
+  const [properties, setProperties] = useState<Property[]>([])
   const [isLoadingHistory, setIsLoadingHistory] = useState(true)
-  const [historyError, setHistoryError] = useState('')
-  const [isHost, setIsHost] = useState(user?.role === 'OWNER')
-  const displayName = user?.displayName ?? user?.username ?? 'Your profile'
-  const cancelledCount = bookings.filter(isCancelledBooking).length
-  const rentalCount = bookings.length - cancelledCount
-  const initials = displayName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join('')
+  const displayName = getDisplayName(user)
 
   useEffect(() => {
     let isMounted = true
 
-    listBookings()
-      .then((history) => {
-        if (isMounted) {
-          setBookings(history)
-        }
+    Promise.all([listBookings(), listProperties()])
+      .then(([history, propertyList]) => {
+        if (!isMounted) return
+        setBookings(history)
+        setProperties(propertyList)
       })
       .catch(() => {
-        if (isMounted) {
-          setHistoryError('Unable to load your rental history.')
-        }
+        // The account page still works without booking history.
       })
       .finally(() => {
-        if (isMounted) {
-          setIsLoadingHistory(false)
-        }
+        if (isMounted) setIsLoadingHistory(false)
       })
 
     return () => {
@@ -81,197 +41,145 @@ function ProfilePage({ user, onBack, onHostDashboard, onUserUpdated, onLogout }:
     }
   }, [])
 
-  async function savePhoneNumber(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    setMessage('')
-
-    if (localPhoneNumber.length !== 9) {
-      setError('Enter a valid phone number with exactly 9 digits.')
-      return
-    }
-
-    setIsSaving(true)
-
-    try {
-      const updatedUser = await updateProfile({
-        phoneNumber: `${MOROCCO_PHONE_PREFIX}${localPhoneNumber}`,
-      })
-      onUserUpdated(updatedUser)
-      setLocalPhoneNumber(getLocalPhoneNumber(updatedUser.phoneNumber))
-      setMessage('Phone number saved.')
-    } catch (requestError) {
-      setError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : 'Unable to save your phone number. Please try again.',
-      )
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  function openHostProfile() {
-    if (isHost) {
-      onHostDashboard()
-      return
-    }
-    if (localPhoneNumber.length !== 9) {
-      setError('Add and save a phone number before becoming a host.')
-      return
-    }
-    setIsHost(true)
-    onHostDashboard()
-  }
+  const propertiesById = useMemo(
+    () => new Map(properties.map((property) => [String(property.id), property])),
+    [properties],
+  )
+  const activeBookings = bookings.filter((booking) => booking.status !== 'CANCELLED')
+  const cancelledBookings = bookings.filter((booking) => booking.status === 'CANCELLED')
+  const recentBookings = [...bookings]
+    .sort((a, b) =>
+      String(b.checkIn ?? b.createdAt ?? '').localeCompare(String(a.checkIn ?? a.createdAt ?? '')),
+    )
+    .slice(0, 3)
 
   return (
-    <div className="explore-page">
-      <NotificationBell />
-      <aside className="explore-sidebar">
-        <a className="explore-logo" href="#explore" onClick={onBack} aria-label="Rent Right home">
-          <span className="explore-logo-mark">✦</span>
-          <span>Rent Right</span>
-        </a>
-        <nav className="explore-nav" aria-label="Main navigation">
-          <a className="nav-item" href="#explore" onClick={onBack}><span>⌕</span> Explore</a>
-          <a className="nav-item" href="#bookings"><span>▣</span> My bookings</a>
-          <a className="nav-item" href="#saved"><span>♡</span> Saved</a>
-        </nav>
-        <div className="sidebar-bottom">
-          <button className="profile-button" type="button" onClick={onBack}>
-            <span className="avatar">{initials}</span>
-            <span>
-              <strong>{displayName}</strong>
-              <small>View profile</small>
-            </span>
-          </button>
-          <button
-            className="logout-button"
-            type="button"
-            onClick={async () => {
-              try {
-                await logout()
-              } finally {
-                onLogout()
-              }
-            }}
-          >
-            <span aria-hidden="true">↪</span> Log out
-          </button>
+    <AppShell
+      active="profile"
+      user={user}
+      savedCount={savedCount}
+      onNavigate={onNavigate}
+      onLogout={onLogout}
+    >
+      <section className="profile-content">
+        <div className="profile-heading">
+          <div>
+            <p className="explore-eyebrow">YOUR ACCOUNT</p>
+            <h1>Profile</h1>
+            <p className="explore-intro">Your account details, hosting and recent activity.</p>
+          </div>
         </div>
-      </aside>
 
-      <main className="explore-main profile-main">
-        <section className="profile-content">
-          <div className="profile-heading">
+        <section className="profile-card" aria-labelledby="profile-details-title">
+          <div className="profile-summary">
+            <span className="profile-large-avatar">{getInitials(user)}</span>
             <div>
-              <p className="explore-eyebrow">YOUR ACCOUNT</p>
-              <h1>Profile</h1>
-              <p className="explore-intro">Manage your personal information and hosting setup.</p>
+              <h2 id="profile-details-title">{displayName}</h2>
+              <p>{user?.role === 'OWNER' ? 'Host' : 'Guest'}</p>
             </div>
-            <button
-              className="host-button"
-              type="button"
-              onClick={openHostProfile}
-            >
-              {isHost ? 'Manage hosting' : 'Become a host'}
-            </button>
           </div>
 
-          <section className="profile-card" aria-labelledby="profile-details-title">
-            <div className="profile-summary">
-              <span className="profile-large-avatar">{initials}</span>
-              <div>
-                <h2 id="profile-details-title">{displayName}</h2>
-                <p>{user?.role === 'OWNER' || isHost ? 'Host' : 'Client'}</p>
-              </div>
+          <div className="profile-details">
+            <div>
+              <span>Email address</span>
+              <strong>{user?.email ?? 'Not available'}</strong>
+              <span>Account type</span>
+              <strong>{user?.role === 'OWNER' ? 'Host' : 'Guest'}</strong>
+              <span>Saved stays</span>
+              <strong>{savedCount}</strong>
             </div>
-
-            <div className="profile-details">
+            <div className="profile-contact-note">
+              <span className="profile-contact-icon" aria-hidden="true">
+                ✉
+              </span>
               <div>
-                <span>Email address</span>
-                <strong>{user?.email ?? 'Not available'}</strong>
-              </div>
-              <form className="phone-form" onSubmit={savePhoneNumber} noValidate>
-                <label htmlFor="phone-number">Phone number</label>
-                <div className="phone-input">
-                  <span aria-hidden="true">{MOROCCO_PHONE_PREFIX}</span>
-                  <input
-                    id="phone-number"
-                    type="tel"
-                    value={localPhoneNumber}
-                    onChange={(event) => {
-                      setLocalPhoneNumber(event.target.value.replace(/\D/g, '').slice(0, 9))
-                      setError('')
-                      setMessage('')
-                    }}
-                    placeholder="600000000"
-                    inputMode="numeric"
-                    pattern="[0-9]{9}"
-                    maxLength={9}
-                    autoComplete="tel-national"
-                    aria-label="Phone number, 9 digits"
-                    required
-                  />
-                </div>
-                <button className="save-profile-button" type="submit" disabled={isSaving}>
-                  {isSaving ? 'Saving…' : 'Save phone number'}
+                <strong>Talk to hosts and guests here</strong>
+                <p>
+                  Every conversation happens in the app — open Messages to ask about a stay or
+                  answer a guest. No phone number needed.</p>
+                <button
+                  className="ghost-button"
+                  type="button"
+                  onClick={() => onNavigate('messages')}
+                >
+                  Open messages →
                 </button>
-              </form>
-            </div>
-            {message && <p className="profile-message" role="status">{message}</p>}
-            {error && <p className="error-message" role="alert">{error}</p>}
-          </section>
-
-          <section className="history-card" aria-labelledby="rental-history-title">
-            <div className="history-heading">
-              <div>
-                <p className="explore-eyebrow">YOUR ACTIVITY</p>
-                <h2 id="rental-history-title">Rental history</h2>
               </div>
-                <div className="history-summary" aria-label="Rental summary">
-                  <strong className="rental-count">{rentalCount} rentals</strong>
-                  <strong className="cancelled-count">{cancelledCount} cancelled</strong>
-                </div>
             </div>
-
-            {isLoadingHistory ? (
-              <p className="history-empty">Loading your rental history…</p>
-            ) : historyError ? (
-              <p className="error-message" role="alert">{historyError}</p>
-            ) : bookings.length === 0 ? (
-              <p className="history-empty">Your rentals and cancellations will appear here.</p>
-            ) : (
-              <div className="history-list">
-                {bookings.map((booking) => {
-                  const cancelled = isCancelledBooking(booking)
-                  const bookingDate = booking.checkIn ?? booking.createdAt
-                  const title = booking.propertyTitle ?? booking.title ??
-                    `Property ${String(booking.propertyId ?? '').slice(0, 8)}`
-
-                  return (
-                    <article className="history-item" key={booking.id}>
-                      <div>
-                        <strong>{title}</strong>
-                        <span>
-                          {formatHistoryDate(bookingDate)}
-                          {booking.checkOut ? ` – ${formatHistoryDate(booking.checkOut)}` : ''}
-                        </span>
-                      </div>
-                      <span className={cancelled ? 'history-status cancelled' : 'history-status'}>
-                        {cancelled
-                          ? `Cancelled${booking.cancelledAt ? ` on ${formatHistoryDate(booking.cancelledAt)}` : ''}`
-                          : booking.status === 'CONFIRMED' ? 'Accepted' : booking.status}
-                      </span>
-                    </article>
-                  )
-                })}
-              </div>
-            )}
-          </section>
+          </div>
         </section>
-      </main>
-    </div>
+
+        <section className="hosting-card" aria-labelledby="hosting-title">
+          <div>
+            <p className="explore-eyebrow">HOSTING</p>
+            <h2 id="hosting-title">
+              {user?.role === 'OWNER' ? 'Manage your listings' : 'Share your place'}
+            </h2>
+            <p className="explore-intro">
+              Publish an apartment, add photos and open the dates guests can book — no extra
+              verification step.
+            </p>
+          </div>
+          <button className="host-button" type="button" onClick={() => onNavigate('host')}>
+            {user?.role === 'OWNER' ? 'Open host dashboard' : 'Start hosting'}
+          </button>
+        </section>
+
+        <section className="history-card" aria-labelledby="recent-activity-title">
+          <div className="history-heading">
+            <div>
+              <p className="explore-eyebrow">YOUR ACTIVITY</p>
+              <h2 id="recent-activity-title">Recent bookings</h2>
+            </div>
+            <div className="history-summary" aria-label="Booking summary">
+              <strong className="rental-count">{activeBookings.length} active</strong>
+              <strong className="cancelled-count">{cancelledBookings.length} cancelled</strong>
+            </div>
+          </div>
+
+          {isLoadingHistory ? (
+            <p className="history-empty">Loading your bookings…</p>
+          ) : recentBookings.length === 0 ? (
+            <p className="history-empty">No bookings yet. Your stays will appear here.</p>
+          ) : (
+            <div className="history-list">
+              {recentBookings.map((booking) => (
+                <article className="history-item" key={booking.id}>
+                  <div>
+                    <strong>
+                      {propertiesById.get(String(booking.propertyId))?.title ??
+                        `Stay ${String(booking.propertyId ?? '').slice(0, 8)}`}
+                    </strong>
+                    <span>
+                      {formatDate(booking.checkIn)} → {formatDate(booking.checkOut)}
+                    </span>
+                  </div>
+                  <span
+                    className={
+                      booking.status === 'CANCELLED' ? 'history-status cancelled' : 'history-status'
+                    }
+                  >
+                    {booking.status === 'CONFIRMED'
+                      ? 'Confirmed'
+                      : booking.status === 'CANCELLED'
+                        ? 'Cancelled'
+                        : booking.status}
+                  </span>
+                </article>
+              ))}
+            </div>
+          )}
+
+          <button className="ghost-button history-link" type="button" onClick={() => onNavigate('bookings')}>
+            View all bookings →
+          </button>
+        </section>
+
+        <button className="logout-button profile-logout" type="button" onClick={onLogout}>
+          <span aria-hidden="true">↪</span> Log out
+        </button>
+      </section>
+    </AppShell>
   )
 }
 

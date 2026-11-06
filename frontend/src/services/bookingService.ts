@@ -3,6 +3,8 @@ import { apiRequest } from '../api/client'
 export type Booking = {
   id: string | number
   propertyId?: string | number
+  guestId?: string
+  currency?: string
   checkIn?: string
   checkOut?: string
   date?: string
@@ -18,17 +20,21 @@ export type Booking = {
   [key: string]: unknown
 }
 
+// The server prices the stay from the listing, so no amount is sent.
 export type CreateBookingInput = {
   propertyId: string | number
   checkIn: string
   checkOut: string
   guestCount: number
-  totalAmount: number
   currency: string
 }
 
 export function listBookings() {
   return apiRequest<Booking[]>('/bookings/me')
+}
+
+export function listHostBookings() {
+  return apiRequest<Booking[]>('/bookings/host')
 }
 
 export function getBooking(id: string | number) {

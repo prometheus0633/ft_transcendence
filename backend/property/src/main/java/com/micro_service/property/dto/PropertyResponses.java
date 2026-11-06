@@ -1,14 +1,17 @@
 package com.micro_service.property.dto;
 
 import com.micro_service.property.entity.Property;
+import com.micro_service.property.entity.PropertyBookingBlock;
+import com.micro_service.property.entity.PropertyAvailability;
 import com.micro_service.property.entity.PropertyStatus;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
-import java.util.Comparator;
 
 public final class PropertyResponses {
     private PropertyResponses() {}
@@ -30,12 +33,44 @@ public final class PropertyResponses {
                             .map(image -> new Image(image.getId(), image.getImageUrl(),
                                     image.getDisplayOrder()))
                             .toList(),
-                    property.getAvailability().stream()
-                            .map(range -> new Availability(range.getId(), range.getAvailableFrom(),
-                                    range.getAvailableTo()))
-                            .sorted(Comparator.comparing(Availability::availableFrom))
-                            .toList(),
+                    openRanges(property),
                     property.getCreatedAt(), property.getUpdatedAt());
+        }
+
+        /**
+         * Host-opened ranges with the dates already sold removed. Guests and
+         * hosts both see what is genuinely bookable right now.
+         */
+        private static List<Availability> openRanges(Property property) {
+            List<Availability> open = new ArrayList<>();
+            List<PropertyBookingBlock> blocks = property.getBookingBlocks().stream()
+                    .sorted(Comparator.comparing(PropertyBookingBlock::getAvailableFrom))
+                    .toList();
+
+            for (PropertyAvailability range : property.getAvailability()) {
+                LocalDate cursor = range.getAvailableFrom();
+                for (PropertyBookingBlock block : blocks) {
+                    if (!block.getAvailableFrom().isBefore(range.getAvailableTo())
+                            || !block.getAvailableTo().isAfter(range.getAvailableFrom())) {
+                        continue;
+                    }
+                    if (block.getAvailableFrom().isAfter(cursor)) {
+                        open.add(new Availability(null, cursor, block.getAvailableFrom()));
+                    }
+                    if (block.getAvailableTo().isAfter(cursor)) {
+                        cursor = block.getAvailableTo();
+                    }
+                    if (!cursor.isBefore(range.getAvailableTo())) {
+                        break;
+                    }
+                }
+                if (cursor.isBefore(range.getAvailableTo())) {
+                    open.add(new Availability(null, cursor, range.getAvailableTo()));
+                }
+            }
+
+            open.sort(Comparator.comparing(Availability::availableFrom));
+            return open;
         }
     }
 }

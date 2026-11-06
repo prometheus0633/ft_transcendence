@@ -12,7 +12,6 @@ public record UserResponse(
         String displayName,
         Role role,
         String avatarUrl,
-        String phoneNumber,
         Instant createdAt
 ) {
     public static UserResponse from(User user) {
@@ -22,7 +21,6 @@ public record UserResponse(
                 user.getDisplayName(),
                 user.getRole(),
                 user.getAvatarUrl(),
-                user.getPhoneNumber(),
                 user.getCreatedAt()
         );
     }

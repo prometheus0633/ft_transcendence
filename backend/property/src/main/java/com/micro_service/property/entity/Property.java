@@ -56,6 +56,10 @@ public class Property {
             fetch = FetchType.LAZY)
     private final Set<PropertyAvailability> availability = new LinkedHashSet<>();
 
+    @OneToMany(mappedBy = "property", cascade = CascadeType.ALL, orphanRemoval = true,
+            fetch = FetchType.LAZY)
+    private final Set<PropertyBookingBlock> bookingBlocks = new LinkedHashSet<>();
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -101,6 +105,7 @@ public class Property {
     public PropertyStatus getStatus() { return status; }
     public List<PropertyImage> getImages() { return images; }
     public Set<PropertyAvailability> getAvailability() { return availability; }
+    public Set<PropertyBookingBlock> getBookingBlocks() { return bookingBlocks; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 
@@ -118,4 +123,6 @@ public class Property {
     public void addImage(PropertyImage image) { images.add(image); }
 
     public void addAvailability(PropertyAvailability range) { availability.add(range); }
+
+    public void addBookingBlock(PropertyBookingBlock block) { bookingBlocks.add(block); }
 }

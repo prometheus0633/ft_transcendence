@@ -10,6 +10,7 @@ import jakarta.validation.constraints.AssertTrue;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 public final class PropertyRequests {
     private PropertyRequests() {}
@@ -33,6 +34,17 @@ public final class PropertyRequests {
     public record Image(@NotBlank @Size(max = 10_000_000) String imageUrl, Integer displayOrder) {}
 
     public record Availability(@NotNull LocalDate availableFrom, @NotNull LocalDate availableTo) {
+        @AssertTrue(message = "availableTo must be after availableFrom")
+        public boolean isValidRange() {
+            return availableFrom != null && availableTo != null
+                    && availableFrom.isBefore(availableTo);
+        }
+    }
+
+    /** Internal request sent by the booking service when it sells a stay. */
+    public record Reservation(@NotNull UUID bookingId,
+                              @NotNull LocalDate availableFrom,
+                              @NotNull LocalDate availableTo) {
         @AssertTrue(message = "availableTo must be after availableFrom")
         public boolean isValidRange() {
             return availableFrom != null && availableTo != null

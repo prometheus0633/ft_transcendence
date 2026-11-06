@@ -12,6 +12,8 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
 
     List<Booking> findByGuestIdOrderByCreatedAtDesc(UUID guestId);
 
+    List<Booking> findByPropertyIdInOrderByCheckInAsc(Collection<UUID> propertyIds);
+
     boolean existsByPropertyIdAndStatusInAndCheckInLessThanAndCheckOutGreaterThan(
             UUID propertyId,
             Collection<BookingStatus> statuses,
