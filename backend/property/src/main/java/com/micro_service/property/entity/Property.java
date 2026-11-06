@@ -18,7 +18,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.time.LocalTime;
 
 @Entity
 @Table(name = "properties")
@@ -44,39 +43,6 @@ public class Property {
 
     @Column(name = "max_guests", nullable = false)
     private int maxGuests;
-
-    @Column(name = "property_type", nullable = false, length = 30)
-    private String propertyType = "APARTMENT";
-
-    @Column(nullable = false)
-    private int bedrooms = 1;
-
-    @Column(nullable = false, precision = 4, scale = 1)
-    private BigDecimal bathrooms = BigDecimal.ONE;
-
-    @Column(name = "cleaning_fee", nullable = false, precision = 12, scale = 2)
-    private BigDecimal cleaningFee = BigDecimal.ZERO;
-
-    @Column(nullable = false, length = 3)
-    private String currency = "USD";
-
-    @Column(name = "check_in_time", nullable = false)
-    private LocalTime checkInTime = LocalTime.of(15, 0);
-
-    @Column(name = "check_out_time", nullable = false)
-    private LocalTime checkOutTime = LocalTime.of(11, 0);
-
-    @Column(name = "instant_booking", nullable = false)
-    private boolean instantBooking = true;
-
-    @Column(name = "cancellation_policy", nullable = false, length = 20)
-    private String cancellationPolicy = "FLEXIBLE";
-
-    @jakarta.persistence.ElementCollection(fetch = FetchType.LAZY)
-    @jakarta.persistence.CollectionTable(name = "property_amenities",
-            joinColumns = @jakarta.persistence.JoinColumn(name = "property_id"))
-    @jakarta.persistence.Column(name = "amenity", nullable = false, length = 80)
-    private final Set<String> amenities = new LinkedHashSet<>();
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -128,16 +94,6 @@ public class Property {
     public String getAddress() { return address; }
     public BigDecimal getPricePerNight() { return pricePerNight; }
     public int getMaxGuests() { return maxGuests; }
-    public String getPropertyType() { return propertyType; }
-    public int getBedrooms() { return bedrooms; }
-    public BigDecimal getBathrooms() { return bathrooms; }
-    public BigDecimal getCleaningFee() { return cleaningFee; }
-    public String getCurrency() { return currency; }
-    public LocalTime getCheckInTime() { return checkInTime; }
-    public LocalTime getCheckOutTime() { return checkOutTime; }
-    public boolean isInstantBooking() { return instantBooking; }
-    public String getCancellationPolicy() { return cancellationPolicy; }
-    public Set<String> getAmenities() { return amenities; }
     public PropertyStatus getStatus() { return status; }
     public List<PropertyImage> getImages() { return images; }
     public Set<PropertyAvailability> getAvailability() { return availability; }
@@ -145,28 +101,12 @@ public class Property {
     public Instant getUpdatedAt() { return updatedAt; }
 
     public void update(String title, String description, String address,
-                       BigDecimal pricePerNight, Integer maxGuests, String propertyType,
-                       Integer bedrooms, BigDecimal bathrooms, BigDecimal cleaningFee,
-                       String currency, LocalTime checkInTime, LocalTime checkOutTime,
-                       Boolean instantBooking, String cancellationPolicy, Set<String> amenities) {
+                       BigDecimal pricePerNight, Integer maxGuests) {
         if (title != null) this.title = title;
         if (description != null) this.description = description;
         if (address != null) this.address = address;
         if (pricePerNight != null) this.pricePerNight = pricePerNight;
         if (maxGuests != null) this.maxGuests = maxGuests;
-        if (propertyType != null) this.propertyType = propertyType;
-        if (bedrooms != null) this.bedrooms = bedrooms;
-        if (bathrooms != null) this.bathrooms = bathrooms;
-        if (cleaningFee != null) this.cleaningFee = cleaningFee;
-        if (currency != null) this.currency = currency;
-        if (checkInTime != null) this.checkInTime = checkInTime;
-        if (checkOutTime != null) this.checkOutTime = checkOutTime;
-        if (instantBooking != null) this.instantBooking = instantBooking;
-        if (cancellationPolicy != null) this.cancellationPolicy = cancellationPolicy;
-        if (amenities != null) {
-            this.amenities.clear();
-            this.amenities.addAll(amenities);
-        }
     }
 
     public void setStatus(PropertyStatus status) { this.status = status; }

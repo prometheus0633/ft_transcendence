@@ -55,22 +55,17 @@ com.booking.auth
 ├── AuthApplication            # @SpringBootApplication entry point
 ├── config
 │   ├── AuthProperties         # binds auth.* (JWT + cookie settings)
-│   ├── SmtpProperties         # binds auth.smtp.* (mail provider, From, reset URL)
-│   ├── GmailOAuthProperties   # binds auth.gmail.* (XOAUTH2 credentials)
-│   ├── SmtpConfigurationValidator  # fails fast on a half-configured mailer
-│   ├── GoogleOAuthConfig      # OAuth2 authorization-request repository
 │   ├── PasswordConfig         # BCryptPasswordEncoder bean
 │   └── SecurityConfig         # stateless filter chain + public routes
 ├── controller
-│   ├── AuthController         # /api/auth/*  (register, login, refresh, logout, recovery, reset, google)
+│   ├── AuthController         # /api/auth/*  (register, login, refresh, logout, recovery, reset)
 │   └── UserController         # /api/users/* (me, update profile, change password)
 ├── dto                        # request/response records + role validation
-├── entity                     # User, RefreshToken, PasswordResetToken, AuthExchangeCode, Role
+├── entity                     # User, RefreshToken, PasswordResetToken, Role
 ├── exception                  # ApiError + ApiException hierarchy + handler
-├── notification               # PasswordResetNotifier + SMTP and Gmail XOAUTH2 adapters
 ├── repository                 # Spring Data JPA repositories
-├── security                   # JwtService, filter, cookie factory, token hasher, Google success handler
-└── service                    # AuthService, UserService, GoogleOAuthService (use cases)
+├── security                   # JwtService, filter, cookie factory, token hasher
+└── service                    # AuthService, UserService (use cases)
 ```
 
 Responsibility boundaries:
@@ -276,11 +271,8 @@ valid email).
 
 Always responds `202 Accepted` whether or not the email is registered (no
 account enumeration). When the account exists, any prior reset tokens are
-invalidated and a new single-use token (1-hour TTL) is stored (hashed), then a
-recovery email is sent through the configured provider (`AUTH_MAIL_PROVIDER`,
-see §8.1) containing a link to `<AUTH_PASSWORD_RESET_URL>?token=<raw token>`.
-The mail is sent *after* the transaction commits and a delivery failure is only
-logged, so a mail outage never changes the response or rolls back the token.
+invalidated and a new single-use token (1-hour TTL) is stored (hashed). Actual
+email delivery is handled through the configured SMTP server — see §10.
 
 Errors: `400 VALIDATION_FAILED` (e.g. malformed email).
 
@@ -295,28 +287,6 @@ Consumes a single-use recovery token and sets the replacement password.
 Response `204 No Content`. The token is marked used and all refresh tokens for
 the account are revoked. Expired, unknown, or already-used tokens return
 `401 INVALID_TOKEN`.
-
-The SPA page at `/reset-password?token=…` (frontend `reset_password.tsx`) is the
-target of the emailed link and calls this endpoint.
-
-#### `GET /api/auth/google/authorize`
-
-Starts the Google OAuth2 handshake. Responds `302` to
-`/oauth2/authorization/google`, which redirects to Google with
-`redirect_uri=<origin>/login/oauth2/code/google`.
-
-#### `POST /api/auth/google/exchange`
-
-Exchanges the single-use code handed to the SPA after a successful Google
-login for tokens.
-
-```json
-{ "code": "<code from /auth/callback?code=...>" }
-```
-
-Response `200` with the same `AuthResponse` body as `/login` plus the refresh
-cookie. Codes are hashed at rest, expire after 2 minutes and are single-use, so
-a replayed code returns `401 INVALID_TOKEN`.
 
 ### 6.2 User endpoints (`UserController`, authenticated)
 
@@ -469,60 +439,11 @@ Datasource (also env-overridable):
 
 Other fixed settings: `spring.jpa.open-in-view: false`,
 `spring.jpa.hibernate.ddl-auto: validate`, Hibernate JDBC time zone `UTC`,
-Flyway enabled at `classpath:db/migration`, and actuator (`health,prometheus`)
-on the separate management port 9001 so metrics are never public.
+Flyway enabled at `classpath:db/migration`, actuator exposes `health,info`.
 
 In `docker-compose.yml` the service receives `DB_HOST/DB_PORT/DB_NAME/DB_USER/
-DB_PASSWORD`, `AUTH_JWT_SECRET`, `AUTH_REFRESH_COOKIE_SECURE`, the Google
-credentials and the mail settings from the project `.env`, and depends on
-`postgres` being healthy.
-
-### 8.1 Google sign-in and password-recovery delivery
-
-Both features are configured entirely from `.env`.
-
-**Google sign-in**
-
-1. In the Google Cloud console create an OAuth 2.0 *Web application* client.
-2. Authorised JavaScript origin: `https://localhost:4430`.
-3. Authorised redirect URI: `https://localhost:4430/login/oauth2/code/google`
-   (the callback is derived from the gateway origin via `X-Forwarded-*`).
-4. Put the client id/secret in `.env` as `GOOGLE_CLIENT_ID` /
-   `GOOGLE_CLIENT_SECRET`.
-5. Optional: set `AUTH_GOOGLE_CALLBACK_URL` if the SPA is served somewhere
-   other than `https://localhost:4430/auth/callback`.
-
-The SPA's "Continue with Google" button opens `/api/v1/auth/google/authorize`;
-after consent Google returns to the auth service, which redirects to
-`/auth/callback?code=…`, and the SPA exchanges that code at
-`/api/v1/auth/google/exchange`. Existing local accounts with the same verified
-email are linked to the Google subject.
-
-**Recovery mail** — `AUTH_MAIL_PROVIDER` selects the transport:
-
-| Value  | Meaning | Required settings |
-| ------ | ------- | ----------------- |
-| `none` | Recovery is disabled; requests still return `202` and a warning is logged | — |
-| `smtp` | SMTP with a username/password (Gmail + app password) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH=true`, `SMTP_STARTTLS=true` |
-| `gmail` | Gmail SMTP authenticated with an OAuth2 refresh token (XOAUTH2) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` |
-
-Gmail with an app password (simplest, no Google Cloud project needed beyond
-enabling 2-Step Verification):
-
-```sh
-AUTH_MAIL_PROVIDER=smtp
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USERNAME=you@gmail.com
-SMTP_PASSWORD=<16-character Google app password>
-SMTP_AUTH=true
-SMTP_STARTTLS=true
-AUTH_SMTP_FROM=you@gmail.com                 # must match the Gmail account
-AUTH_PASSWORD_RESET_URL=https://localhost:4430/reset-password
-```
-
-`SmtpConfigurationValidator` refuses to start the service when the selected
-provider is only half-configured, instead of failing per request.
+DB_PASSWORD`, `AUTH_JWT_SECRET`, and `AUTH_REFRESH_COOKIE_SECURE` from the
+project `.env`, and depends on `postgres` being healthy.
 
 ---
 
@@ -557,13 +478,10 @@ surface `fieldErrors` directly on form fields.
 
 These are intentional current limitations, visible in the code:
 
-- **Recovery delivery needs an external mail account** (see §8.1). With
-  `AUTH_MAIL_PROVIDER=none` the endpoint still answers `202` and logs a warning
-  but sends nothing. Credentials must be supplied through deployment secrets
-  and must not be committed.
-- **Google is the only OAuth2 provider.** The success handler validates
-  `email_verified` and links accounts by verified email; other providers would
-  need their own registration block plus a handler branch.
+- **Recovery delivery uses Gmail OAuth2 SMTP.** Configure `AUTH_SMTP_*`,
+  `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REFRESH_TOKEN`.
+  OAuth credentials must be supplied through deployment secrets and must not
+  be committed.
 - **Rate limiting is local-memory** (10 attempts per minute per client IP for
   registration, login, and recovery). A distributed deployment must also
   enforce limits at the gateway or with shared storage.
