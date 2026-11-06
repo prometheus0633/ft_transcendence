@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import AppShell, { type ShellSection } from '../components/AppShell'
+import BenguerirMap from '../components/BenguerirMap'
 import PropertyCard from '../components/PropertyCard'
 import { listProperties, type Property } from '../services/propertyService'
 import type { AuthUser } from '../services/authService'
@@ -12,6 +13,7 @@ import {
 import '../App.css'
 
 type Filter = 'All stays' | 'Budget friendly' | 'Family ready' | 'Available today'
+type ExploreView = 'list' | 'map'
 
 const filters: Filter[] = ['All stays', 'Budget friendly', 'Family ready', 'Available today']
 
@@ -53,6 +55,7 @@ function ClientExplore({
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [appliedDates, setAppliedDates] = useState({ from: '', to: '' })
+  const [exploreView, setExploreView] = useState<ExploreView>('list')
   const today = todayInputValue()
 
   useEffect(() => {
@@ -218,9 +221,29 @@ function ClientExplore({
             <p className="explore-eyebrow">CURATED FOR YOU</p>
             <h2>{activeFilter === 'All stays' ? 'Popular stays' : activeFilter}</h2>
           </div>
-          <span className="results-count">
-            {visibleProperties.length} {visibleProperties.length === 1 ? 'stay' : 'stays'}
-          </span>
+          <div className="results-toolbar">
+            <span className="results-count">
+              {visibleProperties.length} {visibleProperties.length === 1 ? 'stay' : 'stays'}
+            </span>
+            <div className="view-switcher" aria-label="Choose results view">
+              <button
+                className={exploreView === 'list' ? 'view-switch active' : 'view-switch'}
+                type="button"
+                aria-pressed={exploreView === 'list'}
+                onClick={() => setExploreView('list')}
+              >
+                List
+              </button>
+              <button
+                className={exploreView === 'map' ? 'view-switch active' : 'view-switch'}
+                type="button"
+                aria-pressed={exploreView === 'map'}
+                onClick={() => setExploreView('map')}
+              >
+                Map
+              </button>
+            </div>
+          </div>
         </section>
 
         {isLoading ? (
@@ -232,17 +255,21 @@ function ClientExplore({
             {error}
           </p>
         ) : visibleProperties.length > 0 ? (
-          <div className="experience-grid">
-            {visibleProperties.map((property) => (
-              <PropertyCard
-                key={property.id}
-                property={property}
-                saved={savedIds.includes(String(property.id))}
-                onOpen={() => onOpenProperty(String(property.id))}
-                onToggleSave={() => onToggleSaved(property.id)}
-              />
-            ))}
-          </div>
+          exploreView === 'map' ? (
+            <BenguerirMap properties={visibleProperties} />
+          ) : (
+            <div className="experience-grid">
+              {visibleProperties.map((property) => (
+                <PropertyCard
+                  key={property.id}
+                  property={property}
+                  saved={savedIds.includes(String(property.id))}
+                  onOpen={() => onOpenProperty(String(property.id))}
+                  onToggleSave={() => onToggleSaved(property.id)}
+                />
+              ))}
+            </div>
+          )
         ) : (
           <div className="empty-state">
             <span aria-hidden="true">⌕</span>

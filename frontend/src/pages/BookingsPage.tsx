@@ -214,7 +214,7 @@ function BookingsPage({
                         {nights} {nights === 1 ? 'night' : 'nights'} · {booking.guestCount ?? 1}{' '}
                         {(booking.guestCount ?? 1) === 1 ? 'guest' : 'guests'}
                       </span>
-                      <span>{formatMoney(total, String(booking.currency ?? 'USD'))}</span>
+                      <span>{formatMoney(total, 'MAD')}</span>
                     </div>
                     <div className="booking-actions">
                       {property && (

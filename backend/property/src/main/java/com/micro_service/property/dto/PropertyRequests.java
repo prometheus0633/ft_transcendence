@@ -4,6 +4,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
@@ -18,7 +19,9 @@ public final class PropertyRequests {
     public record Create(
             @NotBlank @Size(max = 200) String title,
             @Size(max = 10000) String description,
-            @NotBlank @Size(max = 200) String address,
+            @NotBlank @Size(max = 200)
+            @Pattern(regexp = "(?i).*benguer+r?ir.*",
+                    message = "Properties must be located in Benguerir") String address,
             @NotNull @DecimalMin(value = "0.01") BigDecimal pricePerNight,
             @Min(1) int maxGuests,
             List<@NotBlank @Size(max = 10_000_000) String> images,
@@ -27,7 +30,9 @@ public final class PropertyRequests {
     public record Update(
             @Size(max = 200) String title,
             @Size(max = 10000) String description,
-            @Size(max = 200) String address,
+            @Size(max = 200)
+            @Pattern(regexp = "(?i).*benguer+r?ir.*",
+                    message = "Properties must be located in Benguerir") String address,
             @DecimalMin(value = "0.01") BigDecimal pricePerNight,
             @Min(1) Integer maxGuests) {}
 
