@@ -80,11 +80,17 @@ function HostDashboard({ user, onBack, onPropertyCreated, onLogout }: HostDashbo
         canvas.toBlob(
           (blob) => {
             if (!blob) {
-              reject(new Error(`Unable to convert ${file.name} to WebP.`))
+              const reader = new FileReader()
+              reader.onload = () => resolve(String(reader.result))
+              reader.onerror = () => reject(new Error(`Unable to read ${file.name}.`))
+              reader.readAsDataURL(file)
               return
             }
             if (blob.type !== 'image/webp') {
-              reject(new Error('This browser does not support WebP image conversion.'))
+              const reader = new FileReader()
+              reader.onload = () => resolve(String(reader.result))
+              reader.onerror = () => reject(new Error(`Unable to read ${file.name}.`))
+              reader.readAsDataURL(file)
               return
             }
 

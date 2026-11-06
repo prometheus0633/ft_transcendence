@@ -31,6 +31,7 @@ function SignupPage({ onBackToLogin }: SignupPageProps) {
         username: String(formData.get('name')),
         email: String(formData.get('email')),
         password: String(password),
+        phoneNumber: `+212${String(formData.get('phoneNumber')).replace(/\D/g, '')}`,
         role: formData.get('role') === 'OWNER' ? 'OWNER' : 'CLIENT',
       })
       setAccountCreated(true)
@@ -94,6 +95,23 @@ function SignupPage({ onBackToLogin }: SignupPageProps) {
                   placeholder="you@example.com"
                   required
                 />
+              </div>
+              <div className="field">
+                <label htmlFor="signup-phone">Phone number</label>
+                <div className="phone-input">
+                  <span>+212</span>
+                  <input
+                    id="signup-phone"
+                    name="phoneNumber"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel"
+                    placeholder="612345678"
+                    pattern="[0-9]{9}"
+                    maxLength={9}
+                    required
+                  />
+                </div>
               </div>
               <div className="field">
                 <label htmlFor="signup-password">Password</label>

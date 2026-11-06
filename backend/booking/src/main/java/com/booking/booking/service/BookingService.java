@@ -50,8 +50,10 @@ public class BookingService {
         );
         Booking saved = bookingRepository.save(booking);
         propertyAvailabilityClient.reserve(request.propertyId(), request);
+        saved.confirm();
+        saved = bookingRepository.save(saved);
         historyRepository.save(new BookingStatusHistory(
-                saved, null, BookingStatus.PENDING_PAYMENT, guestId
+                saved, null, BookingStatus.CONFIRMED, guestId
         ));
         return toBookingResponse(saved);
     }

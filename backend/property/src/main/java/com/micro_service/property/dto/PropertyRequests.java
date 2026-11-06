@@ -20,7 +20,7 @@ public final class PropertyRequests {
             @NotBlank @Size(max = 200) String address,
             @NotNull @DecimalMin(value = "0.01") BigDecimal pricePerNight,
             @Min(1) int maxGuests,
-            List<@NotBlank @Size(max = 2048) String> images,
+            List<@NotBlank @Size(max = 10_000_000) String> images,
             List<@Valid Availability> availability) {}
 
     public record Update(
@@ -30,7 +30,7 @@ public final class PropertyRequests {
             @DecimalMin(value = "0.01") BigDecimal pricePerNight,
             @Min(1) Integer maxGuests) {}
 
-    public record Image(@NotBlank @Size(max = 2048) String imageUrl, Integer displayOrder) {}
+    public record Image(@NotBlank @Size(max = 10_000_000) String imageUrl, Integer displayOrder) {}
 
     public record Availability(@NotNull LocalDate availableFrom, @NotNull LocalDate availableTo) {
         @AssertTrue(message = "availableTo must be after availableFrom")
