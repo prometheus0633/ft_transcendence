@@ -11,6 +11,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import com.booking.auth.security.GoogleAuthenticationSuccessHandler;
+import jakarta.servlet.DispatcherType;
 
 /**
  * Stateless security. Public endpoints: the auth entry points and the health
@@ -44,6 +45,9 @@ public class SecurityConfig {
                 .sessionManagement(session ->
                         session                        .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(auth -> auth
+                        // Let error dispatches reach /error so real 4xx/5xx statuses survive.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/auth/register",
                                 "/api/auth/login",

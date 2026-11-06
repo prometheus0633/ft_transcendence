@@ -9,6 +9,7 @@ import com.booking.chat.security.AuthenticatedUser;
 import com.booking.chat.security.CurrentUser;
 import com.booking.chat.service.ChatService;
 import com.booking.chat.service.WsTicketService;
+import com.booking.chat.websocket.ChatWebSocketHandler;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +25,7 @@ class ChatControllerTest {
     @Mock private ChatService chat;
     @Mock private WsTicketService tickets;
     @Mock private CurrentUser currentUser;
+    @Mock private ChatWebSocketHandler sockets;
 
     private ChatController controller;
     private UUID userId;
@@ -31,7 +33,7 @@ class ChatControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new ChatController(chat, tickets, currentUser);
+        controller = new ChatController(chat, tickets, currentUser, sockets);
         userId = UUID.randomUUID();
         authentication = new UsernamePasswordAuthenticationToken(
                 new AuthenticatedUser(userId, "user@example.com", "CLIENT"), null);
@@ -51,7 +53,7 @@ class ChatControllerTest {
     void createsConversationForAuthenticatedUser() {
         when(currentUser.id(authentication)).thenReturn(userId);
         UUID participantId = UUID.randomUUID();
-        var created = new ChatDtos.Conversation(UUID.randomUUID(), null, "User " + participantId,
+        var created = new ChatDtos.Conversation(UUID.randomUUID(), null, participantId, null,
                 null, null, null, 0);
         when(chat.createConversation(userId, participantId, null)).thenReturn(created);
 

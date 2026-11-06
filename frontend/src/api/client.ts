@@ -1,4 +1,10 @@
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/+$/, '')
+// In development the Vite dev server proxies /api to the dockerised gateway
+// (see vite.config.ts), so the SPA always talks to its own origin. Production
+// builds can still point elsewhere with VITE_API_BASE_URL.
+const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL
+export const API_BASE_URL = (
+  import.meta.env.DEV ? '/api/v1' : (configuredApiBaseUrl ?? '/api/v1')
+).replace(/\/+$/, '')
 const TOKEN_STORAGE_KEY = 'rent_access_token'
 const USER_STORAGE_KEY = 'rent_user'
 const LEGACY_TOKEN_STORAGE_KEY = 'gather_access_token'
@@ -100,8 +106,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   if (!response.ok) {
     if (response.status === 401 && redirectOnUnauthorized) {
+      // The SPA has no /login route: sign-in lives at the app root.
       clearAccessToken()
-      window.location.assign('/login')
+      window.location.assign('/')
     }
 
     throw new ApiError(
