@@ -55,6 +55,8 @@ public class SecurityConfig {
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(List.of(
+                "https://localhost:4430",
+                "https://127.0.0.1:4430",
                 "http://localhost:3000",
                 "http://127.0.0.1:3000",
                 "http://localhost:5173",
