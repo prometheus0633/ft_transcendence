@@ -18,13 +18,8 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 
-/**
- * Delivers recovery mail through Gmail SMTP authenticated with an OAuth2
- * access token (XOAUTH2) instead of a stored password. Enabled with
- * {@code AUTH_MAIL_PROVIDER=gmail}.
- */
 @Component
-@ConditionalOnProperty(name = "auth.smtp.provider", havingValue = "gmail")
+@ConditionalOnProperty(name = "auth.gmail.enabled", havingValue = "true")
 public class GmailOAuth2PasswordResetNotifier implements PasswordResetNotifier {
     private static final String TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 
@@ -52,10 +47,6 @@ public class GmailOAuth2PasswordResetNotifier implements PasswordResetNotifier {
         sender.getJavaMailProperties().put("mail.smtp.auth", "true");
         sender.getJavaMailProperties().put("mail.smtp.auth.mechanisms", "XOAUTH2");
         sender.getJavaMailProperties().put("mail.smtp.starttls.enable", "true");
-        sender.getJavaMailProperties().put("mail.smtp.starttls.required", "true");
-        sender.getJavaMailProperties().put("mail.smtp.connectiontimeout", "5000");
-        sender.getJavaMailProperties().put("mail.smtp.timeout", "5000");
-        sender.getJavaMailProperties().put("mail.smtp.writetimeout", "5000");
 
         MimeMessage message = sender.createMimeMessage();
         try {
@@ -63,8 +54,15 @@ public class GmailOAuth2PasswordResetNotifier implements PasswordResetNotifier {
                     message, StandardCharsets.UTF_8.name());
             helper.setFrom(smtp.from());
             helper.setTo(user.getEmail());
-            helper.setSubject(PasswordResetEmail.SUBJECT);
-            helper.setText(PasswordResetEmail.body(smtp.resetUrlBase(), rawToken));
+            helper.setSubject("Reset your booking password");
+            helper.setText("""
+                    We received a request to reset your booking password.
+
+                    Use this link within one hour:
+                    %s?token=%s
+
+                    If you did not request this, you can ignore this email.
+                    """.formatted(smtp.resetUrlBase(), rawToken));
             sender.send(message);
         } catch (MessagingException ex) {
             throw new IllegalStateException("Unable to compose password reset email", ex);

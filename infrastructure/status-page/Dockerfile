@@ -1,7 +1,12 @@
-FROM python:3.13-alpine
+FROM python:3.12-alpine
 
 WORKDIR /app
-COPY app.py .
+COPY targets.json /app/targets.json
+COPY app.py /app/app.py
+
+# Standard library only: no pip install, no extra packages. Runs unprivileged;
+# the container serves on 8080 and writes nothing to disk.
+USER 65534:65534
 
 EXPOSE 8080
-CMD ["python", "-u", "app.py"]
+ENTRYPOINT ["python", "-u", "/app/app.py"]
