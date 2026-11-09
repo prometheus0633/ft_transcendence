@@ -722,9 +722,10 @@
 }
 
 .explore-content {
-  max-width: 1200px;
+  width: 100%;
+  max-width: none;
   margin: 0 auto;
-  padding: 60px clamp(24px, 5vw, 76px) 80px;
+  padding: 60px clamp(24px, 3vw, 48px) 80px;
 }
 
 .welcome-row {
@@ -1005,9 +1006,10 @@
 }
 
 .property-page-content {
-  max-width: 1080px;
+  width: 100%;
+  max-width: none;
   margin: 0 auto;
-  padding: 44px clamp(24px, 5vw, 76px) 80px;
+  padding: 44px clamp(24px, 3vw, 48px) 80px;
 }
 
 .property-back-button {
@@ -1513,9 +1515,10 @@
 }
 
 .profile-content {
-  max-width: 920px;
+  width: 100%;
+  max-width: none;
   margin: 0 auto;
-  padding: 60px clamp(24px, 5vw, 76px) 80px;
+  padding: 60px clamp(24px, 3vw, 48px) 80px;
 }
 
 .profile-heading {
@@ -1565,7 +1568,7 @@
 }
 
 .host-content {
-  max-width: 1000px;
+  max-width: none;
 }
 
 .secondary-button {
@@ -2193,7 +2196,7 @@
 /* Saved stays, bookings and account pages ------------------------------- */
 
 .saved-content {
-  max-width: 1200px;
+  max-width: none;
 }
 
 .saved-grid {
@@ -3163,7 +3166,7 @@
 /* Messages -------------------------------------------------------------- */
 
 .messages-content {
-  max-width: 1120px;
+  max-width: none;
 }
 
 .messages-empty {
