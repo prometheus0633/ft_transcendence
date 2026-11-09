@@ -1,0 +1,12 @@
+{
+  "id": "20261109T165237Z",
+  "created_at": "2026-11-09T16:52:37Z",
+  "status": "ok",
+  "source": {"host": "713d210abbc9", "database": "booking", "server_version": "17.11(Debian17.11-1.pgdg13+2)", "git_commit": "unknown"},
+  "retention_days": 7,
+  "files": [
+    {"path": "grafana.db", "bytes": 524288, "sha256": "a6f7fefc616e707ac277d5eb973f0679569afc6955a56551195c16261d8247b8"},
+    {"path": "postgres.dump", "bytes": 867, "sha256": "751963f1f862fa4dc672ff3ccad0f763780b2b7d468c1ea165d9395744b21219"},
+    {"path": "postgres.toc", "bytes": 344, "sha256": "7e9cecc34c4cbeae59e88adbaab3b27bf75720b9397a72495d0911b8431cc5ed"}
+  ]
+}
