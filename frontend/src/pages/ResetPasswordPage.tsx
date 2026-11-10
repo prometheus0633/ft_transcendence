@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
+import LanguageSwitcher from '../i18n/LanguageSwitcher'
+import { useI18n } from '../i18n'
 import { resetPassword } from '../services/authService'
 import '../App.css'
 
@@ -12,6 +14,7 @@ type ResetPasswordPageProps = {
 // Landing page for the link in the password-recovery email
 // (/reset-password?token=…). The token is single use and expires after an hour.
 function ResetPasswordPage({ token, onDone, onRequestNewLink }: ResetPasswordPageProps) {
+  const { t } = useI18n()
   const [isDone, setIsDone] = useState(false)
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -22,7 +25,7 @@ function ResetPasswordPage({ token, onDone, onRequestNewLink }: ResetPasswordPag
     const password = String(formData.get('password'))
 
     if (password !== String(formData.get('confirmPassword'))) {
-      setError('Passwords do not match.')
+      setError(t('auth.passwordsDoNotMatch'))
       return
     }
 
@@ -34,10 +37,10 @@ function ResetPasswordPage({ token, onDone, onRequestNewLink }: ResetPasswordPag
     } catch (requestError) {
       setError(
         requestError instanceof ApiError && requestError.status === 401
-          ? 'This reset link is invalid or has expired. Request a new one.'
+          ? t('auth.resetExpired')
           : requestError instanceof ApiError
             ? requestError.message
-            : 'Unable to reset your password. Please try again.',
+            : t('auth.resetFailed'),
       )
     } finally {
       setIsSubmitting(false)
@@ -46,58 +49,58 @@ function ResetPasswordPage({ token, onDone, onRequestNewLink }: ResetPasswordPag
 
   return (
     <main className="login-page">
+      <LanguageSwitcher className="language-switcher-auth" />
       <section className="login-card" aria-labelledby="reset-password-title">
         <div className="brand-mark" aria-hidden="true">
           ✦
         </div>
 
-        <p className="eyebrow">Reset your password</p>
-        <h1 id="reset-password-title">Choose a new password</h1>
+        <p className="eyebrow">{t('auth.resetEyebrow')}</p>
+        <h1 id="reset-password-title">{t('auth.resetTitle')}</h1>
 
         {isDone ? (
           <>
             <p className="success-message" role="status">
-              Your password has been changed. You can now sign in with the new one.
+              {t('auth.resetDone')}
             </p>
             <button className="text-button" type="button" onClick={onDone}>
-              Continue to sign in
+              {t('auth.continueToSignIn')}
             </button>
           </>
         ) : !token ? (
           <>
             <p className="error-message auth-card-error" role="alert">
-              This reset link is incomplete. Open the link from your email again, or request a new
-              one.
+              {t('auth.resetIncomplete')}
             </p>
             <button className="text-button" type="button" onClick={onRequestNewLink}>
-              Request a new link
+              {t('auth.requestNewLink')}
             </button>
           </>
         ) : (
           <>
-            <p className="subtitle">Pick a password you have not used here before.</p>
+            <p className="subtitle">{t('auth.resetSubtitle')}</p>
             <form className="login-form" onSubmit={handleSubmit}>
               <div className="field">
-                <label htmlFor="reset-password">New password</label>
+                <label htmlFor="reset-password">{t('auth.newPassword')}</label>
                 <input
                   id="reset-password"
                   name="password"
                   type="password"
                   autoComplete="new-password"
-                  placeholder="At least 8 characters"
+                  placeholder={t('auth.passwordHint')}
                   minLength={8}
                   maxLength={72}
                   required
                 />
               </div>
               <div className="field">
-                <label htmlFor="reset-confirm-password">Confirm new password</label>
+                <label htmlFor="reset-confirm-password">{t('auth.confirmNewPassword')}</label>
                 <input
                   id="reset-confirm-password"
                   name="confirmPassword"
                   type="password"
                   autoComplete="new-password"
-                  placeholder="Repeat your new password"
+                  placeholder={t('auth.repeatNewPassword')}
                   minLength={8}
                   maxLength={72}
                   required
@@ -109,11 +112,11 @@ function ResetPasswordPage({ token, onDone, onRequestNewLink }: ResetPasswordPag
                 </p>
               )}
               <button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? 'Saving…' : 'Save new password'}
+                {isSubmitting ? t('common.saving') : t('auth.saveNewPassword')}
               </button>
             </form>
             <button className="text-button" type="button" onClick={onRequestNewLink}>
-              Request a new link
+              {t('auth.requestNewLink')}
             </button>
           </>
         )}

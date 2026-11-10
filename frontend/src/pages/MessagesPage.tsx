@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } 
 import AppShell, { type ShellSection } from '../components/AppShell'
 import { ApiError } from '../api/client'
 import { useLiveResource } from '../hooks/useLiveResource'
+import { getLocale, translate, useI18n } from '../i18n'
 import type { AuthUser } from '../services/authService'
 import {
   getProfiles,
@@ -66,26 +67,30 @@ function formatWhen(value?: string | null) {
   if (Number.isNaN(date.getTime())) return ''
 
   return isSameDay(date, new Date())
-    ? date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-    : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+    ? date.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })
+    : date.toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' })
 }
 
 function formatTime(value: string) {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
     ? ''
-    : date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+    : date.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })
 }
 
 function dayLabel(value: string) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
   const now = new Date()
-  if (isSameDay(date, now)) return 'Today'
+  if (isSameDay(date, now)) return translate('messages.today')
   const yesterday = new Date(now)
   yesterday.setDate(now.getDate() - 1)
-  if (isSameDay(date, yesterday)) return 'Yesterday'
-  return date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+  if (isSameDay(date, yesterday)) return translate('messages.yesterday')
+  return date.toLocaleDateString(getLocale(), {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  })
 }
 
 function appendMessage(messages: ChatMessage[], message: ChatMessage) {
@@ -102,6 +107,7 @@ function MessagesPage({
   onNavigate,
   onLogout,
 }: MessagesPageProps) {
+  const { t } = useI18n()
   const inbox = useSyncExternalStore(subscribeToInbox, getChatInboxSnapshot)
   const { conversations } = inbox
   const propertiesResource = useLiveResource(() => listProperties())
@@ -132,7 +138,7 @@ function MessagesPage({
   const draft = activeId ? (drafts[activeId] ?? '') : ''
 
   function nameFor(id?: string | null) {
-    return (id ? profiles[id]?.displayName?.trim() : '') || 'Rent Right member'
+    return (id ? profiles[id]?.displayName?.trim() : '') || t('messages.member')
   }
 
   function titleFor(propertyId?: string | null) {
@@ -168,8 +174,8 @@ function MessagesPage({
             messages: [],
             error:
               requestError instanceof ApiError && requestError.status === 404
-                ? 'This conversation is not available.'
-                : 'Unable to load this conversation right now.',
+                ? translate('messages.conversationUnavailable')
+                : translate('messages.loadFailed'),
           })
         })
 
@@ -248,7 +254,7 @@ function MessagesPage({
     const targetId = activeId
     if (!targetId || !body || isSending) return
     if (body.length > MAX_MESSAGE_LENGTH) {
-      setSendError(`Messages can be at most ${MAX_MESSAGE_LENGTH} characters.`)
+      setSendError(t('messages.tooLong', { count: MAX_MESSAGE_LENGTH }))
       return
     }
 
@@ -265,9 +271,7 @@ function MessagesPage({
       setDrafts((current) => ({ ...current, [targetId]: '' }))
     } catch (requestError) {
       setSendError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : 'Your message could not be sent. Please try again.',
+        requestError instanceof ApiError ? requestError.message : t('messages.sendFailed'),
       )
     } finally {
       setIsSending(false)
@@ -280,10 +284,10 @@ function MessagesPage({
   const activePropertyTitle = activeConversation ? titleFor(activeConversation.propertyId) : ''
   const connectionLabel =
     inbox.connection === 'open'
-      ? '● Live'
+      ? t('messages.live')
       : inbox.connection === 'connecting'
-        ? '○ Connecting'
-        : '○ Reconnecting'
+        ? t('messages.connecting')
+        : t('messages.reconnecting')
 
   return (
     <AppShell
@@ -296,11 +300,9 @@ function MessagesPage({
       <section className="profile-content messages-content">
         <div className="profile-heading">
           <div>
-            <p className="explore-eyebrow">MESSAGES</p>
-            <h1>Talk to your host or guest</h1>
-            <p className="explore-intro">
-              Ask about a stay, agree on arrival details or answer a question — all inside the app.
-            </p>
+            <p className="explore-eyebrow">{t('messages.eyebrow')}</p>
+            <h1>{t('messages.title')}</h1>
+            <p className="explore-intro">{t('messages.intro')}</p>
           </div>
         </div>
 
@@ -311,28 +313,25 @@ function MessagesPage({
         )}
 
         {inbox.isLoading ? (
-          <p className="history-empty">Loading your conversations…</p>
+          <p className="history-empty">{t('messages.loadingConversations')}</p>
         ) : orderedConversations.length === 0 ? (
           <div className="empty-state messages-empty">
             <span aria-hidden="true">✉</span>
-            <h3>No conversations yet</h3>
-            <p>
-              Open a stay and choose “Message host” to ask a question, or wait for a guest to write
-              to you about one of your listings.
-            </p>
+            <h3>{t('messages.emptyTitle')}</h3>
+            <p>{t('messages.emptyBody')}</p>
             <button
               className="host-button empty-state-action"
               type="button"
               onClick={() => onNavigate('explore')}
             >
-              Browse stays
+              {t('common.browseStays')}
             </button>
           </div>
         ) : (
           <div className="messages-layout">
-            <aside className="conversation-list" aria-label="Conversations">
+            <aside className="conversation-list" aria-label={t('messages.conversationsAria')}>
               <div className="conversation-list-heading">
-                <span>Conversations</span>
+                <span>{t('messages.conversations')}</span>
                 <span className="conversation-count">{orderedConversations.length}</span>
               </div>
               <div className="conversation-items">
@@ -361,11 +360,11 @@ function MessagesPage({
                           <span className="conversation-context">{propertyTitle}</span>
                         )}
                         <span className="conversation-snippet">
-                          {conversation.lastMessage || 'Start the conversation'}
+                          {conversation.lastMessage || t('messages.startConversation')}
                         </span>
                       </span>
                       {conversation.unreadCount > 0 && (
-                        <span className="conversation-unread" aria-label="Unread messages">
+                        <span className="conversation-unread" aria-label={t('messages.unreadAria')}>
                           {conversation.unreadCount > 9 ? '9+' : conversation.unreadCount}
                         </span>
                       )}
@@ -381,8 +380,8 @@ function MessagesPage({
                   <span aria-hidden="true">✉</span>
                   <p>
                     {conversationId
-                      ? 'This conversation is not available. Pick another one from the list.'
-                      : 'Select a conversation to see the messages.'}
+                      ? t('messages.pickAnother')
+                      : t('messages.selectConversation')}
                   </p>
                 </div>
               ) : (
@@ -402,15 +401,19 @@ function MessagesPage({
                           {activePropertyTitle} →
                         </button>
                       ) : (
-                        <span>{activeConversation.propertyId ? 'About a listing' : 'Direct message'}</span>
+                        <span>
+                          {activeConversation.propertyId
+                            ? t('messages.aboutListing')
+                            : t('messages.directMessage')}
+                        </span>
                       )}
                     </div>
                     <span
                       className={inbox.connection === 'open' ? 'socket-status live' : 'socket-status'}
                       title={
                         inbox.connection === 'open'
-                          ? 'Connected — new messages appear instantly'
-                          : 'Reconnecting — messages still send'
+                          ? t('messages.connectedTitle')
+                          : t('messages.reconnectingTitle')
                       }
                     >
                       {connectionLabel}
@@ -419,12 +422,12 @@ function MessagesPage({
 
                   <div className="message-thread" role="log" aria-live="polite">
                     {isThreadLoading ? (
-                      <p className="history-empty">Loading messages…</p>
+                      <p className="history-empty">{t('messages.loadingMessages')}</p>
                     ) : thread.error ? (
                       <p className="history-empty">{thread.error}</p>
                     ) : messages.length === 0 ? (
                       <div className="message-thread-empty">
-                        <p>Say hello and ask about dates, the check-in time or the neighbourhood.</p>
+                        <p>{t('messages.sayHello')}</p>
                       </div>
                     ) : (
                       messages.map((message, index) => {
@@ -461,7 +464,7 @@ function MessagesPage({
                     }}
                   >
                     <label className="sr-only" htmlFor="message-draft">
-                      Write a message
+                      {t('messages.writeAria')}
                     </label>
                     <textarea
                       id="message-draft"
@@ -469,7 +472,7 @@ function MessagesPage({
                       value={draft}
                       rows={2}
                       maxLength={MAX_MESSAGE_LENGTH}
-                      placeholder="Write a message… (Enter to send, Shift+Enter for a new line)"
+                      placeholder={t('messages.placeholder')}
                       disabled={Boolean(thread.error) && !isThreadLoading}
                       onChange={(event) => setDraft(event.target.value)}
                       onKeyDown={(event) => {
@@ -484,7 +487,7 @@ function MessagesPage({
                       type="submit"
                       disabled={isSending || !draft.trim()}
                     >
-                      {isSending ? 'Sending…' : 'Send'}
+                      {isSending ? t('messages.sending') : t('messages.send')}
                     </button>
                   </form>
                 </>

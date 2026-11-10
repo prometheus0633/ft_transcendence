@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { getLocale, useI18n } from '../i18n'
 import {
   NOTIFICATIONS_UPDATED_EVENT,
   readNotifications,
@@ -10,7 +11,7 @@ function formatNotificationDate(value: string) {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
     ? ''
-    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+    : new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
 function NotificationIcon() {
@@ -22,6 +23,7 @@ function NotificationIcon() {
 }
 
 function NotificationBell() {
+  const { t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
   const [notifications, setNotifications] = useState<Notification[]>(readNotifications)
   const unreadCount = notifications.filter((notification) => !notification.read).length
@@ -74,7 +76,11 @@ function NotificationBell() {
       <button
         className="notification-button"
         type="button"
-        aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+        aria-label={
+          unreadCount > 0
+            ? t('notifications.ariaUnread', { count: unreadCount })
+            : t('notifications.aria')
+        }
         aria-expanded={isOpen}
         onClick={() => setIsOpen((open) => !open)}
       >
@@ -86,21 +92,21 @@ function NotificationBell() {
         )}
       </button>
       {isOpen && (
-        <section className="notification-panel" aria-label="Notifications">
+        <section className="notification-panel" aria-label={t('notifications.title')}>
           <div className="notification-panel-header">
-            <strong>Notifications</strong>
+            <strong>{t('notifications.title')}</strong>
             {unreadCount > 0 ? (
               <button className="notification-read-button" type="button" onClick={markAllAsRead}>
-                Mark all read
+                {t('notifications.markAllRead')}
               </button>
             ) : notifications.length > 0 ? (
               <button className="notification-read-button" type="button" onClick={clearAll}>
-                Clear all
+                {t('notifications.clearAll')}
               </button>
             ) : null}
           </div>
           {notifications.length === 0 ? (
-            <p className="notification-empty">You have no notifications.</p>
+            <p className="notification-empty">{t('notifications.empty')}</p>
           ) : (
             <ul className="notification-list">
               {notifications.map((notification) => (

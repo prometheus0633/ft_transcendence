@@ -1,4 +1,5 @@
 import { apiRequest } from '../api/client'
+import { bookingStatusText } from '../i18n'
 import { invalidatePropertyCatalog } from './propertyService'
 
 export type Booking = {
@@ -59,17 +60,8 @@ export async function cancelBooking(id: string | number) {
   }
 }
 
-const statusLabels: Record<string, string> = {
-  PENDING: 'Pending',
-  PENDING_PAYMENT: 'Pending payment',
-  CONFIRMED: 'Confirmed',
-  CANCELLED: 'Cancelled',
-  COMPLETED: 'Completed',
-  EXPIRED: 'Expired',
-}
-
 export function bookingStatusLabel(status: string) {
-  return statusLabels[status] ?? status
+  return bookingStatusText(status)
 }
 
 /** CSS modifier for the status pill; unknown statuses fall back to neutral. */

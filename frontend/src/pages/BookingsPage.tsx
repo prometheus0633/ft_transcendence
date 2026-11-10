@@ -3,6 +3,7 @@ import AppShell, { type ShellSection } from '../components/AppShell'
 import PropertyImage from '../components/PropertyImage'
 import { ApiError } from '../api/client'
 import { useLiveResource } from '../hooks/useLiveResource'
+import { useI18n } from '../i18n'
 import {
   bookingStatusLabel,
   bookingStatusTone,
@@ -29,10 +30,10 @@ type BookingsPageProps = {
 type BookingTab = 'all' | 'upcoming' | 'past' | 'cancelled'
 
 const tabLabels: Record<BookingTab, string> = {
-  all: 'All',
-  upcoming: 'Upcoming',
-  past: 'Past',
-  cancelled: 'Cancelled',
+  all: 'bookings.tabAll',
+  upcoming: 'bookings.tabUpcoming',
+  past: 'bookings.tabPast',
+  cancelled: 'bookings.tabCancelled',
 }
 
 function tabOf(booking: Booking, today: string): Exclude<BookingTab, 'all'> {
@@ -48,9 +49,10 @@ function BookingsPage({
   onNavigate,
   onLogout,
 }: BookingsPageProps) {
+  const { t } = useI18n()
   const bookingsResource = useLiveResource(listBookings, {
     intervalMs: 60_000,
-    fallbackError: 'Unable to load your bookings right now.',
+    fallbackError: t('bookings.loadFailed'),
   })
   // Titles and photos are a nicety; the list still works if the catalog fails.
   const propertiesResource = useLiveResource(() => listProperties())
@@ -106,13 +108,15 @@ function BookingsPage({
         current.map((item) => (item.id === booking.id ? { ...item, ...updated } : item)),
       )
       const title = propertiesById.get(String(booking.propertyId))?.title
-      addNotification(title ? `Booking cancelled: ${title}.` : 'Booking cancelled.')
-      showToast('Your booking has been cancelled.', 'success')
+      addNotification(
+        title
+          ? t('bookings.cancelledNotice', { title })
+          : t('bookings.cancelledNoticePlain'),
+      )
+      showToast(t('bookings.cancelledToast'), 'success')
     } catch (requestError) {
       setError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : 'Unable to cancel this booking.',
+        requestError instanceof ApiError ? requestError.message : t('bookings.cancellationFailed'),
       )
       void bookingsResource.reload()
     } finally {
@@ -133,29 +137,27 @@ function BookingsPage({
       <section className="profile-content">
         <div className="profile-heading">
           <div>
-            <p className="explore-eyebrow">YOUR TRIPS</p>
-            <h1>My bookings</h1>
-            <p className="explore-intro">
-              Every stay you have booked, with the dates and totals the host confirmed.
-            </p>
+            <p className="explore-eyebrow">{t('bookings.eyebrow')}</p>
+            <h1>{t('bookings.title')}</h1>
+            <p className="explore-intro">{t('bookings.intro')}</p>
           </div>
           <button className="host-button" type="button" onClick={() => onNavigate('explore')}>
-            Find a stay
+            {t('bookings.findStay')}
           </button>
         </div>
 
         <div className="stat-row">
           <div className="stat-card">
             <strong>{counts.upcoming}</strong>
-            <span>Upcoming</span>
+            <span>{t('bookings.statUpcoming')}</span>
           </div>
           <div className="stat-card">
             <strong>{counts.past}</strong>
-            <span>Completed stays</span>
+            <span>{t('bookings.statCompleted')}</span>
           </div>
           <div className="stat-card">
             <strong>{formatMoney(totalSpent)}</strong>
-            <span>Total booked</span>
+            <span>{t('bookings.statTotal')}</span>
           </div>
         </div>
 
@@ -168,14 +170,14 @@ function BookingsPage({
                 type="button"
                 onClick={() => void bookingsResource.reload()}
               >
-                Try again
+                {t('common.tryAgain')}
               </button>
             )}
           </p>
         )}
 
         {bookingsResource.isLoading ? (
-          <div className="booking-list" aria-busy="true" aria-label="Loading bookings">
+          <div className="booking-list" aria-busy="true" aria-label={t('bookings.loadingAria')}>
             {[0, 1, 2].map((item) => (
               <div className="booking-item skeleton-card" key={item} aria-hidden="true">
                 <div className="booking-thumb skeleton-block" />
@@ -190,19 +192,19 @@ function BookingsPage({
         ) : bookingsResource.error ? null : sortedBookings.length === 0 ? (
           <div className="empty-state">
             <span aria-hidden="true">▣</span>
-            <h3>No bookings yet</h3>
-            <p>When you book a stay it will show up here with its dates and total.</p>
+            <h3>{t('bookings.emptyTitle')}</h3>
+            <p>{t('bookings.emptyBody')}</p>
             <button
               className="host-button empty-state-action"
               type="button"
               onClick={() => onNavigate('explore')}
             >
-              Browse stays
+              {t('common.browseStays')}
             </button>
           </div>
         ) : (
           <>
-            <div className="tab-row" role="tablist" aria-label="Filter bookings">
+            <div className="tab-row" role="tablist" aria-label={t('bookings.filterAria')}>
               {(Object.keys(tabLabels) as BookingTab[]).map((key) => (
                 <button
                   className={tab === key ? 'category active' : 'category'}
@@ -212,14 +214,14 @@ function BookingsPage({
                   aria-selected={tab === key}
                   onClick={() => setTab(key)}
                 >
-                  {tabLabels[key]} <span className="tab-count">{counts[key]}</span>
+                  {t(tabLabels[key])} <span className="tab-count">{counts[key]}</span>
                 </button>
               ))}
             </div>
 
             {visibleBookings.length === 0 ? (
               <p className="history-empty">
-                No {tabLabels[tab].toLowerCase()} bookings.
+                {t('bookings.emptyTab', { tab: t(tabLabels[tab]).toLowerCase() })}
               </p>
             ) : (
               <div className="booking-list" key={tab}>
@@ -234,7 +236,7 @@ function BookingsPage({
                     property?.ownerId !== undefined && String(property.ownerId) === String(user?.id)
                   const label =
                     group === 'past' && booking.status === 'CONFIRMED'
-                      ? 'Completed'
+                      ? t('bookings.completed')
                       : bookingStatusLabel(booking.status)
 
                   return (
@@ -242,7 +244,7 @@ function BookingsPage({
                       <div className="booking-thumb">
                         <PropertyImage
                           src={property ? getPropertyCover(property) : ''}
-                          alt={property?.title ?? 'Booked stay'}
+                          alt={property?.title ?? t('bookings.bookedStay')}
                         />
                       </div>
                       <div className="booking-details">
@@ -251,10 +253,10 @@ function BookingsPage({
                             <h2>
                               {property?.title ??
                                 (propertiesResource.isLoading
-                                  ? 'Loading stay…'
-                                  : 'Stay no longer published')}
+                                  ? t('common.loadingStay')
+                                  : t('common.stayUnpublished'))}
                             </h2>
-                            <p>{property?.address ?? 'Address unavailable'}</p>
+                            <p>{property?.address ?? t('bookings.addressUnavailable')}</p>
                           </div>
                           <span className={`status-pill ${bookingStatusTone(booking.status)}`}>
                             {label}
@@ -265,8 +267,8 @@ function BookingsPage({
                             {formatDate(booking.checkIn)} → {formatDate(booking.checkOut)}
                           </span>
                           <span>
-                            {nights} {nights === 1 ? 'night' : 'nights'} · {guestCount}{' '}
-                            {guestCount === 1 ? 'guest' : 'guests'}
+                            {t('common.nights', { count: nights })} ·{' '}
+                            {t('common.guests', { count: guestCount })}
                           </span>
                           <span>{formatMoney(Number(booking.totalAmount ?? 0), booking.currency)}</span>
                         </div>
@@ -277,7 +279,7 @@ function BookingsPage({
                               type="button"
                               onClick={() => onOpenProperty(String(property.id))}
                             >
-                              View stay
+                              {t('common.viewStay')}
                             </button>
                           )}
                           {property?.ownerId && !isOwnListing && (
@@ -288,26 +290,30 @@ function BookingsPage({
                                 onMessageHost(String(property.ownerId), String(property.id))
                               }
                             >
-                              ✉ Message host
+                              ✉ {t('common.messageHost')}
                             </button>
                           )}
                           {canCancel &&
                             (confirmingId === bookingId ? (
-                              <span className="confirm-inline" role="group" aria-label="Confirm cancellation">
-                                Cancel this booking?
+                              <span
+                                className="confirm-inline"
+                                role="group"
+                                aria-label={t('bookings.confirmCancelAria')}
+                              >
+                                {t('bookings.confirmCancel')}
                                 <button
                                   className="ghost-button danger"
                                   type="button"
                                   onClick={() => cancel(booking)}
                                 >
-                                  Yes, cancel
+                                  {t('bookings.yesCancel')}
                                 </button>
                                 <button
                                   className="ghost-button"
                                   type="button"
                                   onClick={() => setConfirmingId(null)}
                                 >
-                                  Keep it
+                                  {t('bookings.keepIt')}
                                 </button>
                               </span>
                             ) : (
@@ -317,7 +323,9 @@ function BookingsPage({
                                 disabled={cancellingId === bookingId}
                                 onClick={() => setConfirmingId(bookingId)}
                               >
-                                {cancellingId === bookingId ? 'Cancelling…' : 'Cancel booking'}
+                                {cancellingId === bookingId
+                                  ? t('bookings.cancelling')
+                                  : t('bookings.cancelBooking')}
                               </button>
                             ))}
                         </div>

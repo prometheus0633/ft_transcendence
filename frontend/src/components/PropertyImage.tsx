@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useI18n } from '../i18n'
 
 type PropertyImageProps = {
   src?: string
@@ -8,13 +9,18 @@ type PropertyImageProps = {
 // Renders a property photo and degrades to a calm placeholder instead of a
 // broken-image icon when a listing has no photos or a stored URL is unusable.
 function PropertyImage({ src, alt }: PropertyImageProps) {
+  const { t } = useI18n()
   // Remember which source failed instead of resetting state in an effect, so a
   // new photo for the same card retries automatically.
   const [failedSource, setFailedSource] = useState<string | null>(null)
 
   if (!src || failedSource === src) {
     return (
-      <span className="property-image-fallback" role="img" aria-label={`${alt} — no photo available`}>
+      <span
+        className="property-image-fallback"
+        role="img"
+        aria-label={t('card.noPhoto', { title: alt })}
+      >
         <span aria-hidden="true">⌂</span>
       </span>
     )

@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import AppShell, { type ShellSection } from '../components/AppShell'
 import { ApiError } from '../api/client'
 import { useLiveResource } from '../hooks/useLiveResource'
+import { useI18n } from '../i18n'
 import { changePassword, updateProfile, type AuthUser } from '../services/authService'
 import { bookingStatusLabel, bookingStatusTone, listBookings } from '../services/bookingService'
 import { listProperties } from '../services/propertyService'
@@ -19,6 +20,7 @@ type ProfilePageProps = {
 }
 
 function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: ProfilePageProps) {
+  const { t } = useI18n()
   // The account page still works without booking history.
   const bookingsResource = useLiveResource(listBookings)
   const propertiesResource = useLiveResource(() => listProperties())
@@ -51,7 +53,7 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
     event.preventDefault()
     const nextName = nameDraft.trim()
     if (nextName.length < 3) {
-      setNameError('Your name needs at least 3 characters.')
+      setNameError(t('profile.nameTooShort'))
       return
     }
     if (nextName === displayName) {
@@ -65,10 +67,10 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
       const updated = await updateProfile({ displayName: nextName })
       onUserUpdated(updated)
       setIsEditingName(false)
-      showToast('Your name has been updated.', 'success')
+      showToast(t('profile.nameUpdated'), 'success')
     } catch (requestError) {
       setNameError(
-        requestError instanceof ApiError ? requestError.message : 'Unable to update your name.',
+        requestError instanceof ApiError ? requestError.message : t('profile.nameUpdateFailed'),
       )
     } finally {
       setIsSavingName(false)
@@ -83,11 +85,11 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
     const newPassword = String(formData.get('newPassword'))
 
     if (newPassword !== String(formData.get('confirmPassword'))) {
-      setPasswordError('The new passwords do not match.')
+      setPasswordError(t('profile.passwordMismatch'))
       return
     }
     if (newPassword === currentPassword) {
-      setPasswordError('Choose a password different from your current one.')
+      setPasswordError(t('profile.passwordSame'))
       return
     }
 
@@ -97,14 +99,14 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
       await changePassword({ email: user?.email, currentPassword, newPassword })
       form.reset()
       setIsChangingPassword(false)
-      showToast('Your password has been changed.', 'success')
+      showToast(t('profile.passwordChanged'), 'success')
     } catch (requestError) {
       setPasswordError(
         requestError instanceof ApiError && requestError.status === 401
-          ? 'Your current password is not correct.'
+          ? t('profile.currentPasswordWrong')
           : requestError instanceof ApiError
             ? requestError.message
-            : 'Unable to change your password.',
+            : t('profile.passwordChangeFailed'),
       )
     } finally {
       setIsSavingPassword(false)
@@ -122,9 +124,9 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
       <section className="profile-content">
         <div className="profile-heading">
           <div>
-            <p className="explore-eyebrow">YOUR ACCOUNT</p>
-            <h1>Profile</h1>
-            <p className="explore-intro">Your account details, hosting and recent activity.</p>
+            <p className="explore-eyebrow">{t('profile.eyebrow')}</p>
+            <h1>{t('profile.title')}</h1>
+            <p className="explore-intro">{t('profile.intro')}</p>
           </div>
         </div>
 
@@ -135,7 +137,7 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
               {isEditingName ? (
                 <form className="inline-edit-form" onSubmit={saveName}>
                   <label className="sr-only" htmlFor="profile-name">
-                    Display name
+                    {t('profile.displayName')}
                   </label>
                   <input
                     id="profile-name"
@@ -147,7 +149,7 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
                     required
                   />
                   <button className="save-profile-button" type="submit" disabled={isSavingName}>
-                    {isSavingName ? 'Saving…' : 'Save'}
+                    {isSavingName ? t('common.saving') : t('common.save')}
                   </button>
                   <button
                     className="ghost-button"
@@ -157,7 +159,7 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
                       setNameError('')
                     }}
                   >
-                    Cancel
+                    {t('common.cancel')}
                   </button>
                 </form>
               ) : (
@@ -171,7 +173,7 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
                       setIsEditingName(true)
                     }}
                   >
-                    Edit name
+                    {t('profile.editName')}
                   </button>
                 </div>
               )}
@@ -180,20 +182,20 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
                   {nameError}
                 </p>
               )}
-              <p>{user?.role === 'OWNER' ? 'Host' : 'Guest'}</p>
+              <p>{user?.role === 'OWNER' ? t('profile.host') : t('profile.guest')}</p>
             </div>
           </div>
 
           <div className="profile-details">
             <div>
-              <span>Email address</span>
-              <strong>{user?.email ?? 'Not available'}</strong>
-              <span>Account type</span>
-              <strong>{user?.role === 'OWNER' ? 'Host' : 'Guest'}</strong>
-              <span>Saved stays</span>
+              <span>{t('auth.email')}</span>
+              <strong>{user?.email ?? t('profile.notAvailable')}</strong>
+              <span>{t('profile.accountType')}</span>
+              <strong>{user?.role === 'OWNER' ? t('profile.host') : t('profile.guest')}</strong>
+              <span>{t('profile.savedStays')}</span>
               <strong>
                 <button className="inline-button" type="button" onClick={() => onNavigate('saved')}>
-                  {savedCount} saved
+                  {t('profile.savedCount', { count: savedCount })}
                 </button>
               </strong>
             </div>
@@ -202,13 +204,10 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
                 ✉
               </span>
               <div>
-                <strong>Talk to hosts and guests here</strong>
-                <p>
-                  Every conversation happens in the app — open Messages to ask about a stay or
-                  answer a guest. No phone number needed.
-                </p>
+                <strong>{t('profile.talkTitle')}</strong>
+                <p>{t('profile.talkBody')}</p>
                 <button className="ghost-button" type="button" onClick={() => onNavigate('messages')}>
-                  Open messages →
+                  {t('profile.openMessages')}
                 </button>
               </div>
             </div>
@@ -217,15 +216,13 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
 
         <section className="hosting-card security-card" aria-labelledby="security-title">
           <div>
-            <p className="explore-eyebrow">SECURITY</p>
-            <h2 id="security-title">Password</h2>
-            <p className="explore-intro">
-              Changing your password signs out your other devices.
-            </p>
+            <p className="explore-eyebrow">{t('profile.security')}</p>
+            <h2 id="security-title">{t('profile.password')}</h2>
+            <p className="explore-intro">{t('profile.securityIntro')}</p>
             {isChangingPassword && (
               <form className="password-form" onSubmit={savePassword}>
                 <label>
-                  Current password
+                  {t('profile.currentPassword')}
                   <input
                     name="currentPassword"
                     type="password"
@@ -234,19 +231,19 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
                   />
                 </label>
                 <label>
-                  New password
+                  {t('auth.newPassword')}
                   <input
                     name="newPassword"
                     type="password"
                     autoComplete="new-password"
                     minLength={8}
                     maxLength={72}
-                    placeholder="At least 8 characters"
+                    placeholder={t('auth.passwordHint')}
                     required
                   />
                 </label>
                 <label>
-                  Confirm new password
+                  {t('auth.confirmNewPassword')}
                   <input
                     name="confirmPassword"
                     type="password"
@@ -263,7 +260,7 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
                 )}
                 <div className="password-form-actions">
                   <button className="save-profile-button" type="submit" disabled={isSavingPassword}>
-                    {isSavingPassword ? 'Saving…' : 'Save new password'}
+                    {isSavingPassword ? t('common.saving') : t('auth.saveNewPassword')}
                   </button>
                   <button
                     className="ghost-button"
@@ -273,7 +270,7 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
                       setPasswordError('')
                     }}
                   >
-                    Cancel
+                    {t('common.cancel')}
                   </button>
                 </div>
               </form>
@@ -285,36 +282,37 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
               type="button"
               onClick={() => setIsChangingPassword(true)}
             >
-              Change password
+              {t('profile.changePassword')}
             </button>
           )}
         </section>
 
         <section className="hosting-card" aria-labelledby="hosting-title">
           <div>
-            <p className="explore-eyebrow">HOSTING</p>
+            <p className="explore-eyebrow">{t('profile.hosting')}</p>
             <h2 id="hosting-title">
-              {user?.role === 'OWNER' ? 'Manage your listings' : 'Share your place'}
+              {user?.role === 'OWNER' ? t('profile.manageListings') : t('profile.sharePlace')}
             </h2>
-            <p className="explore-intro">
-              Publish an apartment, add photos and open the dates guests can book — no extra
-              verification step.
-            </p>
+            <p className="explore-intro">{t('profile.hostingIntro')}</p>
           </div>
           <button className="host-button" type="button" onClick={() => onNavigate('host')}>
-            {user?.role === 'OWNER' ? 'Open host dashboard' : 'Start hosting'}
+            {user?.role === 'OWNER' ? t('profile.openHost') : t('profile.startHosting')}
           </button>
         </section>
 
         <section className="history-card" aria-labelledby="recent-activity-title">
           <div className="history-heading">
             <div>
-              <p className="explore-eyebrow">YOUR ACTIVITY</p>
-              <h2 id="recent-activity-title">Recent bookings</h2>
+              <p className="explore-eyebrow">{t('profile.activity')}</p>
+              <h2 id="recent-activity-title">{t('profile.recentBookings')}</h2>
             </div>
-            <div className="history-summary" aria-label="Booking summary">
-              <strong className="rental-count">{activeBookings.length} active</strong>
-              <strong className="cancelled-count">{cancelledBookings.length} cancelled</strong>
+            <div className="history-summary" aria-label={t('profile.summaryAria')}>
+              <strong className="rental-count">
+                {t('profile.activeCount', { count: activeBookings.length })}
+              </strong>
+              <strong className="cancelled-count">
+                {t('profile.cancelledCount', { count: cancelledBookings.length })}
+              </strong>
             </div>
           </div>
 
@@ -324,9 +322,9 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
               <span className="skeleton-line medium" />
             </div>
           ) : bookingsResource.error ? (
-            <p className="history-empty">Your bookings could not be loaded right now.</p>
+            <p className="history-empty">{t('profile.bookingsLoadFailed')}</p>
           ) : recentBookings.length === 0 ? (
-            <p className="history-empty">No bookings yet. Your stays will appear here.</p>
+            <p className="history-empty">{t('profile.noBookingsYet')}</p>
           ) : (
             <div className="history-list">
               {recentBookings.map((booking) => (
@@ -334,7 +332,9 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
                   <div>
                     <strong>
                       {propertiesById.get(String(booking.propertyId))?.title ??
-                        (propertiesResource.isLoading ? 'Loading stay…' : 'Stay no longer published')}
+                        (propertiesResource.isLoading
+                          ? t('common.loadingStay')
+                          : t('common.stayUnpublished'))}
                     </strong>
                     <span>
                       {formatDate(booking.checkIn)} → {formatDate(booking.checkOut)}
@@ -359,12 +359,12 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
             type="button"
             onClick={() => onNavigate('bookings')}
           >
-            View all bookings →
+            {t('profile.viewAll')}
           </button>
         </section>
 
         <button className="logout-button profile-logout" type="button" onClick={onLogout}>
-          <span aria-hidden="true">↪</span> Log out
+          <span aria-hidden="true">↪</span> {t('nav.logout')}
         </button>
       </section>
     </AppShell>
