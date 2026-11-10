@@ -127,6 +127,9 @@ services:
       AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-booking-auth}
       # Override this development fallback with a strong secret in production.
       PROPERTY_SERVICE_SECRET: ${PROPERTY_SERVICE_SECRET:-dev-property-service-secret}
+      # Reviews check the guest's booking and fetch their display name.
+      BOOKING_SERVICE_BASE_URL: http://booking:8082
+      AUTH_SERVICE_BASE_URL: http://auth:8081
     depends_on:
       postgres:
         condition: service_healthy
