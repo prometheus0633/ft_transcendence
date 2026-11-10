@@ -60,6 +60,25 @@ export async function cancelBooking(id: string | number) {
   }
 }
 
+/** Host approves a stay request; the dates were already being held. */
+export async function acceptBooking(id: string | number) {
+  return apiRequest<Booking>(`/bookings/${id}/accept`, { method: 'PATCH' })
+}
+
+/** Host turns a request down; the server frees the held dates. */
+export async function declineBooking(id: string | number) {
+  try {
+    return await apiRequest<Booking>(`/bookings/${id}/decline`, { method: 'PATCH' })
+  } finally {
+    invalidatePropertyCatalog()
+  }
+}
+
+/** A stay waiting for the host's answer. */
+export function isAwaitingHost(status: string) {
+  return status === 'PENDING_HOST' || status === 'PENDING_PAYMENT'
+}
+
 export function bookingStatusLabel(status: string) {
   return bookingStatusText(status)
 }
@@ -67,6 +86,6 @@ export function bookingStatusLabel(status: string) {
 /** CSS modifier for the status pill; unknown statuses fall back to neutral. */
 export function bookingStatusTone(status: string) {
   if (status === 'CONFIRMED' || status === 'COMPLETED') return 'confirmed'
-  if (status === 'CANCELLED' || status === 'EXPIRED') return 'cancelled'
+  if (status === 'CANCELLED' || status === 'EXPIRED' || status === 'DECLINED') return 'cancelled'
   return 'pending'
 }

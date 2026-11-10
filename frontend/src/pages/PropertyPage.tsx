@@ -197,9 +197,9 @@ function PropertyPage({
         from: formatDate(checkIn),
         to: formatDate(checkOut),
       })
-      addNotification(t('property.confirmedNotification', { summary }))
-      showToast(t('property.confirmedToast'), 'success')
-      setNotice(t('property.confirmedNotice', { summary }))
+      addNotification(t('property.requestSentNotification', { summary }))
+      showToast(t('property.requestSentToast'), 'success')
+      setNotice(t('property.requestSentNotice', { summary }))
       // Re-read the listing so the calendar shows the dates just booked.
       hasChosenDatesRef.current = false
       void reload(true)
