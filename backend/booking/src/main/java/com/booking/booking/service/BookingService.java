@@ -29,8 +29,11 @@ public class BookingService {
 
     private static final Logger log = LoggerFactory.getLogger(BookingService.class);
 
+    // Statuses that hold the calendar: a request awaiting the host counts, so
+    // two guests cannot both ask for the same nights.
     private static final Collection<BookingStatus> ACTIVE_STATUSES =
-            List.of(BookingStatus.PENDING_PAYMENT, BookingStatus.CONFIRMED);
+            List.of(BookingStatus.PENDING_PAYMENT, BookingStatus.PENDING_HOST,
+                    BookingStatus.CONFIRMED);
 
     private final BookingRepository bookingRepository;
     private final BookingStatusHistoryRepository historyRepository;
@@ -95,12 +98,12 @@ public class BookingService {
         Booking saved = bookingRepository.saveAndFlush(booking);
 
         try {
+            // The dates are held right away, but the stay is only confirmed once
+            // the host accepts the request.
             propertyAvailabilityClient.reserve(saved.getPropertyId(), saved.getId(),
                     saved.getCheckIn(), saved.getCheckOut());
-            saved.confirm();
-            saved = bookingRepository.saveAndFlush(saved);
             historyRepository.save(new BookingStatusHistory(
-                    saved, null, BookingStatus.CONFIRMED, guestId
+                    saved, null, BookingStatus.PENDING_HOST, guestId
             ));
         } catch (RuntimeException exception) {
             releaseQuietly(saved);
@@ -144,6 +147,7 @@ public class BookingService {
         Booking booking = findBooking(bookingId);
         requireGuest(booking, guestId);
         if (booking.getStatus() != BookingStatus.PENDING_PAYMENT
+                && booking.getStatus() != BookingStatus.PENDING_HOST
                 && booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new BookingValidationException("Booking cannot be cancelled in its current status");
         }
@@ -163,6 +167,51 @@ public class BookingService {
                 saved, previousStatus, BookingStatus.CANCELLED, guestId
         ));
         return toBookingResponse(saved);
+    }
+
+    /** The host approves a pending request; the dates were already held. */
+    @Transactional
+    public BookingResponse acceptBooking(UUID hostId, UUID bookingId) {
+        Booking booking = pendingBookingForHost(hostId, bookingId);
+        booking.acceptByHost();
+        Booking saved = bookingRepository.saveAndFlush(booking);
+        historyRepository.save(new BookingStatusHistory(
+                saved, BookingStatus.PENDING_HOST, BookingStatus.CONFIRMED, hostId
+        ));
+        return toBookingResponse(saved);
+    }
+
+    /** The host turns a request down and the held dates go back on the calendar. */
+    @Transactional
+    public BookingResponse declineBooking(UUID hostId, UUID bookingId) {
+        Booking booking = pendingBookingForHost(hostId, bookingId);
+        booking.declineByHost();
+        Booking saved = bookingRepository.saveAndFlush(booking);
+
+        // Releasing twice is safe, so a retried decline cannot lose the dates.
+        propertyAvailabilityClient.release(saved.getPropertyId(), saved.getId());
+        historyRepository.save(new BookingStatusHistory(
+                saved, BookingStatus.PENDING_HOST, BookingStatus.DECLINED, hostId
+        ));
+        return toBookingResponse(saved);
+    }
+
+    /**
+     * Loads a request that belongs to one of the host's listings. Ownership is
+     * checked against the property service, because the booking row only knows
+     * the listing id.
+     */
+    private Booking pendingBookingForHost(UUID hostId, UUID bookingId) {
+        requireUser(hostId);
+        Booking booking = findBooking(bookingId);
+        PropertySnapshot property = propertyAvailabilityClient.fetch(booking.getPropertyId());
+        if (!hostId.equals(property.ownerId())) {
+            throw new BookingForbiddenException("This request is not for one of your listings");
+        }
+        if (booking.getStatus() != BookingStatus.PENDING_HOST) {
+            throw new BookingValidationException("This request has already been answered");
+        }
+        return booking;
     }
 
     private void releaseQuietly(Booking booking) {

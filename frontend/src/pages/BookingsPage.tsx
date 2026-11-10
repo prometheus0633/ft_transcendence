@@ -37,7 +37,9 @@ const tabLabels: Record<BookingTab, string> = {
 }
 
 function tabOf(booking: Booking, today: string): Exclude<BookingTab, 'all'> {
-  if (booking.status === 'CANCELLED' || booking.status === 'EXPIRED') return 'cancelled'
+  if (booking.status === 'CANCELLED' || booking.status === 'EXPIRED' || booking.status === 'DECLINED') {
+    return 'cancelled'
+  }
   return (booking.checkOut ?? '') >= today ? 'upcoming' : 'past'
 }
 

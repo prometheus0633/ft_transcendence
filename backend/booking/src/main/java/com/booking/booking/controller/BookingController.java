@@ -66,4 +66,21 @@ public class BookingController {
     ) {
         return bookingService.cancelBooking(authenticatedUser.id(authentication), bookingId);
     }
+
+    /** Host decision on a stay request. Ownership is checked against the listing. */
+    @PatchMapping("/{bookingId}/accept")
+    public BookingResponse acceptBooking(
+            Authentication authentication,
+            @PathVariable UUID bookingId
+    ) {
+        return bookingService.acceptBooking(authenticatedUser.id(authentication), bookingId);
+    }
+
+    @PatchMapping("/{bookingId}/decline")
+    public BookingResponse declineBooking(
+            Authentication authentication,
+            @PathVariable UUID bookingId
+    ) {
+        return bookingService.declineBooking(authenticatedUser.id(authentication), bookingId);
+    }
 }

@@ -5,9 +5,13 @@ import { ApiError } from '../api/client'
 import { useLiveResource } from '../hooks/useLiveResource'
 import { translate, useI18n, type Translate } from '../i18n'
 import {
+  acceptBooking,
   bookingStatusLabel,
   bookingStatusTone,
+  declineBooking,
+  isAwaitingHost,
   listHostBookings,
+  type Booking,
 } from '../services/bookingService'
 import type { AuthUser } from '../services/authService'
 import { addNotification } from '../services/notificationService'
@@ -116,6 +120,9 @@ function HostDashboard({
   const [error, setError] = useState('')
   const [isBusy, setIsBusy] = useState(false)
   const [isConfirmingRemoval, setIsConfirmingRemoval] = useState(false)
+  // Reservation requests waiting for an accept/decline decision.
+  const [decidingId, setDecidingId] = useState<string | null>(null)
+  const [decisionError, setDecisionError] = useState('')
 
   // Manage panel.
   const [isEditing, setIsEditing] = useState(false)
@@ -148,7 +155,8 @@ function HostDashboard({
   const isSelectedPublished = selectedProperty?.status === 'PUBLISHED'
 
   const reservationRows = useMemo(() => {
-    const isOver = (status: string) => status === 'CANCELLED' || status === 'EXPIRED'
+    const isOver = (status: string) =>
+      status === 'CANCELLED' || status === 'EXPIRED' || status === 'DECLINED'
     const upcoming = reservations
       .filter((booking) => !isOver(booking.status) && (booking.checkOut ?? '') >= today)
       .sort((a, b) => String(a.checkIn ?? '').localeCompare(String(b.checkIn ?? '')))
@@ -194,6 +202,36 @@ function HostDashboard({
         String(item.id) === String(updated.id) ? { ...item, ...updated } : item,
       ),
     )
+  }
+
+  async function decideReservation(booking: Booking, decision: 'accept' | 'decline') {
+    setDecisionError('')
+    setDecidingId(String(booking.id))
+    try {
+      const updated =
+        decision === 'accept'
+          ? await acceptBooking(booking.id)
+          : await declineBooking(booking.id)
+      reservationsResource.mutate((current) =>
+        current.map((item) =>
+          String(item.id) === String(booking.id) ? { ...item, ...updated } : item,
+        ),
+      )
+      const title =
+        properties.find((property) => String(property.id) === String(booking.propertyId))
+          ?.title ?? translate('host.yourListing')
+      const text =
+        decision === 'accept'
+          ? translate('host.acceptedToast', { title })
+          : translate('host.declinedToast', { title })
+      showToast(text, 'success')
+      addNotification(text)
+    } catch (requestError) {
+      setDecisionError(messageOf(requestError, t('host.decisionFailed')))
+      void reservationsResource.reload()
+    } finally {
+      setDecidingId(null)
+    }
   }
 
   function selectProperty(id: string) {
@@ -1011,6 +1049,12 @@ function HostDashboard({
                 </span>
               </div>
 
+              {decisionError && (
+                <p className="error-message host-reservation-error" role="alert">
+                  {decisionError}
+                </p>
+              )}
+
               {reservationsResource.isLoading ? (
                 <p className="history-empty">{t('host.loadingReservations')}</p>
               ) : reservationsResource.error ? (
@@ -1073,6 +1117,26 @@ function HostDashboard({
                               {formatMoney(Number(booking.totalAmount ?? 0), booking.currency)}
                             </span>
                           </div>
+                          {isAwaitingHost(booking.status) && !isPast && (
+                            <div className="host-decision-row">
+                              <button
+                                className="host-button host-decision-button"
+                                type="button"
+                                disabled={decidingId === String(booking.id)}
+                                onClick={() => void decideReservation(booking, 'accept')}
+                              >
+                                {t('host.acceptRequest')}
+                              </button>
+                              <button
+                                className="ghost-button danger host-decision-button"
+                                type="button"
+                                disabled={decidingId === String(booking.id)}
+                                onClick={() => void decideReservation(booking, 'decline')}
+                              >
+                                {t('host.declineRequest')}
+                              </button>
+                            </div>
+                          )}
                           {!isCancelled && booking.guestId && !isOwnBooking && (
                             <button
                               className="ghost-button host-reservation-message"
