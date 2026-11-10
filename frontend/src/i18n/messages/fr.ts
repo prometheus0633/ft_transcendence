@@ -339,6 +339,10 @@ export const fr: SameShape<Messages> = {
     confirmedToast: 'Réservation confirmée !',
     confirmedNotice: 'Réservation confirmée pour {{summary}}.',
     confirmedNotification: 'Réservation confirmée : {{summary}}.',
+    requestSentToast: 'Demande envoyée au propriétaire.',
+    requestSentNotice:
+      'Demande envoyée pour {{summary}}. La réponse du propriétaire apparaîtra dans Mes réservations.',
+    requestSentNotification: 'Demande de réservation envoyée : {{summary}}.',
     summary: '{{title}}, du {{from}} au {{to}}',
     chooseDates: 'Choisissez une date d’arrivée et de départ pour au moins une nuit.',
     pastCheckIn: 'La date d’arrivée ne peut pas être passée.',
@@ -419,6 +423,11 @@ export const fr: SameShape<Messages> = {
     upcomingCount: '{{count}} à venir',
     loadingReservations: 'Chargement des réservations…',
     reservationsLoadFailed: 'Impossible de charger les réservations.',
+    acceptRequest: 'Accepter la demande',
+    declineRequest: 'Refuser',
+    acceptedToast: 'Réservation acceptée : {{title}}.',
+    declinedToast: 'Réservation refusée : {{title}}.',
+    decisionFailed: 'Impossible de mettre à jour cette réservation.',
     noReservations:
       'Aucune réservation pour le moment. Lorsqu’un voyageur réserve l’une de vos annonces, elle apparaît ici.',
     removedListing: 'Annonce supprimée',
@@ -479,6 +488,8 @@ export const fr: SameShape<Messages> = {
   bookingStatus: {
     PENDING: 'En attente',
     PENDING_PAYMENT: 'Paiement en attente',
+    PENDING_HOST: 'En attente du propriétaire',
+    DECLINED: 'Refusée',
     CONFIRMED: 'Confirmée',
     CANCELLED: 'Annulée',
     COMPLETED: 'Terminée',

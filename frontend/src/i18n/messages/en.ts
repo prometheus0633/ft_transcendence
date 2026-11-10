@@ -334,6 +334,10 @@ const catalog = {
     confirmedToast: 'Booking confirmed!',
     confirmedNotice: 'Booking confirmed for {{summary}}.',
     confirmedNotification: 'Booking confirmed: {{summary}}.',
+    requestSentToast: 'Request sent to the host.',
+    requestSentNotice:
+      "Request sent for {{summary}}. You'll see the host's answer in My bookings.",
+    requestSentNotification: 'Booking request sent: {{summary}}.',
     summary: '{{title}}, {{from}} – {{to}}',
     chooseDates: 'Choose a check-in and check-out date with at least one night.',
     pastCheckIn: 'Check-in cannot be in the past.',
@@ -408,6 +412,11 @@ const catalog = {
     upcomingCount: '{{count}} upcoming',
     loadingReservations: 'Loading reservations…',
     reservationsLoadFailed: 'Reservations could not be loaded.',
+    acceptRequest: 'Accept request',
+    declineRequest: 'Decline',
+    acceptedToast: 'Reservation accepted: {{title}}.',
+    declinedToast: 'Reservation declined: {{title}}.',
+    decisionFailed: 'Unable to update this reservation.',
     noReservations:
       'No reservations yet. When a guest books one of your listings it shows up here.',
     removedListing: 'Removed listing',
@@ -467,6 +476,8 @@ const catalog = {
   bookingStatus: {
     PENDING: 'Pending',
     PENDING_PAYMENT: 'Pending payment',
+    PENDING_HOST: 'Awaiting host',
+    DECLINED: 'Declined',
     CONFIRMED: 'Confirmed',
     CANCELLED: 'Cancelled',
     COMPLETED: 'Completed',

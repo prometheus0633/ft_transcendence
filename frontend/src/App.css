@@ -5040,3 +5040,19 @@ a:focus-visible,
 [dir='rtl'] .scroll-progress span {
   transform-origin: right;
 }
+
+/* Host decisions on a stay request. */
+.host-decision-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.host-decision-button {
+  font-size: 13px;
+}
+
+.host-reservation-error {
+  margin: 0 0 10px;
+}
