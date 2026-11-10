@@ -1,8 +1,9 @@
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState, type PointerEvent } from 'react'
 import AppShell, { type ShellSection } from '../components/AppShell'
 import BenguerirMap from '../components/BenguerirMap'
 import PropertyCard, { PropertyCardSkeleton } from '../components/PropertyCard'
 import { useLiveResource } from '../hooks/useLiveResource'
+import { useSlidingIndicator } from '../hooks/useSlidingIndicator'
 import { useI18n } from '../i18n'
 import { listProperties, type Property } from '../services/propertyService'
 import type { AuthUser } from '../services/authService'
@@ -83,6 +84,18 @@ function ClientExplore({
   const today = todayInputValue()
   // Typing stays responsive while a long list re-filters.
   const deferredSearch = useDeferredValue(search)
+  const filterRowRef = useSlidingIndicator<HTMLDivElement>(`${activeFilter}-${t('explore.filterAll')}`)
+  const viewSwitchRef = useSlidingIndicator<HTMLDivElement>(`${exploreView}-${isLoading}`)
+
+  // The hero sparkle drifts after the pointer, a small sign the page is alive.
+  function handleHeroMove(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== 'mouse') return
+    const rect = event.currentTarget.getBoundingClientRect()
+    const x = (event.clientX - rect.left) / rect.width - 0.5
+    const y = (event.clientY - rect.top) / rect.height - 0.5
+    event.currentTarget.style.setProperty('--hero-x', x.toFixed(3))
+    event.currentTarget.style.setProperty('--hero-y', y.toFixed(3))
+  }
 
   // "Budget friendly" follows the catalog: the cheaper half of what is listed.
   const budgetLimit = useMemo(() => medianPrice(properties), [properties])
@@ -162,7 +175,14 @@ function ClientExplore({
       onLogout={onLogout}
     >
       <section className="explore-content">
-        <div className="welcome-row">
+        <div
+          className="welcome-row"
+          onPointerMove={handleHeroMove}
+          onPointerLeave={(event) => {
+            event.currentTarget.style.setProperty('--hero-x', '0')
+            event.currentTarget.style.setProperty('--hero-y', '0')
+          }}
+        >
           <div>
             <p className="explore-eyebrow">{t('explore.eyebrow')}</p>
             <h1>
@@ -171,7 +191,9 @@ function ClientExplore({
             <p className="explore-intro">{t('explore.intro')}</p>
           </div>
           <div className="welcome-sparkle" aria-hidden="true">
-            ✦
+            <span className="sparkle-main">✦</span>
+            <span className="sparkle-mini one">✦</span>
+            <span className="sparkle-mini two">✦</span>
           </div>
         </div>
 
@@ -183,7 +205,13 @@ function ClientExplore({
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t('explore.searchPlaceholder')}
             aria-label={t('explore.searchAria')}
+            aria-keyshortcuts="/"
           />
+          {!search && (
+            <kbd className="search-shortcut" title={t('common.searchShortcut')}>
+              /
+            </kbd>
+          )}
           {search && (
             <button className="search-clear" type="button" onClick={() => setSearch('')}>
               {t('common.clear')}
@@ -192,7 +220,7 @@ function ClientExplore({
         </label>
 
         <div className="filter-row">
-          <div className="category-row" aria-label={t('explore.filtersAria')}>
+          <div className="category-row sliding-group" ref={filterRowRef} aria-label={t('explore.filtersAria')}>
             {filters.map((filter) => (
               <button
                 className={activeFilter === filter.value ? 'category active' : 'category'}
@@ -295,7 +323,7 @@ function ClientExplore({
                 ))}
               </select>
             </label>
-            <div className="view-switcher" aria-label={t('explore.viewAria')}>
+            <div className="view-switcher sliding-group" ref={viewSwitchRef} aria-label={t('explore.viewAria')}>
               <button
                 className={exploreView === 'list' ? 'view-switch active' : 'view-switch'}
                 type="button"
