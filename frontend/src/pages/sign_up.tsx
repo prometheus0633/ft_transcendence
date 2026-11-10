@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import GoogleIcon from '../components/GoogleIcon'
+import LanguageSwitcher from '../i18n/LanguageSwitcher'
+import { useI18n } from '../i18n'
 import { getGoogleAuthorizationUrl, register, type AuthUser } from '../services/authService'
 import '../App.css'
 
@@ -10,6 +12,7 @@ type SignupPageProps = {
 }
 
 function SignupPage({ onBackToLogin, onSignup }: SignupPageProps) {
+  const { t } = useI18n()
   const [signupError, setSignupError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -20,7 +23,7 @@ function SignupPage({ onBackToLogin, onSignup }: SignupPageProps) {
     const confirmPassword = formData.get('confirmPassword')
 
     if (password !== confirmPassword) {
-      setSignupError('Passwords do not match.')
+      setSignupError(t('auth.passwordsDoNotMatch'))
       return
     }
 
@@ -37,9 +40,7 @@ function SignupPage({ onBackToLogin, onSignup }: SignupPageProps) {
       // instead of asking for the same credentials again.
       onSignup(response.user)
     } catch (error) {
-      setSignupError(
-        error instanceof ApiError ? error.message : 'Unable to create your account. Please try again.',
-      )
+      setSignupError(error instanceof ApiError ? error.message : t('auth.signUpFailed'))
     } finally {
       setIsSubmitting(false)
     }
@@ -47,69 +48,70 @@ function SignupPage({ onBackToLogin, onSignup }: SignupPageProps) {
 
   return (
     <main className="login-page">
+      <LanguageSwitcher className="language-switcher-auth" />
       <section className="login-card" aria-labelledby="signup-title">
         <div className="brand-mark" aria-hidden="true">
           ✦
         </div>
 
-        <p className="eyebrow">Get started</p>
-        <h1 id="signup-title">Create your account</h1>
-        <p className="subtitle">Book stays as a guest, or list a place and host guests.</p>
+        <p className="eyebrow">{t('auth.getStarted')}</p>
+        <h1 id="signup-title">{t('auth.createTitle')}</h1>
+        <p className="subtitle">{t('auth.createSubtitle')}</p>
 
         <>
             <form className="login-form" onSubmit={handleSignup}>
               <div className="field">
-                <label htmlFor="signup-role">Account type</label>
+                <label htmlFor="signup-role">{t('auth.accountType')}</label>
                 <select id="signup-role" name="role" defaultValue="CLIENT">
-                  <option value="CLIENT">I want to book stays</option>
-                  <option value="OWNER">I want to host a property</option>
+                  <option value="CLIENT">{t('auth.roleClient')}</option>
+                  <option value="OWNER">{t('auth.roleOwner')}</option>
                 </select>
               </div>
               <div className="field">
-                <label htmlFor="signup-name">Username</label>
+                <label htmlFor="signup-name">{t('auth.username')}</label>
                 <input
                   id="signup-name"
                   name="name"
                   type="text"
                   autoComplete="name"
-                  placeholder="Your username"
+                  placeholder={t('auth.usernamePlaceholder')}
                   minLength={3}
                   maxLength={80}
                   required
                 />
               </div>
               <div className="field">
-                <label htmlFor="signup-email">Email address</label>
+                <label htmlFor="signup-email">{t('auth.email')}</label>
                 <input
                   id="signup-email"
                   name="email"
                   type="email"
                   autoComplete="email"
-                  placeholder="you@example.com"
+                  placeholder={t('auth.emailPlaceholder')}
                   required
                 />
               </div>
               <div className="field">
-                <label htmlFor="signup-password">Password</label>
+                <label htmlFor="signup-password">{t('auth.password')}</label>
                 <input
                   id="signup-password"
                   name="password"
                   type="password"
                   autoComplete="new-password"
-                  placeholder="At least 8 characters"
+                  placeholder={t('auth.passwordHint')}
                   minLength={8}
                   maxLength={72}
                   required
                 />
               </div>
               <div className="field">
-                <label htmlFor="signup-confirm-password">Confirm password</label>
+                <label htmlFor="signup-confirm-password">{t('auth.confirmPassword')}</label>
                 <input
                   id="signup-confirm-password"
                   name="confirmPassword"
                   type="password"
                   autoComplete="new-password"
-                  placeholder="Repeat your password"
+                  placeholder={t('auth.confirmPasswordPlaceholder')}
                   minLength={8}
                   required
                 />
@@ -120,12 +122,12 @@ function SignupPage({ onBackToLogin, onSignup }: SignupPageProps) {
                 </p>
               )}
               <button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? 'Creating account…' : 'Create account'}
+                {isSubmitting ? t('auth.creatingAccount') : t('auth.createAccount')}
               </button>
             </form>
 
             <div className="auth-divider" aria-hidden="true">
-              <span>or</span>
+              <span>{t('common.or')}</span>
             </div>
             <button
               className="google-button"
@@ -133,13 +135,13 @@ function SignupPage({ onBackToLogin, onSignup }: SignupPageProps) {
               onClick={() => window.location.assign(getGoogleAuthorizationUrl())}
             >
               <GoogleIcon />
-              Continue with Google
+              {t('auth.continueWithGoogle')}
             </button>
 
             <p className="signup-prompt">
-              Already have an account?{' '}
+              {t('auth.haveAccount')}{' '}
               <button className="inline-button" type="button" onClick={onBackToLogin}>
-                Sign in
+                {t('auth.signIn')}
               </button>
             </p>
         </>

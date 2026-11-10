@@ -3,6 +3,7 @@ import AppShell, { type ShellSection } from '../components/AppShell'
 import BenguerirMap from '../components/BenguerirMap'
 import PropertyCard, { PropertyCardSkeleton } from '../components/PropertyCard'
 import { useLiveResource } from '../hooks/useLiveResource'
+import { useI18n } from '../i18n'
 import { listProperties, type Property } from '../services/propertyService'
 import type { AuthUser } from '../services/authService'
 import {
@@ -15,18 +16,23 @@ import {
 } from '../utils/property'
 import '../App.css'
 
-type Filter = 'All stays' | 'Budget friendly' | 'Family ready' | 'Available today'
+type Filter = 'all' | 'budget' | 'family' | 'today'
 type ExploreView = 'list' | 'map'
 type SortOrder = 'newest' | 'price-low' | 'price-high' | 'guests'
 
-const filters: Filter[] = ['All stays', 'Budget friendly', 'Family ready', 'Available today']
+const filters: Array<{ value: Filter; labelKey: string }> = [
+  { value: 'all', labelKey: 'explore.filterAll' },
+  { value: 'budget', labelKey: 'explore.filterBudget' },
+  { value: 'family', labelKey: 'explore.filterFamily' },
+  { value: 'today', labelKey: 'explore.filterToday' },
+]
 
-const sortLabels: Record<SortOrder, string> = {
-  newest: 'Newest first',
-  'price-low': 'Price: low to high',
-  'price-high': 'Price: high to low',
-  guests: 'Most guests',
-}
+const sortOptions: Array<{ value: SortOrder; labelKey: string }> = [
+  { value: 'newest', labelKey: 'explore.sortNewest' },
+  { value: 'price-low', labelKey: 'explore.sortPriceLow' },
+  { value: 'price-high', labelKey: 'explore.sortPriceHigh' },
+  { value: 'guests', labelKey: 'explore.sortGuests' },
+]
 
 type ClientExploreProps = {
   user: AuthUser | null
@@ -52,6 +58,7 @@ function ClientExplore({
   onNavigate,
   onLogout,
 }: ClientExploreProps) {
+  const { t } = useI18n()
   // The catalog refreshes in the background, so a stay published or booked
   // by someone else appears without reloading the page.
   const {
@@ -61,12 +68,12 @@ function ClientExplore({
     reload,
   } = useLiveResource(() => listProperties({ fresh: true }), {
     intervalMs: 60_000,
-    fallbackError: 'Unable to load stays right now. Please try again in a moment.',
+    fallbackError: t('explore.loadFailed'),
   })
   const properties = useMemo(() => data ?? [], [data])
 
   const [search, setSearch] = useState('')
-  const [activeFilter, setActiveFilter] = useState<Filter>('All stays')
+  const [activeFilter, setActiveFilter] = useState<Filter>('all')
   const [sortOrder, setSortOrder] = useState<SortOrder>('newest')
   const [isDateFilterOpen, setIsDateFilterOpen] = useState(false)
   const [dateFrom, setDateFrom] = useState('')
@@ -96,9 +103,9 @@ function ClientExplore({
         return false
       }
 
-      if (activeFilter === 'Budget friendly') return getPricePerNight(property) <= budgetLimit
-      if (activeFilter === 'Family ready') return property.maxGuests >= 3
-      if (activeFilter === 'Available today') {
+      if (activeFilter === 'budget') return getPricePerNight(property) <= budgetLimit
+      if (activeFilter === 'family') return property.maxGuests >= 3
+      if (activeFilter === 'today') {
         return availability.some((range) => range.startDate <= today && range.endDate > today)
       }
       return true
@@ -118,13 +125,13 @@ function ClientExplore({
   }, [properties, deferredSearch, activeFilter, appliedDates, sortOrder, budgetLimit, today])
 
   const hasActiveFilters =
-    Boolean(search.trim()) || activeFilter !== 'All stays' || Boolean(appliedDates.from)
+    Boolean(search.trim()) || activeFilter !== 'all' || Boolean(appliedDates.from)
 
   const dateError =
     dateFrom && dateTo && dateTo <= dateFrom
-      ? 'The end date must be after the start date.'
+      ? t('explore.endAfterStart')
       : dateFrom && dateFrom < today
-        ? 'Choose today or a later start date.'
+        ? t('explore.startNotPast')
         : ''
 
   function applyDates() {
@@ -142,7 +149,7 @@ function ClientExplore({
 
   function resetFilters() {
     setSearch('')
-    setActiveFilter('All stays')
+    setActiveFilter('all')
     clearDates()
   }
 
@@ -157,13 +164,11 @@ function ClientExplore({
       <section className="explore-content">
         <div className="welcome-row">
           <div>
-            <p className="explore-eyebrow">FIND YOUR NEXT STAY</p>
+            <p className="explore-eyebrow">{t('explore.eyebrow')}</p>
             <h1>
-              Make room for <em>living.</em>
+              {t('explore.heroLead')} <em>{t('explore.heroAccent')}</em>
             </h1>
-            <p className="explore-intro">
-              Discover apartments from verified hosts and book your next stay with confidence.
-            </p>
+            <p className="explore-intro">{t('explore.intro')}</p>
           </div>
           <div className="welcome-sparkle" aria-hidden="true">
             ✦
@@ -176,32 +181,32 @@ function ClientExplore({
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by title, city or street"
-            aria-label="Search stays"
+            placeholder={t('explore.searchPlaceholder')}
+            aria-label={t('explore.searchAria')}
           />
           {search && (
             <button className="search-clear" type="button" onClick={() => setSearch('')}>
-              Clear
+              {t('common.clear')}
             </button>
           )}
         </label>
 
         <div className="filter-row">
-          <div className="category-row" aria-label="Stay filters">
+          <div className="category-row" aria-label={t('explore.filtersAria')}>
             {filters.map((filter) => (
               <button
-                className={activeFilter === filter ? 'category active' : 'category'}
-                key={filter}
+                className={activeFilter === filter.value ? 'category active' : 'category'}
+                key={filter.value}
                 type="button"
-                aria-pressed={activeFilter === filter}
+                aria-pressed={activeFilter === filter.value}
                 title={
-                  filter === 'Budget friendly' && budgetLimit > 0
-                    ? `${formatMoney(budgetLimit)} per night or less`
+                  filter.value === 'budget' && budgetLimit > 0
+                    ? t('explore.budgetTitle', { price: formatMoney(budgetLimit) })
                     : undefined
                 }
-                onClick={() => setActiveFilter(filter)}
+                onClick={() => setActiveFilter(filter.value)}
               >
-                {filter}
+                {t(filter.labelKey)}
               </button>
             ))}
           </div>
@@ -214,14 +219,14 @@ function ClientExplore({
             ◫{' '}
             {appliedDates.from
               ? `${formatDate(appliedDates.from)} → ${formatDate(appliedDates.to)}`
-              : 'Dates'}
+              : t('explore.dates')}
           </button>
         </div>
 
         {isDateFilterOpen && (
           <div className="date-filter-panel">
             <label>
-              Check in
+              {t('explore.checkIn')}
               <input
                 type="date"
                 value={dateFrom}
@@ -233,7 +238,7 @@ function ClientExplore({
               />
             </label>
             <label>
-              Check out
+              {t('explore.checkOut')}
               <input
                 type="date"
                 value={dateTo}
@@ -248,10 +253,10 @@ function ClientExplore({
                 onClick={applyDates}
                 disabled={!dateFrom || !dateTo || Boolean(dateError)}
               >
-                Apply dates
+                {t('explore.applyDates')}
               </button>
               <button className="availability-clear" type="button" onClick={clearDates}>
-                Clear
+                {t('common.clear')}
               </button>
             </div>
             {dateError && (
@@ -264,36 +269,40 @@ function ClientExplore({
 
         <section className="section-heading">
           <div>
-            <p className="explore-eyebrow">CURATED FOR YOU</p>
-            <h2>{activeFilter === 'All stays' ? 'Popular stays' : activeFilter}</h2>
+            <p className="explore-eyebrow">{t('explore.curated')}</p>
+            <h2>
+              {activeFilter === 'all'
+                ? t('explore.popular')
+                : t(filters.find((filter) => filter.value === activeFilter)?.labelKey ?? 'explore.filterAll')}
+            </h2>
           </div>
           <div className="results-toolbar">
             <span className="results-count" aria-live="polite">
               {isLoading
-                ? 'Loading…'
-                : `${visibleProperties.length} ${visibleProperties.length === 1 ? 'stay' : 'stays'}`}
+                ? t('common.loading')
+                : t('explore.results', { count: visibleProperties.length })}
             </span>
             <label className="sort-select">
-              <span className="sr-only">Sort stays</span>
+              <span className="sr-only">{t('explore.sortAria')}</span>
               <select
                 value={sortOrder}
                 onChange={(event) => setSortOrder(event.target.value as SortOrder)}
               >
-                {(Object.keys(sortLabels) as SortOrder[]).map((order) => (
-                  <option value={order} key={order}>
-                    {sortLabels[order]}
+                {sortOptions.map((option) => (
+                  <option value={option.value} key={option.value}>
+                    {t(option.labelKey)}
                   </option>
                 ))}
               </select>
             </label>
-            <div className="view-switcher" aria-label="Choose results view">
+            <div className="view-switcher" aria-label={t('explore.viewAria')}>
               <button
                 className={exploreView === 'list' ? 'view-switch active' : 'view-switch'}
                 type="button"
                 aria-pressed={exploreView === 'list'}
                 onClick={() => setExploreView('list')}
               >
-                List
+                {t('explore.list')}
               </button>
               <button
                 className={exploreView === 'map' ? 'view-switch active' : 'view-switch'}
@@ -301,14 +310,14 @@ function ClientExplore({
                 aria-pressed={exploreView === 'map'}
                 onClick={() => setExploreView('map')}
               >
-                Map
+                {t('explore.map')}
               </button>
             </div>
           </div>
         </section>
 
         {isLoading ? (
-          <div className="experience-grid" aria-busy="true" aria-label="Loading stays">
+          <div className="experience-grid" aria-busy="true" aria-label={t('explore.loadingAria')}>
             {Array.from({ length: 8 }, (_, index) => (
               <PropertyCardSkeleton key={index} />
             ))}
@@ -316,14 +325,14 @@ function ClientExplore({
         ) : error ? (
           <div className="empty-state">
             <span aria-hidden="true">!</span>
-            <h3>Stays could not be loaded</h3>
+            <h3>{t('explore.loadFailedTitle')}</h3>
             <p>{error}</p>
             <button
               className="host-button empty-state-action"
               type="button"
               onClick={() => void reload()}
             >
-              Try again
+              {t('common.tryAgain')}
             </button>
           </div>
         ) : visibleProperties.length > 0 ? (
@@ -346,23 +355,23 @@ function ClientExplore({
         ) : hasActiveFilters ? (
           <div className="empty-state">
             <span aria-hidden="true">⌕</span>
-            <h3>No stays match those filters</h3>
-            <p>Try another search, a different filter or clear the dates.</p>
+            <h3>{t('explore.noMatchesTitle')}</h3>
+            <p>{t('explore.noMatchesBody')}</p>
             <button className="host-button empty-state-action" type="button" onClick={resetFilters}>
-              Reset filters
+              {t('explore.resetFilters')}
             </button>
           </div>
         ) : (
           <div className="empty-state">
             <span aria-hidden="true">⌂</span>
-            <h3>No stays are published yet</h3>
-            <p>Be the first host in Benguerir — it takes about a minute to list a place.</p>
+            <h3>{t('explore.noStaysTitle')}</h3>
+            <p>{t('explore.noStaysBody')}</p>
             <button
               className="host-button empty-state-action"
               type="button"
               onClick={() => onNavigate('host')}
             >
-              List your place
+              {t('explore.listPlace')}
             </button>
           </div>
         )}

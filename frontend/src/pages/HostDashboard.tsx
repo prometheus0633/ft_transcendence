@@ -3,6 +3,7 @@ import AppShell, { type ShellSection } from '../components/AppShell'
 import PropertyImage from '../components/PropertyImage'
 import { ApiError } from '../api/client'
 import { useLiveResource } from '../hooks/useLiveResource'
+import { translate, useI18n, type Translate } from '../i18n'
 import {
   bookingStatusLabel,
   bookingStatusTone,
@@ -75,21 +76,21 @@ function messageOf(error: unknown, fallback: string) {
 }
 
 /** Shared checks for the create and edit forms; returns the first problem. */
-function validateDetails(details: DetailsForm) {
+function validateDetails(details: DetailsForm, t: Translate) {
   if (!details.title.trim() || !details.address.trim()) {
-    return 'Add a title and an address for the property.'
+    return t('host.titleAddressRequired')
   }
   if (!BENGUERIR_PATTERN.test(details.address)) {
-    return 'Properties are currently limited to Benguerir — include it in the address.'
+    return t('host.benguerirOnly')
   }
   if (!details.description.trim()) {
-    return 'Add a short description so guests know what to expect.'
+    return t('host.descriptionRequired')
   }
   if (!Number.isFinite(details.pricePerNight) || details.pricePerNight <= 0) {
-    return 'Enter a nightly price greater than zero.'
+    return t('host.priceRequired')
   }
   if (!Number.isInteger(details.maxGuests) || details.maxGuests < 1) {
-    return 'Enter the maximum number of guests, at least one.'
+    return t('host.guestsRequired')
   }
   return ''
 }
@@ -102,9 +103,10 @@ function HostDashboard({
   onNavigate,
   onLogout,
 }: HostDashboardProps) {
+  const { t } = useI18n()
   const propertiesResource = useLiveResource(listOwnedProperties, {
     intervalMs: 60_000,
-    fallbackError: 'Unable to load your properties right now.',
+    fallbackError: t('host.loadFailed'),
   })
   // Reservations refresh often so a new booking shows up while the host is here.
   const reservationsResource = useLiveResource(listHostBookings, { intervalMs: 30_000 })
@@ -173,8 +175,12 @@ function HostDashboard({
         .forEach((booking) => {
           const title =
             properties.find((property) => String(property.id) === String(booking.propertyId))
-              ?.title ?? 'your listing'
-          const text = `New reservation for ${title}: ${formatDate(booking.checkIn)} → ${formatDate(booking.checkOut)}.`
+              ?.title ?? translate('host.yourListing')
+          const text = translate('host.newReservation', {
+            title,
+            from: formatDate(booking.checkIn),
+            to: formatDate(booking.checkOut),
+          })
           showToast(text, 'success')
           addNotification(text)
         })
@@ -211,7 +217,7 @@ function HostDashboard({
     if (files.length === 0) return
 
     if (photos.length + files.length > MAX_PHOTOS) {
-      setPhotoError(`You can add up to ${MAX_PHOTOS} photos per property.`)
+      setPhotoError(t('host.tooManyPhotos', { count: MAX_PHOTOS }))
       return
     }
 
@@ -228,7 +234,7 @@ function HostDashboard({
       setPhotos((current) => [...current, ...drafts].slice(0, MAX_PHOTOS))
     } catch (photoReadError) {
       setPhotoError(
-        photoReadError instanceof Error ? photoReadError.message : 'Unable to read those photos.',
+        photoReadError instanceof Error ? photoReadError.message : t('host.photoReadFailed'),
       )
     } finally {
       setIsReadingPhotos(false)
@@ -249,11 +255,9 @@ function HostDashboard({
     setError('')
 
     const problem =
-      validateDetails(form) ||
-      (photos.length === 0 ? 'Add at least one photo — guests need to see the place.' : '') ||
-      (!newFrom || !newTo || newTo <= newFrom
-        ? 'Choose an availability period: the end date must be after the start date.'
-        : '')
+      validateDetails(form, t) ||
+      (photos.length === 0 ? t('host.addPhotoRequired') : '') ||
+      (!newFrom || !newTo || newTo <= newFrom ? t('host.choosePeriod') : '')
     if (problem) {
       setError(problem)
       return
@@ -279,7 +283,7 @@ function HostDashboard({
         try {
           finalProperty = await publishProperty(created.id)
         } catch (publishError) {
-          publishFailure = messageOf(publishError, 'It could not be published yet.')
+          publishFailure = messageOf(publishError, t('host.publishFailed'))
         }
       }
 
@@ -292,17 +296,19 @@ function HostDashboard({
       setView('properties')
       window.scrollTo({ top: 0 })
       if (publishFailure) {
-        setError(`${finalProperty.title} was saved as a draft. ${publishFailure}`)
+        setError(
+          t('host.savedAsDraft', { title: finalProperty.title, reason: publishFailure }),
+        )
       } else {
         showToast(
           publishOnSave
-            ? `${finalProperty.title} is published and visible in Explore.`
-            : `${finalProperty.title} is saved as a draft.`,
+            ? t('host.publishedToast', { title: finalProperty.title })
+            : t('host.draftToast', { title: finalProperty.title }),
           'success',
         )
       }
     } catch (requestError) {
-      setError(messageOf(requestError, 'Unable to save this property. Please try again.'))
+      setError(messageOf(requestError, t('host.saveFailed')))
     } finally {
       setIsSaving(false)
     }
@@ -329,11 +335,11 @@ function HostDashboard({
       replaceProperty(updated)
       showToast(
         updated.status === 'PUBLISHED'
-          ? `${updated.title} is live in Explore.`
-          : `${updated.title} is hidden from guests.`,
+          ? t('host.liveToast', { title: updated.title })
+          : t('host.hiddenToast', { title: updated.title }),
         'success',
       )
-    }, 'Unable to change the publication status.')
+    }, t('host.publicationFailed'))
   }
 
   function removeProperty(property: Property) {
@@ -348,8 +354,8 @@ function HostDashboard({
       )
       setSelectedId(null)
       setIsEditing(false)
-      showToast(`${property.title} was removed from your listings.`, 'success')
-    }, 'Unable to remove this property.')
+      showToast(t('host.removedToast', { title: property.title }), 'success')
+    }, t('host.removeFailed'))
   }
 
   function startEditing(property: Property) {
@@ -368,7 +374,7 @@ function HostDashboard({
     event.preventDefault()
     if (!selectedProperty) return
 
-    const problem = validateDetails(editForm)
+    const problem = validateDetails(editForm, t)
     if (problem) {
       setError(problem)
       return
@@ -384,8 +390,8 @@ function HostDashboard({
       })
       replaceProperty(updated)
       setIsEditing(false)
-      showToast('Listing details saved.', 'success')
-    }, 'Unable to save these details.')
+      showToast(t('host.detailsSaved'), 'success')
+    }, t('host.detailsSaveFailed'))
   }
 
   async function addPhotosToListing(event: ChangeEvent<HTMLInputElement>) {
@@ -394,7 +400,7 @@ function HostDashboard({
     if (files.length === 0 || !selectedProperty) return
 
     if (selectedPhotos.length + files.length > MAX_PHOTOS) {
-      setError(`A listing can have up to ${MAX_PHOTOS} photos.`)
+      setError(t('host.listingPhotoLimit', { count: MAX_PHOTOS }))
       return
     }
 
@@ -404,22 +410,22 @@ function HostDashboard({
         latest = await addPropertyImage(selectedProperty.id, await fileToPropertyPhoto(file))
       }
       if (latest) replaceProperty(latest)
-      showToast(files.length === 1 ? 'Photo added.' : `${files.length} photos added.`, 'success')
-    }, 'Unable to add those photos.')
+      showToast(t('host.photosAdded', { count: files.length }), 'success')
+    }, t('host.addPhotosFailed'))
   }
 
   function removePhoto(imageId: string) {
     if (!selectedProperty) return
     return runAction(async () => {
       replaceProperty(await removePropertyImage(selectedProperty.id, imageId))
-      showToast('Photo removed.', 'success')
-    }, 'Unable to remove this photo.')
+      showToast(t('host.photoRemoved'), 'success')
+    }, t('host.removePhotoFailed'))
   }
 
   function saveAvailability() {
     if (!selectedProperty) return
     if (!rangeFrom || !rangeTo || rangeTo <= rangeFrom) {
-      setError('Choose an availability range with an end date after the start date.')
+      setError(t('host.rangeError'))
       return
     }
 
@@ -427,8 +433,8 @@ function HostDashboard({
       replaceProperty(await addPropertyAvailability(selectedProperty.id, rangeFrom, rangeTo))
       setRangeFrom('')
       setRangeTo('')
-      showToast('Availability updated.', 'success')
-    }, 'Unable to update availability.')
+      showToast(t('host.availabilityUpdated'), 'success')
+    }, t('host.availabilityFailed'))
   }
 
   const isLoading = propertiesResource.isLoading
@@ -444,12 +450,10 @@ function HostDashboard({
       <section className="profile-content host-content">
         <div className="profile-heading">
           <div>
-            <p className="explore-eyebrow">HOST DASHBOARD</p>
-            <h1>{view === 'new' ? 'Add a property' : 'Your properties'}</h1>
+            <p className="explore-eyebrow">{t('host.eyebrow')}</p>
+            <h1>{view === 'new' ? t('host.newTitle') : t('host.propertiesTitle')}</h1>
             <p className="explore-intro">
-              {view === 'new'
-                ? 'Photos, nightly price and the dates guests can book — everything in one place.'
-                : 'Manage what guests see, what they pay and when they can stay.'}
+              {view === 'new' ? t('host.newIntro') : t('host.propertiesIntro')}
             </p>
           </div>
           {view === 'new' ? (
@@ -458,11 +462,11 @@ function HostDashboard({
               type="button"
               onClick={() => openView('properties')}
             >
-              Back to properties
+              {t('host.backToProperties')}
             </button>
           ) : (
             <button className="host-button" type="button" onClick={() => openView('new')}>
-              Add property
+              {t('host.addProperty')}
             </button>
           )}
         </div>
@@ -471,19 +475,19 @@ function HostDashboard({
           <div className="stat-row host-stat-row">
             <div className="stat-card">
               <strong>{properties.length}</strong>
-              <span>{properties.length === 1 ? 'Listing' : 'Listings'}</span>
+              <span>{t('host.listings', { count: properties.length })}</span>
             </div>
             <div className="stat-card">
               <strong>{publishedCount}</strong>
-              <span>Published</span>
+              <span>{t('host.published')}</span>
             </div>
             <div className="stat-card">
               <strong>{reservationRows.upcoming.length}</strong>
-              <span>Upcoming reservations</span>
+              <span>{t('host.upcomingReservations')}</span>
             </div>
             <div className="stat-card">
               <strong>{formatMoney(reservationRows.revenue)}</strong>
-              <span>Booked revenue</span>
+              <span>{t('host.bookedRevenue')}</span>
             </div>
           </div>
         )}
@@ -498,25 +502,25 @@ function HostDashboard({
           <form className="property-form" onSubmit={handleCreate} noValidate>
             <div className="property-form-grid">
               <label>
-                Property title
+                {t('host.propertyTitle')}
                 <input
                   value={form.title}
                   onChange={(event) => setForm({ ...form, title: event.target.value })}
                   maxLength={200}
-                  placeholder="Sunny apartment with a terrace"
+                  placeholder={t('host.titlePlaceholder')}
                 />
               </label>
               <label>
-                Address in Benguerir
+                {t('host.address')}
                 <input
                   value={form.address}
                   onChange={(event) => setForm({ ...form, address: event.target.value })}
                   maxLength={200}
-                  placeholder="12 Avenue Mohammed VI, Benguerir"
+                  placeholder={t('host.addressPlaceholder')}
                 />
               </label>
               <label>
-                Price per night
+                {t('host.pricePerNight')}
                 <div className="number-input">
                   <span>MAD</span>
                   <input
@@ -532,7 +536,7 @@ function HostDashboard({
                 </div>
               </label>
               <label>
-                Maximum guests
+                {t('host.maxGuests')}
                 <input
                   type="number"
                   min="1"
@@ -544,22 +548,24 @@ function HostDashboard({
               </label>
             </div>
 
-            <label>
-              Description
+            <label>                        {t('host.description')}
+
               <textarea
                 value={form.description}
                 onChange={(event) => setForm({ ...form, description: event.target.value })}
-                placeholder="Describe the rooms, the view and anything guests should know."
+                placeholder={t('host.descriptionPlaceholder')}
                 maxLength={10000}
                 rows={5}
               />
             </label>
 
             <div className="photo-upload">
-              <label htmlFor="property-photos">Property photos</label>
+              <label htmlFor="property-photos">              {t('host.propertyPhotos')}</label>
               <span className="photo-help">
-                Add 1 to {MAX_PHOTOS} photos ({photos.length}/{MAX_PHOTOS}). They are resized and
-                compressed automatically before upload, so phone photos work too.
+                {t('host.photoHelp', {
+                  max: MAX_PHOTOS,
+                  count: photos.length,
+                })}
               </span>
               <input
                 id="property-photos"
@@ -569,7 +575,7 @@ function HostDashboard({
                 onChange={handlePhotos}
                 disabled={isReadingPhotos || photos.length >= MAX_PHOTOS}
               />
-              {isReadingPhotos && <span className="photo-selection">Preparing photos…</span>}
+              {isReadingPhotos && <span className="photo-selection">{t('host.preparingPhotos')}</span>}
               {photoError && (
                 <p className="error-message" role="alert">
                   {photoError}
@@ -599,7 +605,7 @@ function HostDashboard({
 
             <div className="property-form-grid">
               <label>
-                Available from
+                {t('host.availableFrom')}
                 <input
                   type="date"
                   value={newFrom}
@@ -611,7 +617,7 @@ function HostDashboard({
                 />
               </label>
               <label>
-                Available until
+                {t('host.availableUntil')}
                 <input
                   type="date"
                   value={newTo}
@@ -627,7 +633,7 @@ function HostDashboard({
                 checked={publishOnSave}
                 onChange={(event) => setPublishOnSave(event.target.checked)}
               />
-              Publish immediately so guests can find it in Explore
+              {t('host.publishImmediately')}
             </label>
 
             <button
@@ -635,11 +641,15 @@ function HostDashboard({
               type="submit"
               disabled={isSaving || isReadingPhotos}
             >
-              {isSaving ? 'Saving property…' : publishOnSave ? 'Save and publish' : 'Save draft'}
+              {isSaving
+                ? t('host.savingProperty')
+                : publishOnSave
+                  ? t('host.saveAndPublish')
+                  : t('host.saveDraft')}
             </button>
           </form>
         ) : isLoading ? (
-          <div className="host-layout" aria-busy="true" aria-label="Loading your properties">
+          <div className="host-layout" aria-busy="true" aria-label={t('host.loadingAria')}>
             <div className="host-property-list">
               <span className="skeleton-line tall" />
               <span className="skeleton-line tall" />
@@ -653,33 +663,33 @@ function HostDashboard({
         ) : propertiesResource.error ? (
           <div className="empty-state saved-empty">
             <span aria-hidden="true">!</span>
-            <h3>Your properties could not be loaded</h3>
+            <h3>{t('host.loadFailedTitle')}</h3>
             <p>{propertiesResource.error}</p>
             <button
               className="host-button empty-state-action"
               type="button"
               onClick={() => void propertiesResource.reload()}
             >
-              Try again
+              {t('common.tryAgain')}
             </button>
           </div>
         ) : properties.length === 0 ? (
           <div className="empty-state saved-empty">
             <span aria-hidden="true">⌂</span>
-            <h3>No properties yet</h3>
-            <p>Add your first stay and it can be live in Explore within a minute.</p>
+            <h3>{t('host.noPropertiesTitle')}</h3>
+            <p>{t('host.noPropertiesBody')}</p>
             <button
               className="host-button empty-state-action"
               type="button"
               onClick={() => openView('new')}
             >
-              Add your first property
+              {t('host.addFirstProperty')}
             </button>
           </div>
         ) : (
           <>
             <div className="host-layout">
-              <div className="host-property-list" aria-label="Your properties">
+              <div className="host-property-list" aria-label={t('host.propertiesAria')}>
                 {properties.map((property) => {
                   const isSelected = String(property.id) === selectedKey
                   const isPublished = property.status === 'PUBLISHED'
@@ -698,7 +708,7 @@ function HostDashboard({
                         <strong>{property.title}</strong>
                         <small>{property.address}</small>
                         <span className={isPublished ? 'status-pill published' : 'status-pill draft'}>
-                          {isPublished ? 'Published' : 'Draft'}
+                          {isPublished ? t('host.published') : t('host.draft')}
                         </span>
                       </span>
                     </button>
@@ -712,13 +722,19 @@ function HostDashboard({
                     {selectedPhotos.length > 0 ? (
                       selectedPhotos.map((photo, index) => (
                         <figure key={photo.id ?? `${photo.url.slice(-24)}-${index}`}>
-                          <img src={photo.url} alt={`${selectedProperty.title} photo ${index + 1}`} />
-                          {index === 0 && <figcaption>Cover</figcaption>}
+                          <img
+                            src={photo.url}
+                            alt={t('property.photoAlt', {
+                              title: selectedProperty.title,
+                              number: index + 1,
+                            })}
+                          />
+                          {index === 0 && <figcaption>{t('host.cover')}</figcaption>}
                           {photo.id && !(isSelectedPublished && selectedPhotos.length === 1) && (
                             <button
                               className="photo-preview-remove"
                               type="button"
-                              aria-label={`Remove photo ${index + 1}`}
+                              aria-label={t('host.removePhotoNumber', { number: index + 1 })}
                               disabled={isBusy}
                               onClick={() => removePhoto(photo.id as string)}
                             >
@@ -730,13 +746,13 @@ function HostDashboard({
                     ) : (
                       <div className="host-property-gallery-empty">
                         <PropertyImage alt={selectedProperty.title} />
-                        <p>This listing has no photos yet. Add one before publishing.</p>
+                        <p>{t('host.noPhotos')}</p>
                       </div>
                     )}
                   </div>
                   {selectedPhotos.length < MAX_PHOTOS && (
                     <label className={isBusy ? 'ghost-button add-photo-button disabled' : 'ghost-button add-photo-button'}>
-                      + Add photos ({selectedPhotos.length}/{MAX_PHOTOS})
+                      {t('host.addPhotos', { count: selectedPhotos.length, max: MAX_PHOTOS })}
                       <input
                         className="sr-only"
                         type="file"
@@ -752,7 +768,7 @@ function HostDashboard({
                     <form className="property-form host-edit-form" onSubmit={saveDetails} noValidate>
                       <div className="property-form-grid">
                         <label>
-                          Property title
+                          {t('host.propertyTitle')}
                           <input
                             value={editForm.title}
                             maxLength={200}
@@ -762,7 +778,7 @@ function HostDashboard({
                           />
                         </label>
                         <label>
-                          Address in Benguerir
+                          {t('host.address')}
                           <input
                             value={editForm.address}
                             maxLength={200}
@@ -772,7 +788,7 @@ function HostDashboard({
                           />
                         </label>
                         <label>
-                          Price per night
+                          {t('host.pricePerNight')}
                           <div className="number-input">
                             <span>MAD</span>
                             <input
@@ -791,7 +807,7 @@ function HostDashboard({
                           </div>
                         </label>
                         <label>
-                          Maximum guests
+                          {t('host.maxGuests')}
                           <input
                             type="number"
                             min="1"
@@ -805,7 +821,7 @@ function HostDashboard({
                         </label>
                       </div>
                       <label>
-                        Description
+                        {t('host.description')}
                         <textarea
                           value={editForm.description}
                           maxLength={10000}
@@ -817,7 +833,7 @@ function HostDashboard({
                       </label>
                       <div className="host-property-actions">
                         <button className="save-profile-button" type="submit" disabled={isBusy}>
-                          {isBusy ? 'Saving…' : 'Save details'}
+                          {isBusy ? t('common.saving') : t('host.saveDetails')}
                         </button>
                         <button
                           className="ghost-button"
@@ -827,7 +843,7 @@ function HostDashboard({
                             setError('')
                           }}
                         >
-                          Cancel
+                          {t('common.cancel')}
                         </button>
                       </div>
                     </form>
@@ -843,7 +859,7 @@ function HostDashboard({
                             isSelectedPublished ? 'status-pill published' : 'status-pill draft'
                           }
                         >
-                          {isSelectedPublished ? 'Published' : 'Draft'}
+                          {isSelectedPublished ? t('host.published') : t('host.draft')}
                         </span>
                       </div>
 
@@ -859,15 +875,15 @@ function HostDashboard({
                               selectedProperty.currency,
                             )}
                           </strong>
-                          / night
+                          {t('card.perNight')}
                         </span>
                         <span>
                           <strong>{selectedProperty.maxGuests}</strong>{' '}
-                          {selectedProperty.maxGuests === 1 ? 'guest' : 'guests'}
+                          {t('common.guestWord', { count: selectedProperty.maxGuests })}
                         </span>
                         <span>
                           <strong>{selectedPhotos.length}</strong>{' '}
-                          {selectedPhotos.length === 1 ? 'photo' : 'photos'}
+                          {t('common.photoWord', { count: selectedPhotos.length })}
                         </span>
                       </div>
 
@@ -878,7 +894,7 @@ function HostDashboard({
                           disabled={isBusy}
                           onClick={() => togglePublication(selectedProperty)}
                         >
-                          {isSelectedPublished ? 'Unpublish' : 'Publish now'}
+                          {isSelectedPublished ? t('host.unpublish') : t('host.publishNow')}
                         </button>
                         <button
                           className="ghost-button"
@@ -886,7 +902,7 @@ function HostDashboard({
                           disabled={isBusy}
                           onClick={() => startEditing(selectedProperty)}
                         >
-                          Edit details
+                          {t('host.editDetails')}
                         </button>
                         {isSelectedPublished && (
                           <button
@@ -894,26 +910,30 @@ function HostDashboard({
                             type="button"
                             onClick={() => onOpenProperty(String(selectedProperty.id))}
                           >
-                            View as guest
+                            {t('host.viewAsGuest')}
                           </button>
                         )}
                         {isConfirmingRemoval ? (
-                          <span className="confirm-inline" role="group" aria-label="Confirm removal">
-                            Remove this listing? Existing bookings are kept.
+                          <span
+                            className="confirm-inline"
+                            role="group"
+                            aria-label={t('host.confirmRemovalAria')}
+                          >
+                            {t('host.removeConfirm')}
                             <button
                               className="ghost-button danger"
                               type="button"
                               disabled={isBusy}
                               onClick={() => removeProperty(selectedProperty)}
                             >
-                              Yes, remove
+                              {t('host.yesRemove')}
                             </button>
                             <button
                               className="ghost-button"
                               type="button"
                               onClick={() => setIsConfirmingRemoval(false)}
                             >
-                              Keep it
+                              {t('host.keepIt')}
                             </button>
                           </span>
                         ) : (
@@ -923,7 +943,7 @@ function HostDashboard({
                             disabled={isBusy}
                             onClick={() => setIsConfirmingRemoval(true)}
                           >
-                            Remove listing
+                            {t('host.removeListing')}
                           </button>
                         )}
                       </div>
@@ -931,11 +951,9 @@ function HostDashboard({
                   )}
 
                   <section className="host-availability" aria-labelledby="host-availability-title">
-                    <h3 id="host-availability-title">Open dates</h3>
+                    <h3 id="host-availability-title">{t('host.openDates')}</h3>
                     {selectedRanges.length === 0 ? (
-                      <p className="explore-intro">
-                        No dates are open. Guests cannot book until you add a range.
-                      </p>
+                      <p className="explore-intro">{t('host.noOpenDates')}</p>
                     ) : (
                       <ul className="availability-range-list">
                         {selectedRanges.map((range) => (
@@ -947,7 +965,7 @@ function HostDashboard({
                     )}
                     <div className="availability-management-form">
                       <label>
-                        From
+                        {t('host.from')}
                         <input
                           type="date"
                           value={rangeFrom}
@@ -959,7 +977,7 @@ function HostDashboard({
                         />
                       </label>
                       <label>
-                        To
+                        {t('host.to')}
                         <input
                           type="date"
                           value={rangeTo}
@@ -973,7 +991,7 @@ function HostDashboard({
                         onClick={saveAvailability}
                         disabled={isBusy || !rangeFrom || !rangeTo}
                       >
-                        Add available dates
+                        {t('host.addDates')}
                       </button>
                     </div>
                   </section>
@@ -984,35 +1002,30 @@ function HostDashboard({
             <section className="host-reservations" aria-labelledby="host-reservations-title">
               <div className="host-reservations-heading">
                 <div>
-                  <h3 id="host-reservations-title">Reservations</h3>
-                  <p className="explore-intro">
-                    Every stay guests booked across your listings — upcoming first. This list
-                    updates on its own.
-                  </p>
+                  <h3 id="host-reservations-title">{t('host.reservations')}</h3>
+                  <p className="explore-intro">{t('host.reservationsIntro')}</p>
                 </div>
                 <span className="reservation-count">
                   <span className="live-dot" aria-hidden="true" />
-                  {reservationRows.upcoming.length} upcoming
+                  {t('host.upcomingCount', { count: reservationRows.upcoming.length })}
                 </span>
               </div>
 
               {reservationsResource.isLoading ? (
-                <p className="history-empty">Loading reservations…</p>
+                <p className="history-empty">{t('host.loadingReservations')}</p>
               ) : reservationsResource.error ? (
                 <p className="history-empty">
-                  Reservations could not be loaded.{' '}
+                  {t('host.reservationsLoadFailed')}{' '}
                   <button
                     className="inline-button"
                     type="button"
                     onClick={() => void reservationsResource.reload()}
                   >
-                    Try again
+                    {t('common.tryAgain')}
                   </button>
                 </p>
               ) : reservations.length === 0 ? (
-                <p className="history-empty">
-                  No reservations yet. When a guest books one of your listings it shows up here.
-                </p>
+                <p className="history-empty">{t('host.noReservations')}</p>
               ) : (
                 <ul className="host-reservation-list">
                   {reservationRows.all.map((booking) => {
@@ -1036,16 +1049,16 @@ function HostDashboard({
                         <span className="host-reservation-thumb">
                           <PropertyImage
                             src={property ? getPropertyCover(property) : ''}
-                            alt={property?.title ?? 'Listing'}
+                            alt={property?.title ?? t('host.listing')}
                           />
                         </span>
                         <div className="host-reservation-body">
                           <div className="host-reservation-top">
-                            <strong>{property?.title ?? 'Removed listing'}</strong>
+                            <strong>{property?.title ?? t('host.removedListing')}</strong>
                             <span
                               className={`status-pill ${tone === 'confirmed' ? 'published' : tone}`}
                             >
-                              {isPast ? 'Completed' : bookingStatusLabel(booking.status)}
+                              {isPast ? t('bookings.completed') : bookingStatusLabel(booking.status)}
                             </span>
                           </div>
                           <div className="host-reservation-meta">
@@ -1053,8 +1066,8 @@ function HostDashboard({
                               {formatDate(booking.checkIn)} → {formatDate(booking.checkOut)}
                             </span>
                             <span>
-                              {nights} {nights === 1 ? 'night' : 'nights'} · {guests}{' '}
-                              {guests === 1 ? 'guest' : 'guests'}
+                              {t('common.nights', { count: nights })} · {guests}{' '}
+                              {t('common.guestWord', { count: guests })}
                             </span>
                             <span>
                               {formatMoney(Number(booking.totalAmount ?? 0), booking.currency)}
@@ -1071,7 +1084,7 @@ function HostDashboard({
                                 )
                               }
                             >
-                              ✉ Message guest
+                              ✉ {t('common.messageGuest')}
                             </button>
                           )}
                         </div>

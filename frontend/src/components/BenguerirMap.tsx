@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n'
 import type { Property } from '../services/propertyService'
 
 type BenguerirMapProps = {
@@ -11,12 +12,13 @@ const BENGUERIR_MAP_URL =
   'https://www.openstreetmap.org/export/embed.html?bbox=-7.99%2C32.22%2C-7.91%2C32.28&layer=mapnik&marker=32.2514%2C-7.9536'
 
 function BenguerirMap({ properties, onOpenProperty }: BenguerirMapProps) {
+  const { t } = useI18n()
   return (
     <section className="location-map-section" aria-labelledby="location-map-title">
       <div className="section-heading">
         <div>
-          <p className="explore-eyebrow">STAYS IN BENGUERIR</p>
-          <h2 id="location-map-title">Find your stay on the map</h2>
+          <p className="explore-eyebrow">{t('map.eyebrow')}</p>
+          <h2 id="location-map-title">{t('map.title')}</h2>
         </div>
         <a
           className="map-open-link"
@@ -24,20 +26,20 @@ function BenguerirMap({ properties, onOpenProperty }: BenguerirMapProps) {
           target="_blank"
           rel="noreferrer"
         >
-          Open larger map ↗
+          {t('map.openLarger')}
         </a>
       </div>
       <div className="location-map-layout">
         <iframe
           className="location-map"
-          title="Map of apartments in Benguerir"
+          title={t('map.iframeTitle')}
           src={BENGUERIR_MAP_URL}
           loading="lazy"
         />
         <div className="location-map-list">
-          <strong>{properties.length} {properties.length === 1 ? 'apartment' : 'apartments'}</strong>
+          <strong>{t('map.apartments', { count: properties.length })}</strong>
           {properties.length === 0 ? (
-            <p>No apartments match the current filters.</p>
+            <p>{t('map.noMatches')}</p>
           ) : (
             <ul>
               {properties.map((property) => (

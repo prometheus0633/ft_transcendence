@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../api/client'
+import { translate } from '../i18n'
 
 const MIN_REFRESH_GAP_MS = 5000
 
@@ -55,8 +56,7 @@ type LiveResourceOptions = {
  * already on screen instead of replacing it with an error.
  */
 export function useLiveResource<T>(loader: () => Promise<T>, options: LiveResourceOptions = {}) {
-  const { intervalMs = 0, fallbackError = 'Unable to load this right now. Please try again.' } =
-    options
+  const { intervalMs = 0, fallbackError = translate('errors.loadFailed') } = options
   const [state, setState] = useState<ResourceState<T>>({ data: null, error: '', isLoading: true })
   const loaderRef = useRef(loader)
   const fallbackRef = useRef(fallbackError)

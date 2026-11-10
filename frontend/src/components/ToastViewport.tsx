@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { useI18n } from '../i18n'
 import { dismissToast, getToasts, subscribeToToasts } from '../services/toastService'
 
 const icons = { success: '✓', error: '!', info: '✦' } as const
@@ -6,6 +7,7 @@ const icons = { success: '✓', error: '!', info: '✦' } as const
 // Short-lived confirmations for actions (saved, booked, sent…) so feedback
 // appears where the user is looking instead of at the top of a long page.
 function ToastViewport() {
+  const { t } = useI18n()
   const toasts = useSyncExternalStore(subscribeToToasts, getToasts)
 
   return (
@@ -19,7 +21,7 @@ function ToastViewport() {
           <button
             className="toast-close"
             type="button"
-            aria-label="Dismiss notification"
+            aria-label={t('toast.dismiss')}
             onClick={() => dismissToast(toast.id)}
           >
             ×

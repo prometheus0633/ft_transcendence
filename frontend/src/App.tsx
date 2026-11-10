@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SESSION_EXPIRED_EVENT, getAccessToken, getStoredUser } from './api/client'
+import { useI18n } from './i18n'
 import type { ShellSection } from './components/AppShell'
 import ToastViewport from './components/ToastViewport'
 import BookingsPage from './pages/BookingsPage'
@@ -77,6 +78,7 @@ function viewFromPath(pathname: string): View {
 }
 
 function App() {
+  const { t } = useI18n()
   const [route, setRoute] = useState<Route>(readRoute)
   const [isAuthenticated, setIsAuthenticated] = useState(Boolean(getAccessToken()))
   const [user, setUser] = useState<AuthUser | null>(getStoredUser<AuthUser>())
@@ -101,9 +103,7 @@ function App() {
     ? new URLSearchParams(route.search).get('code')
     : null
   const displayedGoogleAuthError =
-    isGoogleCallback && !googleCallbackCode
-      ? 'Google sign-in did not return an authorization code.'
-      : googleAuthError
+    isGoogleCallback && !googleCallbackCode ? t('auth.googleNoCode') : googleAuthError
 
   const adoptUser = useCallback((nextUser: AuthUser | null) => {
     setUser(nextUser)
@@ -174,12 +174,12 @@ function App() {
       setUser(null)
       setSavedIds([])
       setMessagesError('')
-      showToast('Your session has expired. Please sign in again.', 'info')
+      showToast(t('app.sessionExpired'), 'info')
     }
 
     window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired)
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired)
-  }, [])
+  }, [t])
 
   useEffect(() => {
     if (!isGoogleCallback || !googleCallbackCode) {
@@ -195,14 +195,14 @@ function App() {
       })
       .catch(() => {
         if (!isActive) return
-        setGoogleAuthError('Unable to complete Google sign-in. Please try again.')
+        setGoogleAuthError(t('auth.googleFailed'))
         go('/', { replace: true })
       })
 
     return () => {
       isActive = false
     }
-  }, [googleCallbackCode, isGoogleCallback, go, adoptUser])
+  }, [googleCallbackCode, isGoogleCallback, go, adoptUser, t])
 
   // One chat session for the whole signed-in app: the socket and unread
   // counts stay alive across pages and stop as soon as the user logs out.
@@ -271,10 +271,10 @@ function App() {
           go(`/messages/${conversation.id}`, { replace: true })
         }
       } catch {
-        setMessagesError('Unable to start that conversation. Please try again.')
+        setMessagesError(t('app.startConversationFailed'))
       }
     },
-    [go],
+    [go, t],
   )
 
   const selectConversation = useCallback(
@@ -289,9 +289,9 @@ function App() {
     (propertyId: string | number) => {
       const wasSaved = readSavedIds(user?.id).includes(String(propertyId))
       setSavedIds(toggleSavedId(user?.id, propertyId))
-      showToast(wasSaved ? 'Removed from your saved stays.' : 'Saved to your shortlist.', 'success')
+      showToast(wasSaved ? t('app.removedToast') : t('app.savedToast'), 'success')
     },
-    [user?.id],
+    [user?.id, t],
   )
 
   const handleSignedIn = useCallback(
@@ -325,8 +325,8 @@ function App() {
       return (
         <main className="login-page">
           <section className="login-card" aria-labelledby="google-auth-error-title">
-            <p className="eyebrow">Sign-in problem</p>
-            <h1 id="google-auth-error-title">Google sign-in failed</h1>
+            <p className="eyebrow">{t('auth.signInProblem')}</p>
+            <h1 id="google-auth-error-title">{t('auth.googleFailedTitle')}</h1>
             <p className="error-message" role="alert">
               {displayedGoogleAuthError}
             </p>
@@ -338,7 +338,7 @@ function App() {
                 go('/', { replace: true })
               }}
             >
-              Back to sign in
+              {t('common.backToSignIn')}
             </button>
           </section>
         </main>
@@ -361,7 +361,7 @@ function App() {
           <div className="brand-mark app-splash-mark" aria-hidden="true">
             ✦
           </div>
-          <p>Loading Rent Right…</p>
+          <p>{t('app.splash')}</p>
         </main>
       )
     }

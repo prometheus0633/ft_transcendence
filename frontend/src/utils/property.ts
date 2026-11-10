@@ -1,3 +1,4 @@
+import { getLocale, translate } from '../i18n'
 import type { Property } from '../services/propertyService'
 
 export type AvailabilityRange = { startDate: string; endDate: string }
@@ -73,7 +74,7 @@ export function getPricePerNight(property: Property) {
 
 export function formatMoney(value: number, currency = 'MAD') {
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(getLocale(), {
       style: 'currency',
       currency,
       maximumFractionDigits: Number.isInteger(value) ? 0 : 2,
@@ -84,11 +85,11 @@ export function formatMoney(value: number, currency = 'MAD') {
 }
 
 export function formatDate(value?: string) {
-  if (!value) return 'Date unavailable'
+  if (!value) return translate('errors.dateUnavailable')
   const date = new Date(value.length > 10 ? value : `${value}T12:00:00`)
   return Number.isNaN(date.getTime())
     ? value
-    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date)
+    : new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' }).format(date)
 }
 
 export function todayInputValue() {

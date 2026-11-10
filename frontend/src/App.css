@@ -4357,3 +4357,226 @@ a:focus-visible,
     scroll-behavior: auto !important;
   }
 }
+
+/* Language switcher ------------------------------------------------------ */
+
+.language-switcher {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid #ece5dd;
+  border-radius: 10px;
+  color: #777487;
+  background: #fcfbfa;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.language-switcher-icon {
+  color: #b94f22;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.language-switcher select {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  color: #373246;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  outline: none;
+}
+
+.language-switcher:focus-within {
+  border-color: #d9a184;
+  box-shadow: 0 0 0 3px rgba(185, 79, 34, .12);
+}
+
+.language-switcher-auth {
+  position: fixed;
+  z-index: 30;
+  top: 20px;
+  right: 24px;
+  padding: 8px 11px;
+  background: #fff;
+  box-shadow: 0 8px 20px rgba(35, 28, 66, .08);
+}
+
+/* Arabic needs a joined script: no extra letter spacing and a font stack with
+   proper Arabic coverage. */
+[lang='ar'] {
+  font-family: "Noto Naskh Arabic", "Segoe UI", Tahoma, "Geeza Pro", sans-serif;
+}
+
+[lang='ar'] *,
+[lang='ar'] *::before,
+[lang='ar'] *::after {
+  letter-spacing: normal !important;
+}
+
+/* Right-to-left layout --------------------------------------------------- */
+
+[dir='rtl'] .language-switcher-auth {
+  right: auto;
+  left: 24px;
+}
+
+[dir='rtl'] .explore-sidebar {
+  border-right: 0;
+  border-left: 1px solid #ece5dd;
+}
+
+[dir='rtl'] .notification-center {
+  right: auto;
+  left: 24px;
+}
+
+[dir='rtl'] .notification-panel {
+  right: auto;
+  left: 0;
+}
+
+[dir='rtl'] .notification-badge {
+  right: auto;
+  left: -4px;
+}
+
+[dir='rtl'] .nav-button,
+[dir='rtl'] .host-logo-button,
+[dir='rtl'] .profile-button,
+[dir='rtl'] .logout-button,
+[dir='rtl'] .conversation-item,
+[dir='rtl'] .conversation-property-link,
+[dir='rtl'] .map-list-button,
+[dir='rtl'] .category {
+  text-align: right;
+}
+
+[dir='rtl'] .nav-item small,
+[dir='rtl'] .chat-item em,
+[dir='rtl'] .profile-chevron,
+[dir='rtl'] .socket-status {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+[dir='rtl'] .profile-chevron {
+  transform: scaleX(-1);
+}
+
+[dir='rtl'] .welcome-sparkle {
+  margin-right: 0;
+  margin-left: 8%;
+}
+
+[dir='rtl'] .see-all span {
+  margin-left: 0;
+  margin-right: 7px;
+}
+
+[dir='rtl'] .mobile-nav-count,
+[dir='rtl'] .tab-count {
+  margin-left: 0;
+  margin-right: 6px;
+}
+
+[dir='rtl'] .live-dot {
+  margin-right: 0;
+  margin-left: 7px;
+}
+
+[dir='rtl'] .app-mobile-nav {
+  padding-right: 12px;
+  padding-left: 74px;
+}
+
+[dir='rtl'] .property-photo-previous {
+  left: auto;
+  right: 16px;
+}
+
+[dir='rtl'] .property-photo-next {
+  right: auto;
+  left: 16px;
+}
+
+[dir='rtl'] .property-photo-counter {
+  right: auto;
+  left: 16px;
+}
+
+[dir='rtl'] .save-button {
+  right: auto;
+  left: 12px;
+}
+
+[dir='rtl'] .card-badge,
+[dir='rtl'] .card-photo-count {
+  left: auto;
+  right: 12px;
+}
+
+[dir='rtl'] .date-modal-close {
+  right: auto;
+  left: 16px;
+}
+
+[dir='rtl'] .photo-preview figcaption {
+  left: auto;
+  right: 4px;
+}
+
+[dir='rtl'] .photo-preview-remove {
+  right: auto;
+  left: 4px;
+}
+
+[dir='rtl'] .host-property-gallery figcaption {
+  left: auto;
+  right: 8px;
+}
+
+[dir='rtl'] .profile-logout {
+  padding-right: 0;
+  padding-left: 14px;
+}
+
+[dir='rtl'] .availability-range-list {
+  padding-left: 0;
+  padding-right: 18px;
+}
+
+[dir='rtl'] .availability-range-button {
+  margin-left: 0;
+  margin-right: -8px;
+}
+
+[dir='rtl'] .number-input span {
+  padding-left: 0;
+  padding-right: 13px;
+}
+
+.language-switcher-mobile {
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 20px;
+}
+
+.language-switcher-mobile .language-switcher-icon {
+  display: none;
+}
+
+.language-switcher-mobile select {
+  font-size: 11px;
+}
+
+.sidebar-bottom .language-switcher {
+  width: 100%;
+}
