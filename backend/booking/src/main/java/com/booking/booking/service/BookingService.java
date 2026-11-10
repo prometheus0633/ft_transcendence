@@ -62,6 +62,9 @@ public class BookingService {
         if (!"PUBLISHED".equalsIgnoreCase(property.status())) {
             throw new BookingConflictException("This stay is no longer open for booking");
         }
+        if (guestId.equals(property.ownerId())) {
+            throw new BookingValidationException("You cannot book your own listing");
+        }
         if (property.maxGuests() > 0 && request.guestCount() > property.maxGuests()) {
             throw new BookingValidationException("This stay sleeps up to "
                     + property.maxGuests() + " guests");
@@ -143,6 +146,10 @@ public class BookingService {
         if (booking.getStatus() != BookingStatus.PENDING_PAYMENT
                 && booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new BookingValidationException("Booking cannot be cancelled in its current status");
+        }
+        if (booking.getCheckIn().isBefore(LocalDate.now())) {
+            throw new BookingValidationException(
+                    "This stay has already started and can no longer be cancelled");
         }
         BookingStatus previousStatus = booking.getStatus();
         booking.cancel();

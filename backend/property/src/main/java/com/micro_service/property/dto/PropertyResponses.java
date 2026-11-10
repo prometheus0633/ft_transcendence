@@ -30,6 +30,8 @@ public final class PropertyResponses {
                     property.getDescription(), property.getAddress(), property.getPricePerNight(),
                     property.getMaxGuests(), property.getStatus(),
                     property.getImages().stream()
+                            .sorted(Comparator.comparingInt(
+                                    com.micro_service.property.entity.PropertyImage::getDisplayOrder))
                             .map(image -> new Image(image.getId(), image.getImageUrl(),
                                     image.getDisplayOrder()))
                             .toList(),

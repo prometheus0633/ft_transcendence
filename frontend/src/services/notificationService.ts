@@ -5,28 +5,51 @@ export type Notification = {
   read: boolean
 }
 
-const NOTIFICATIONS_STORAGE_KEY = 'rent_notifications'
+// Notifications are a browser-local activity feed. They are stored per account
+// so a second person signing in on the same browser never sees the first
+// person's bookings and messages.
+const STORAGE_PREFIX = 'rent_notifications_'
+const MAX_NOTIFICATIONS = 30
 export const NOTIFICATIONS_UPDATED_EVENT = 'rent-notifications-updated'
 
+let currentUserId: string | null = null
+
+function storageKey() {
+  return currentUserId ? `${STORAGE_PREFIX}${currentUserId}` : null
+}
+
+export function setNotificationUser(userId: string | number | null | undefined) {
+  currentUserId = userId === null || userId === undefined ? null : String(userId)
+  window.dispatchEvent(new Event(NOTIFICATIONS_UPDATED_EVENT))
+}
+
 export function readNotifications(): Notification[] {
+  const key = storageKey()
+  if (!key) return []
+
   try {
-    const stored = localStorage.getItem(NOTIFICATIONS_STORAGE_KEY)
+    const stored = localStorage.getItem(key)
     if (!stored) return []
     const parsed: unknown = JSON.parse(stored)
     return Array.isArray(parsed) ? (parsed as Notification[]) : []
-  } catch (error) {
-    console.error('Unable to read notifications.', error)
+  } catch {
     return []
   }
 }
 
 export function saveNotifications(notifications: Notification[]) {
-  localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, JSON.stringify(notifications))
+  const key = storageKey()
+  if (!key) return
+
+  try {
+    localStorage.setItem(key, JSON.stringify(notifications.slice(0, MAX_NOTIFICATIONS)))
+  } catch {
+    // Storage can be full or blocked; the feed is a convenience, not data.
+  }
   window.dispatchEvent(new Event(NOTIFICATIONS_UPDATED_EVENT))
 }
 
 export function addNotification(message: string) {
-  const notifications = readNotifications()
   saveNotifications([
     {
       id: `${Date.now()}-${Math.random()}`,
@@ -34,6 +57,6 @@ export function addNotification(message: string) {
       createdAt: new Date().toISOString(),
       read: false,
     },
-    ...notifications,
+    ...readNotifications(),
   ])
 }

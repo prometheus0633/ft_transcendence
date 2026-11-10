@@ -1,4 +1,5 @@
 import { apiRequest } from '../api/client'
+import { invalidatePropertyCatalog } from './propertyService'
 
 export type Booking = {
   id: string | number
@@ -41,10 +42,39 @@ export function getBooking(id: string | number) {
   return apiRequest<Booking>(`/bookings/${id}`)
 }
 
-export function createBooking(input: CreateBookingInput) {
-  return apiRequest<Booking>('/bookings', { method: 'POST', body: input })
+// Booking or cancelling changes the open dates shown on the listing.
+export async function createBooking(input: CreateBookingInput) {
+  try {
+    return await apiRequest<Booking>('/bookings', { method: 'POST', body: input })
+  } finally {
+    invalidatePropertyCatalog()
+  }
 }
 
-export function cancelBooking(id: string | number) {
-  return apiRequest<Booking>(`/bookings/${id}/cancel`, { method: 'PATCH' })
+export async function cancelBooking(id: string | number) {
+  try {
+    return await apiRequest<Booking>(`/bookings/${id}/cancel`, { method: 'PATCH' })
+  } finally {
+    invalidatePropertyCatalog()
+  }
+}
+
+const statusLabels: Record<string, string> = {
+  PENDING: 'Pending',
+  PENDING_PAYMENT: 'Pending payment',
+  CONFIRMED: 'Confirmed',
+  CANCELLED: 'Cancelled',
+  COMPLETED: 'Completed',
+  EXPIRED: 'Expired',
+}
+
+export function bookingStatusLabel(status: string) {
+  return statusLabels[status] ?? status
+}
+
+/** CSS modifier for the status pill; unknown statuses fall back to neutral. */
+export function bookingStatusTone(status: string) {
+  if (status === 'CONFIRMED' || status === 'COMPLETED') return 'confirmed'
+  if (status === 'CANCELLED' || status === 'EXPIRED') return 'cancelled'
+  return 'pending'
 }

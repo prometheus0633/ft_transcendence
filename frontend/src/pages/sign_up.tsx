@@ -1,15 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import GoogleIcon from '../components/GoogleIcon'
-import { getGoogleAuthorizationUrl, register } from '../services/authService'
+import { getGoogleAuthorizationUrl, register, type AuthUser } from '../services/authService'
 import '../App.css'
 
 type SignupPageProps = {
   onBackToLogin: () => void
+  onSignup: (user?: AuthUser) => void
 }
 
-function SignupPage({ onBackToLogin }: SignupPageProps) {
-  const [accountCreated, setAccountCreated] = useState(false)
+function SignupPage({ onBackToLogin, onSignup }: SignupPageProps) {
   const [signupError, setSignupError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -27,13 +27,15 @@ function SignupPage({ onBackToLogin }: SignupPageProps) {
     setSignupError('')
     setIsSubmitting(true)
     try {
-      await register({
-        username: String(formData.get('name')),
+      const response = await register({
+        username: String(formData.get('name')).trim(),
         email: String(formData.get('email')),
         password: String(password),
         role: formData.get('role') === 'OWNER' ? 'OWNER' : 'CLIENT',
       })
-      setAccountCreated(true)
+      // Registration already returns a session, so go straight into the app
+      // instead of asking for the same credentials again.
+      onSignup(response.user)
     } catch (error) {
       setSignupError(
         error instanceof ApiError ? error.message : 'Unable to create your account. Please try again.',
@@ -54,17 +56,7 @@ function SignupPage({ onBackToLogin }: SignupPageProps) {
         <h1 id="signup-title">Create your account</h1>
         <p className="subtitle">Book stays as a guest, or list a place and host guests.</p>
 
-        {accountCreated ? (
-          <>
-            <p className="success-message" role="status">
-              Your account has been created successfully.
-            </p>
-            <button className="text-button" type="button" onClick={onBackToLogin}>
-              Back to sign in
-            </button>
-          </>
-        ) : (
-          <>
+        <>
             <form className="login-form" onSubmit={handleSignup}>
               <div className="field">
                 <label htmlFor="signup-role">Account type</label>
@@ -81,6 +73,8 @@ function SignupPage({ onBackToLogin }: SignupPageProps) {
                   type="text"
                   autoComplete="name"
                   placeholder="Your username"
+                  minLength={3}
+                  maxLength={80}
                   required
                 />
               </div>
@@ -102,8 +96,9 @@ function SignupPage({ onBackToLogin }: SignupPageProps) {
                   name="password"
                   type="password"
                   autoComplete="new-password"
-                  placeholder="Create a password"
+                  placeholder="At least 8 characters"
                   minLength={8}
+                  maxLength={72}
                   required
                 />
               </div>
@@ -147,8 +142,7 @@ function SignupPage({ onBackToLogin }: SignupPageProps) {
                 Sign in
               </button>
             </p>
-          </>
-        )}
+        </>
       </section>
     </main>
   )
