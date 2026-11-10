@@ -20,11 +20,24 @@ public final class PropertyResponses {
 
     public record Availability(UUID id, LocalDate availableFrom, LocalDate availableTo) {}
 
+    public record Review(UUID id, UUID bookingId, UUID guestId, String guestName,
+                         int rating, String comment, Instant createdAt) {
+        public static Review from(com.micro_service.property.entity.PropertyReview review) {
+            return new Review(review.getId(), review.getBookingId(), review.getGuestId(),
+                    review.getGuestName(), review.getRating(), review.getComment(),
+                    review.getCreatedAt());
+        }
+    }
+
+    /** A posted review plus the listing score it produced, so the card can update. */
+    public record ReviewResult(Review review, BigDecimal ratingAverage, long reviewCount) {}
+
     public record PropertyView(UUID id, UUID ownerId, String title, String description,
                                String address, BigDecimal pricePerNight, int maxGuests,
                                PropertyStatus status, List<Image> images,
                                List<Availability> availability,
-                               Instant createdAt, Instant updatedAt) {
+                               Instant createdAt, Instant updatedAt,
+                               BigDecimal ratingAverage, int reviewCount) {
         public static PropertyView from(Property property) {
             return new PropertyView(property.getId(), property.getOwnerId(), property.getTitle(),
                     property.getDescription(), property.getAddress(), property.getPricePerNight(),
@@ -36,7 +49,8 @@ public final class PropertyResponses {
                                     image.getDisplayOrder()))
                             .toList(),
                     openRanges(property),
-                    property.getCreatedAt(), property.getUpdatedAt());
+                    property.getCreatedAt(), property.getUpdatedAt(),
+                    property.getRatingAverage(), property.getReviewCount());
         }
 
         /**

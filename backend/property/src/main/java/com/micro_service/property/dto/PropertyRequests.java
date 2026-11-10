@@ -47,6 +47,12 @@ public final class PropertyRequests {
         }
     }
 
+    /** A guest rating a stay they actually finished. */
+    public record Review(
+            @NotNull UUID bookingId,
+            @Min(1) @jakarta.validation.constraints.Max(5) int rating,
+            @Size(max = 2000) String comment) {}
+
     /** Internal request sent by the booking service when it sells a stay. */
     public record Reservation(@NotNull UUID bookingId,
                               @NotNull LocalDate availableFrom,

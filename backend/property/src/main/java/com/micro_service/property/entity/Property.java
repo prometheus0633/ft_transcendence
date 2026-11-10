@@ -59,6 +59,14 @@ public class Property {
             fetch = FetchType.LAZY)
     private final Set<PropertyBookingBlock> bookingBlocks = new LinkedHashSet<>();
 
+    // Kept in step with property_reviews on every new review, so listing lists
+    // can show a score without touching the reviews table.
+    @Column(name = "rating_average", precision = 3, scale = 2)
+    private BigDecimal ratingAverage;
+
+    @Column(name = "review_count", nullable = false)
+    private int reviewCount;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -105,6 +113,8 @@ public class Property {
     public Set<PropertyImage> getImages() { return images; }
     public Set<PropertyAvailability> getAvailability() { return availability; }
     public Set<PropertyBookingBlock> getBookingBlocks() { return bookingBlocks; }
+    public BigDecimal getRatingAverage() { return ratingAverage; }
+    public int getReviewCount() { return reviewCount; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 
@@ -118,6 +128,11 @@ public class Property {
     }
 
     public void setStatus(PropertyStatus status) { this.status = status; }
+
+    public void applyRating(BigDecimal average, int count) {
+        this.ratingAverage = average;
+        this.reviewCount = count;
+    }
 
     public void addImage(PropertyImage image) { images.add(image); }
 
