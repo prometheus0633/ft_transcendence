@@ -2,6 +2,8 @@ import type { SameShape, Messages } from './en'
 
 export const ar: SameShape<Messages> = {
   common: {
+    backToTop: 'العودة إلى الأعلى',
+    searchShortcut: 'اضغط / للبحث',
     or: 'أو',
     cancel: 'إلغاء',
     save: 'حفظ',
@@ -220,6 +222,9 @@ export const ar: SameShape<Messages> = {
     perNight: '/ ليلة',
     save: 'حفظ',
     saved: 'محفوظة',
+    prevPhoto: 'الصورة السابقة',
+    nextPhoto: 'الصورة التالية',
+    photoOf: 'الصورة {{index}} من {{count}}',
     noPhoto: '{{title}} — لا تتوفر صورة',
   },
   saved: {

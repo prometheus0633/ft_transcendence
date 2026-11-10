@@ -4,6 +4,8 @@
 // and `many` for Arabic. Callers interpolate with `{{name}}` placeholders.
 const catalog = {
   common: {
+    backToTop: 'Back to top',
+    searchShortcut: 'Press / to search',
     or: 'or',
     cancel: 'Cancel',
     save: 'Save',
@@ -160,6 +162,9 @@ const catalog = {
     perNight: '/ night',
     save: 'Save',
     saved: 'Saved',
+    prevPhoto: 'Previous photo',
+    nextPhoto: 'Next photo',
+    photoOf: 'Photo {{index}} of {{count}}',
     noPhoto: '{{title}} — no photo available',
   },
   saved: {

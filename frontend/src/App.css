@@ -4580,3 +4580,463 @@ a:focus-visible,
 .sidebar-bottom .language-switcher {
   width: 100%;
 }
+
+/* ---------------------------------------------------------------------------
+   Interactive layer — pointer-aware cards, photo carousels, sliding
+   selection pills, ripples, scroll reveal and small helpers. Motion is
+   switched off below for reduced-motion users.
+--------------------------------------------------------------------------- */
+
+/* Sliding pill behind the active option in a group of buttons. */
+.sliding-group {
+  position: relative;
+  isolation: isolate;
+}
+
+.sliding-group::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: var(--ind-w, 0);
+  height: var(--ind-h, 0);
+  border-radius: 20px;
+  background: #211b35;
+  opacity: var(--ind-o, 0);
+  transform: translate(var(--ind-x, 0), var(--ind-y, 0));
+  pointer-events: none;
+}
+
+.sliding-group.has-indicator::before {
+  transition:
+    transform .38s cubic-bezier(.3, 1.35, .45, 1),
+    width .38s cubic-bezier(.3, 1.35, .45, 1),
+    height .38s cubic-bezier(.3, 1.35, .45, 1),
+    opacity .2s ease;
+}
+
+.category-row.sliding-group > .category.active,
+.view-switcher.sliding-group > .view-switch.active {
+  border-color: transparent;
+  background: transparent;
+}
+
+.category-row.sliding-group > .category {
+  position: relative;
+}
+
+.view-switcher.sliding-group::before {
+  border-radius: 6px;
+}
+
+/* Sidebar: the warm highlight glides between sections. */
+.explore-nav.sliding-group::before {
+  border-radius: 11px;
+  background: #fbeee6;
+  box-shadow: inset 0 0 0 1px #f1dccd;
+}
+
+.explore-nav .nav-button {
+  background: transparent;
+}
+
+.explore-nav.sliding-group > .nav-item.active {
+  background: transparent;
+  box-shadow: none;
+}
+
+.explore-nav .nav-item:not(.active):hover {
+  background: rgba(251, 238, 230, .55);
+}
+
+.explore-nav .nav-item > span[aria-hidden] {
+  transition: transform .25s cubic-bezier(.3, 1.4, .5, 1);
+}
+
+.explore-nav .nav-item:hover > span[aria-hidden],
+.explore-nav .nav-item.active > span[aria-hidden] {
+  transform: scale(1.18);
+}
+
+/* Cards lean towards the pointer and catch a soft spotlight. */
+.experience-card.interactive-card {
+  position: relative;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.experience-card.interactive-card:hover {
+  transform:
+    perspective(900px)
+    rotateX(var(--tilt-x, 0deg))
+    rotateY(var(--tilt-y, 0deg))
+    translateY(-5px);
+}
+
+.card-spotlight {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    320px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(255, 214, 186, .28),
+    transparent 60%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s ease;
+  mix-blend-mode: soft-light;
+}
+
+.experience-card.interactive-card:hover .card-spotlight {
+  opacity: 1;
+}
+
+/* Swipeable photo strip inside each card. */
+.card-photo-track {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  position: absolute;
+  inset: 0;
+  transform: translateX(calc(var(--photo-index, 0) * -100%));
+  transition: transform .45s cubic-bezier(.25, .8, .25, 1);
+}
+
+[dir='rtl'] .card-photo-track {
+  transform: translateX(calc(var(--photo-index, 0) * 100%));
+}
+
+.card-photo {
+  flex: 0 0 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.card-photo img {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+}
+
+.card-photo-nav {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  place-items: center;
+  padding: 0 0 2px;
+  border: 0;
+  border-radius: 50%;
+  color: #211b35;
+  background: rgba(255, 255, 255, .92);
+  box-shadow: 0 4px 14px rgba(33, 27, 53, .18);
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+  opacity: 0;
+  transform: translateY(-50%) scale(.85);
+  transition: opacity .2s ease, transform .2s ease;
+}
+
+.card-photo-nav.prev {
+  left: 10px;
+}
+
+.card-photo-nav.next {
+  right: 10px;
+}
+
+[dir='rtl'] .card-photo-nav.prev {
+  left: auto;
+  right: 10px;
+  transform: translateY(-50%) scale(.85) scaleX(-1);
+}
+
+[dir='rtl'] .card-photo-nav.next {
+  right: auto;
+  left: 10px;
+  transform: translateY(-50%) scale(.85) scaleX(-1);
+}
+
+.experience-art:hover .card-photo-nav,
+.experience-art:focus-within .card-photo-nav {
+  opacity: 1;
+  transform: translateY(-50%) scale(1);
+}
+
+[dir='rtl'] .experience-art:hover .card-photo-nav,
+[dir='rtl'] .experience-art:focus-within .card-photo-nav {
+  transform: translateY(-50%) scaleX(-1);
+}
+
+.card-photo-nav:hover {
+  background: #fff;
+}
+
+.card-photo-dots {
+  display: flex;
+  position: absolute;
+  z-index: 3;
+  bottom: 12px;
+  left: 50%;
+  gap: 5px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.card-photo-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .6);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+  transition: width .3s ease, background-color .3s ease;
+}
+
+.card-photo-dots span.active {
+  width: 16px;
+  background: #fff;
+}
+
+/* With a carousel the photo count sits out of the dots' way. */
+.experience-art .card-photo-count {
+  z-index: 3;
+}
+
+/* Cards further down animate in when they scroll into view. */
+.experience-card.reveal {
+  animation: none;
+  opacity: 0;
+  translate: 0 18px;
+  transition:
+    opacity .5s ease calc(var(--card-index, 0) * 70ms),
+    translate .5s cubic-bezier(.2, .7, .2, 1) calc(var(--card-index, 0) * 70ms),
+    transform .25s ease,
+    box-shadow .25s ease,
+    border-color .25s ease;
+}
+
+.experience-card.reveal.is-visible {
+  opacity: 1;
+  translate: 0 0;
+}
+
+/* Ink ripple from the press point. */
+.has-ripple {
+  position: relative;
+  overflow: hidden;
+}
+
+.ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .22;
+  transform: scale(0);
+  pointer-events: none;
+  animation: ripple .6s ease-out forwards;
+}
+
+@keyframes ripple {
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* Hero sparkles drift after the pointer and float on their own. */
+.welcome-sparkle {
+  position: relative;
+  transform:
+    translate(calc(var(--hero-x, 0) * 34px), calc(var(--hero-y, 0) * 26px))
+    rotate(calc(15deg + var(--hero-x, 0) * 30deg));
+  transition: transform .5s cubic-bezier(.2, .7, .2, 1);
+}
+
+.sparkle-main {
+  display: inline-block;
+  animation: sparkle-float 5s ease-in-out infinite;
+}
+
+.sparkle-mini {
+  position: absolute;
+  font-size: 18px;
+  color: #e9b796;
+  animation: sparkle-twinkle 2.8s ease-in-out infinite;
+}
+
+.sparkle-mini.one {
+  top: -10px;
+  right: -22px;
+}
+
+.sparkle-mini.two {
+  bottom: -4px;
+  left: -26px;
+  font-size: 13px;
+  animation-delay: 1.3s;
+}
+
+@keyframes sparkle-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  50% {
+    transform: translateY(-8px) rotate(12deg);
+  }
+}
+
+@keyframes sparkle-twinkle {
+  0%,
+  100% {
+    opacity: .25;
+    transform: scale(.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+.welcome-row h1 em {
+  background: linear-gradient(90deg, #b94f22, #e08a5c, #b94f22);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: accent-shine 6s linear infinite;
+}
+
+@keyframes accent-shine {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Search box: lifts on focus and advertises the "/" shortcut. */
+.explore-search {
+  transition: box-shadow .2s ease, border-color .2s ease, transform .2s ease;
+}
+
+.explore-search:focus-within {
+  border-color: #d9a184;
+  box-shadow: 0 12px 30px rgba(185, 79, 34, .12), 0 0 0 4px rgba(185, 79, 34, .08);
+  transform: translateY(-1px);
+}
+
+.search-shortcut {
+  min-width: 22px;
+  display: grid;
+  place-items: center;
+  padding: 2px 6px;
+  border: 1px solid #e8e3dd;
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  color: #9b96a8;
+  background: #fbfaf8;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (hover: none) {
+  .search-shortcut {
+    display: none;
+  }
+
+  .card-photo-nav {
+    opacity: 1;
+    transform: translateY(-50%) scale(.9);
+  }
+}
+
+/* Floating back-to-top button. */
+.back-to-top {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  position: fixed;
+  z-index: 25;
+  right: 24px;
+  bottom: 24px;
+  place-items: center;
+  border: 1px solid #e8e7ef;
+  border-radius: 50%;
+  color: #211b35;
+  background: #fff;
+  box-shadow: 0 10px 24px rgba(35, 28, 66, .14);
+  cursor: pointer;
+  font-size: 18px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(16px) scale(.8);
+  transition: opacity .25s ease, transform .3s cubic-bezier(.3, 1.4, .5, 1), color .2s, border-color .2s;
+}
+
+.back-to-top.visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.back-to-top:hover {
+  color: #a3441b;
+  border-color: #d9a184;
+  transform: translateY(-3px);
+}
+
+[dir='rtl'] .back-to-top {
+  right: auto;
+  left: 24px;
+}
+
+@media (max-width: 700px) {
+  .back-to-top {
+    bottom: 92px;
+    right: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .experience-card.reveal {
+    opacity: 1;
+    translate: none;
+  }
+
+  .experience-card.interactive-card:hover,
+  .welcome-sparkle {
+    transform: none;
+  }
+}
+
+/* Reading progress along the very top of the window. */
+.scroll-progress {
+  height: 3px;
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  right: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.scroll-progress span {
+  height: 100%;
+  display: block;
+  background: linear-gradient(90deg, #b94f22, #e08a5c);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+[dir='rtl'] .scroll-progress span {
+  transform-origin: right;
+}
