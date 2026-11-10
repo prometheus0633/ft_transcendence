@@ -2,6 +2,7 @@ import type { Property } from '../services/propertyService'
 
 type BenguerirMapProps = {
   properties: Property[]
+  onOpenProperty?: (propertyId: string) => void
 }
 
 const BENGUERIR_LATITUDE = 32.2514
@@ -9,7 +10,7 @@ const BENGUERIR_LONGITUDE = -7.9536
 const BENGUERIR_MAP_URL =
   'https://www.openstreetmap.org/export/embed.html?bbox=-7.99%2C32.22%2C-7.91%2C32.28&layer=mapnik&marker=32.2514%2C-7.9536'
 
-function BenguerirMap({ properties }: BenguerirMapProps) {
+function BenguerirMap({ properties, onOpenProperty }: BenguerirMapProps) {
   return (
     <section className="location-map-section" aria-labelledby="location-map-title">
       <div className="section-heading">
@@ -39,10 +40,23 @@ function BenguerirMap({ properties }: BenguerirMapProps) {
             <p>No apartments match the current filters.</p>
           ) : (
             <ul>
-              {properties.slice(0, 5).map((property) => (
+              {properties.map((property) => (
                 <li key={property.id}>
-                  <span>{property.title}</span>
-                  <small>{property.address}</small>
+                  {onOpenProperty ? (
+                    <button
+                      className="map-list-button"
+                      type="button"
+                      onClick={() => onOpenProperty(String(property.id))}
+                    >
+                      <span>{property.title}</span>
+                      <small>{property.address}</small>
+                    </button>
+                  ) : (
+                    <>
+                      <span>{property.title}</span>
+                      <small>{property.address}</small>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>

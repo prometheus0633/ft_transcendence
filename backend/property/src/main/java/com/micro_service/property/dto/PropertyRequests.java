@@ -28,7 +28,8 @@ public final class PropertyRequests {
             List<@Valid Availability> availability) {}
 
     public record Update(
-            @Size(max = 200) String title,
+            @Size(max = 200)
+            @Pattern(regexp = "(?s).*\\S.*", message = "must not be blank") String title,
             @Size(max = 10000) String description,
             @Size(max = 200)
             @Pattern(regexp = "(?i).*benguer+r?ir.*",

@@ -28,6 +28,23 @@ export function getPropertyImages(property: Pick<Property, 'images'> | null | un
   })
 }
 
+export type PropertyPhoto = { id: string | null; url: string }
+
+/** Photos with their server ids, for screens that manage individual photos. */
+export function getPropertyPhotos(
+  property: Pick<Property, 'images'> | null | undefined,
+): PropertyPhoto[] {
+  return (property?.images ?? []).flatMap((image) => {
+    const url = toImageUrl(image as ImageLike)
+    if (!url) return []
+    const id =
+      image && typeof image === 'object' && typeof (image as { id?: unknown }).id === 'string'
+        ? (image as { id: string }).id
+        : null
+    return [{ id, url }]
+  })
+}
+
 export function getPropertyCover(property: Pick<Property, 'images'> | null | undefined) {
   return getPropertyImages(property)[0] ?? ''
 }
@@ -62,7 +79,7 @@ export function formatMoney(value: number, currency = 'MAD') {
       maximumFractionDigits: Number.isInteger(value) ? 0 : 2,
     }).format(value)
   } catch {
-    return `MAD ${value}`
+    return `${currency} ${value}`
   }
 }
 

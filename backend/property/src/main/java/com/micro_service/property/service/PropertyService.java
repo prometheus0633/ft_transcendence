@@ -59,8 +59,9 @@ public class PropertyService {
 
     @Transactional
     public Property create(UUID ownerId, PropertyRequests.Create request) {
-        Property property = new Property(ownerId, request.title(), request.description(),
-                request.address(), request.pricePerNight(), request.maxGuests());
+        Property property = new Property(ownerId, trimmed(request.title()),
+                trimmed(request.description()), trimmed(request.address()),
+                request.pricePerNight(), request.maxGuests());
         if (request.images() != null) {
             request.images().forEach(imageUrl ->
                     addImage(property, new PropertyRequests.Image(imageUrl, null)));
@@ -74,8 +75,8 @@ public class PropertyService {
     @Transactional
     public Property update(UUID ownerId, UUID id, PropertyRequests.Update request) {
         Property property = owned(id, ownerId);
-        property.update(request.title(), request.description(), request.address(),
-                request.pricePerNight(), request.maxGuests());
+        property.update(trimmed(request.title()), trimmed(request.description()),
+                trimmed(request.address()), request.pricePerNight(), request.maxGuests());
         return repository.save(property);
     }
 
@@ -205,7 +206,11 @@ public class PropertyService {
     }
 
     private void addImage(Property property, PropertyRequests.Image request) {
-        int order = request.displayOrder() == null ? property.getImages().size()
+        // Append after the highest existing position; size() would collide with
+        // a surviving photo once an earlier one has been removed.
+        int order = request.displayOrder() == null
+                ? property.getImages().stream().mapToInt(PropertyImage::getDisplayOrder).max()
+                        .orElse(-1) + 1
                 : request.displayOrder();
         if (order < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -246,6 +251,10 @@ public class PropertyService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "availableTo must be after availableFrom");
         }
+        if (!request.availableTo().isAfter(LocalDate.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Availability must end after today");
+        }
 
         LocalDate mergedFrom = request.availableFrom();
         LocalDate mergedTo = request.availableTo();
@@ -273,6 +282,10 @@ public class PropertyService {
     private boolean touchesOrOverlaps(PropertyAvailability existing, LocalDate from, LocalDate to) {
         return !existing.getAvailableTo().isBefore(from)
                 && !existing.getAvailableFrom().isAfter(to);
+    }
+
+    private static String trimmed(String value) {
+        return value == null ? null : value.trim();
     }
 
     private Property owned(UUID id, UUID ownerId) {

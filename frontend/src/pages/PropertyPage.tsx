@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import AppShell, { type ShellSection } from '../components/AppShell'
 import PropertyImage from '../components/PropertyImage'
 import { ApiError } from '../api/client'
+import { useAutoRefresh } from '../hooks/useLiveResource'
 import { createBooking } from '../services/bookingService'
+import { getProfiles } from '../services/chatService'
 import { addNotification } from '../services/notificationService'
 import { getProperty, type Property } from '../services/propertyService'
 import type { AuthUser } from '../services/authService'
+import { showToast } from '../services/toastService'
 import {
   addDaysInput,
   coversRange,
@@ -25,6 +28,7 @@ type PropertyPageProps = {
   savedIds: string[]
   onToggleSaved: (propertyId: string | number) => void
   onMessageHost: (ownerId: string, propertyId: string) => void
+  onBack: () => void
   onNavigate: (section: ShellSection) => void
   onLogout: () => void
 }
@@ -35,12 +39,14 @@ function PropertyPage({
   savedIds,
   onToggleSaved,
   onMessageHost,
+  onBack,
   onNavigate,
   onLogout,
 }: PropertyPageProps) {
   const [property, setProperty] = useState<Property | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
+  const [hostName, setHostName] = useState('')
   const [selectedImage, setSelectedImage] = useState(0)
   const [checkIn, setCheckIn] = useState('')
   const [checkOut, setCheckOut] = useState('')
@@ -48,65 +54,107 @@ function PropertyPage({
   const [isBooking, setIsBooking] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const isMountedRef = useRef(false)
+  const hasChosenDatesRef = useRef(false)
   const today = todayInputValue()
 
-  const applyProperty = useCallback(
-    (stayed: Property) => {
-      setProperty(stayed)
-      setSelectedImage(0)
+  // `preselectDates` starts the form inside the first open window so guests do
+  // not begin with dates the service would reject. Background refreshes leave
+  // whatever the guest has picked alone.
+  function applyStay(stay: Property, preselectDates: boolean) {
+    setProperty(stay)
+    setLoadError('')
+    setIsLoading(false)
+    if (!preselectDates) return
 
-      // Start the booking form inside the first open availability window so
-      // guests do not pick dates the service will reject.
-      const ranges = getPropertyAvailability(stayed)
-      const firstRange = ranges.find((range) => range.endDate > today)
-      if (firstRange) {
-        const start = firstRange.startDate > today ? firstRange.startDate : today
-        setCheckIn(start)
-        setCheckOut(
-          addDaysInput(start, 1) <= firstRange.endDate
-            ? addDaysInput(start, 1)
-            : firstRange.endDate,
-        )
-      }
-    },
-    [today],
-  )
+    const now = todayInputValue()
+    const firstRange = getPropertyAvailability(stay).find((range) => range.endDate > now)
+    if (firstRange) {
+      const start = firstRange.startDate > now ? firstRange.startDate : now
+      setCheckIn(start)
+      setCheckOut(addDaysInput(start, 1))
+    } else {
+      setCheckIn('')
+      setCheckOut('')
+    }
+  }
 
-  useEffect(() => {
-    let isMounted = true
+  function applyFailure(requestError: unknown, isFirstLoad: boolean) {
+    const isGone = requestError instanceof ApiError && requestError.status === 404
+    // A background refresh that fails keeps the stay on screen, unless the
+    // host unpublished it in the meantime.
+    if (isFirstLoad || isGone) {
+      setProperty(null)
+      setLoadError(
+        isGone ? 'This stay is no longer published.' : 'Unable to load this stay right now.',
+      )
+    }
+    setIsLoading(false)
+  }
 
-    getProperty(propertyId)
-      .then((stayed) => {
-        if (!isMounted) return
-        applyProperty(stayed)
+  function reload(preselectDates: boolean) {
+    return getProperty(propertyId)
+      .then((stay) => {
+        if (isMountedRef.current) applyStay(stay, preselectDates)
       })
       .catch((requestError) => {
-        if (isMounted) {
-          setLoadError(
-            requestError instanceof ApiError && requestError.status === 404
-              ? 'This stay is no longer published.'
-              : 'Unable to load this stay right now.',
-          )
-        }
+        if (isMountedRef.current) applyFailure(requestError, false)
       })
-      .finally(() => {
-        if (isMounted) setIsLoading(false)
-      })
+  }
 
+  const applyStayRef = useRef(applyStay)
+  const applyFailureRef = useRef(applyFailure)
+  useEffect(() => {
+    applyStayRef.current = applyStay
+    applyFailureRef.current = applyFailure
+  })
+
+  useEffect(() => {
+    isMountedRef.current = true
+    getProperty(propertyId)
+      .then((stay) => {
+        if (isMountedRef.current) applyStayRef.current(stay, true)
+      })
+      .catch((requestError) => {
+        if (isMountedRef.current) applyFailureRef.current(requestError, true)
+      })
     return () => {
-      isMounted = false
+      isMountedRef.current = false
     }
-  }, [propertyId, applyProperty])
+  }, [propertyId])
+
+  // Availability changes when someone else books; keep the calendar current.
+  useAutoRefresh(() => {
+    if (!isBooking && !isLoading) void reload(!hasChosenDatesRef.current && !notice)
+  }, 30_000)
 
   const images = getPropertyImages(property)
-  const availability = getPropertyAvailability(property)
+  const imageIndex = images.length > 0 ? Math.min(selectedImage, images.length - 1) : 0
+  const availability = getPropertyAvailability(property).filter((range) => range.endDate > today)
   const price = property ? getPricePerNight(property) : 0
   const nights = nightsBetween(checkIn, checkOut)
   const total = price * nights
   const isSaved = property ? savedIds.includes(String(property.id)) : false
-  const maxGuests = property?.maxGuests ?? 1
+  const maxGuests = Math.max(1, property?.maxGuests ?? 1)
+  const guestCount = Math.min(guests, maxGuests)
   const ownerId = property?.ownerId ? String(property.ownerId) : ''
-  const canMessageHost = Boolean(ownerId) && ownerId !== String(user?.id ?? '')
+  const isOwnListing = Boolean(ownerId) && ownerId === String(user?.id ?? '')
+  const datesAreOpen = nights > 0 && coversRange(availability, checkIn, checkOut)
+
+  useEffect(() => {
+    if (!ownerId || isOwnListing) return
+    let isActive = true
+
+    getProfiles([ownerId])
+      .then(([profile]) => {
+        if (isActive) setHostName(profile?.displayName?.trim() ?? '')
+      })
+      .catch(() => undefined)
+
+    return () => {
+      isActive = false
+    }
+  }, [ownerId, isOwnListing])
 
   function showImage(index: number) {
     if (images.length === 0) return
@@ -122,15 +170,15 @@ function PropertyPage({
       setError('Choose a check-in and check-out date with at least one night.')
       return
     }
-    if (property.maxGuests && guests > property.maxGuests) {
-      setError(`This stay sleeps up to ${property.maxGuests} guests.`)
+    if (checkIn < today) {
+      setError('Check-in cannot be in the past.')
       return
     }
     if (availability.length === 0) {
       setError('This host has not opened any dates for booking yet.')
       return
     }
-    if (!coversRange(availability, checkIn, checkOut)) {
+    if (!datesAreOpen) {
       setError('Those dates are outside the dates this host has opened for booking.')
       return
     }
@@ -141,23 +189,24 @@ function PropertyPage({
         propertyId: property.id,
         checkIn,
         checkOut,
-        guestCount: guests,
+        guestCount,
         currency: 'MAD',
       })
-      addNotification(`Booking requested for ${property.title}.`)
-      setNotice(
-        `Booking confirmed for ${property.title}, ${formatDate(checkIn)} – ${formatDate(checkOut)}.`,
-      )
+      const summary = `${property.title}, ${formatDate(checkIn)} – ${formatDate(checkOut)}`
+      addNotification(`Booking confirmed: ${summary}.`)
+      showToast('Booking confirmed!', 'success')
+      setNotice(`Booking confirmed for ${summary}.`)
       // Re-read the listing so the calendar shows the dates just booked.
-      getProperty(propertyId)
-        .then(applyProperty)
-        .catch(() => undefined)
+      hasChosenDatesRef.current = false
+      void reload(true)
     } catch (requestError) {
       setError(
         requestError instanceof ApiError
           ? requestError.message
           : 'Unable to create this booking. Please try again.',
       )
+      // The dates may have just been taken; refresh what is still open.
+      void reload(false)
     } finally {
       setIsBooking(false)
     }
@@ -172,30 +221,46 @@ function PropertyPage({
       onLogout={onLogout}
     >
       <section className="property-page-content">
-        <button className="property-back-button" type="button" onClick={() => onNavigate('explore')}>
-          ← Back to stays
+        <button className="property-back-button" type="button" onClick={onBack}>
+          ← Back
         </button>
 
         {isLoading ? (
-          <p className="explore-intro property-loading">Loading stay…</p>
+          <div className="property-skeleton" aria-busy="true" aria-label="Loading stay">
+            <div className="property-hero skeleton-block" />
+            <span className="skeleton-line medium" />
+            <span className="skeleton-line" />
+            <span className="skeleton-line short" />
+          </div>
         ) : loadError || !property ? (
           <div className="empty-state property-loading">
             <h3>Stay unavailable</h3>
             <p>{loadError || 'This stay could not be found.'}</p>
-            <button className="host-button empty-state-action" type="button" onClick={() => onNavigate('explore')}>
+            <button
+              className="host-button empty-state-action"
+              type="button"
+              onClick={() => onNavigate('explore')}
+            >
               Browse other stays
             </button>
           </div>
         ) : (
           <>
-            <div className="property-hero">
+            <div
+              className="property-hero"
+              tabIndex={images.length > 1 ? 0 : undefined}
+              role={images.length > 1 ? 'group' : undefined}
+              aria-label={images.length > 1 ? 'Property photos, use arrow keys to browse' : undefined}
+              onKeyDown={(event) => {
+                if (images.length < 2) return
+                if (event.key === 'ArrowLeft') showImage(imageIndex - 1)
+                if (event.key === 'ArrowRight') showImage(imageIndex + 1)
+              }}
+            >
               <PropertyImage
-                src={images[selectedImage]}
-                alt={
-                  images.length > 0
-                    ? `${property.title} photo ${selectedImage + 1}`
-                    : property.title
-                }
+                key={imageIndex}
+                src={images[imageIndex]}
+                alt={images.length > 0 ? `${property.title} photo ${imageIndex + 1}` : property.title}
               />
               {images.length > 1 && (
                 <>
@@ -203,7 +268,7 @@ function PropertyPage({
                     className="property-photo-arrow property-photo-previous"
                     type="button"
                     aria-label="Show previous property photo"
-                    onClick={() => showImage(selectedImage - 1)}
+                    onClick={() => showImage(imageIndex - 1)}
                   >
                     ‹
                   </button>
@@ -211,12 +276,12 @@ function PropertyPage({
                     className="property-photo-arrow property-photo-next"
                     type="button"
                     aria-label="Show next property photo"
-                    onClick={() => showImage(selectedImage + 1)}
+                    onClick={() => showImage(imageIndex + 1)}
                   >
                     ›
                   </button>
                   <span className="property-photo-counter" aria-live="polite">
-                    {selectedImage + 1} / {images.length}
+                    {imageIndex + 1} / {images.length}
                   </span>
                 </>
               )}
@@ -226,10 +291,13 @@ function PropertyPage({
               <div className="property-thumbnails" aria-label="Property photos">
                 {images.map((image, index) => (
                   <button
-                    className={index === selectedImage ? 'property-thumbnail active' : 'property-thumbnail'}
+                    className={
+                      index === imageIndex ? 'property-thumbnail active' : 'property-thumbnail'
+                    }
                     type="button"
-                    key={`${image.slice(0, 24)}-${index}`}
+                    key={`${image.slice(-24)}-${index}`}
                     aria-label={`Show photo ${index + 1}`}
+                    aria-current={index === imageIndex ? 'true' : undefined}
                     onClick={() => setSelectedImage(index)}
                   >
                     <img src={image} alt="" />
@@ -243,11 +311,18 @@ function PropertyPage({
                 <p className="explore-eyebrow">{property.propertyType ?? 'Entire stay'}</p>
                 <h1>{property.title}</h1>
                 <p className="property-location">⌖ {property.address}</p>
+                {(hostName || isOwnListing) && (
+                  <p className="property-owner">
+                    {isOwnListing ? 'You host this stay' : `Hosted by ${hostName}`}
+                  </p>
+                )}
                 <p className="property-description">
                   {property.description || 'This host has not added a description yet.'}
                 </p>
                 <div className="property-features">
-                  <span>★ Up to {maxGuests} {maxGuests === 1 ? 'guest' : 'guests'}</span>
+                  <span>
+                    ★ Up to {maxGuests} {maxGuests === 1 ? 'guest' : 'guests'}
+                  </span>
                   <span>⌂ {property.propertyType ?? 'Entire stay'}</span>
                   <span>✓ Instant confirmation</span>
                 </div>
@@ -256,13 +331,29 @@ function PropertyPage({
                   <h2 id="stay-availability-title">Available dates</h2>
                   {availability.length === 0 ? (
                     <p className="explore-intro">
-                      This host has not opened any dates yet. Contact them before booking.
+                      {isOwnListing
+                        ? 'No dates are open. Add a range from your host dashboard.'
+                        : 'This host has no open dates right now. Message them to ask about availability.'}
                     </p>
                   ) : (
                     <ul className="availability-range-list">
                       {availability.map((range) => (
                         <li key={`${range.startDate}-${range.endDate}`}>
-                          {formatDate(range.startDate)} – {formatDate(range.endDate)}
+                          <button
+                            className="availability-range-button"
+                            type="button"
+                            disabled={isOwnListing}
+                            title="Use these dates"
+                            onClick={() => {
+                              const start = range.startDate > today ? range.startDate : today
+                              hasChosenDatesRef.current = true
+                              setCheckIn(start)
+                              setCheckOut(addDaysInput(start, 1))
+                              setError('')
+                            }}
+                          >
+                            {formatDate(range.startDate)} – {formatDate(range.endDate)}
+                          </button>
                         </li>
                       ))}
                     </ul>
@@ -274,85 +365,127 @@ function PropertyPage({
                 <strong>{formatMoney(price, property.currency)}</strong>
                 <span>per night</span>
 
-                <div className="property-date-fields">
-                  <label>
-                    Check in
-                    <input
-                      type="date"
-                      min={today}
-                      value={checkIn}
-                      onChange={(event) => {
-                        setCheckIn(event.target.value)
-                        if (checkOut && checkOut <= event.target.value) {
-                          setCheckOut(addDaysInput(event.target.value, 1))
-                        }
-                      }}
-                    />
-                  </label>
-                  <label>
-                    Check out
-                    <input
-                      type="date"
-                      min={checkIn ? addDaysInput(checkIn, 1) : addDaysInput(today, 1)}
-                      value={checkOut}
-                      onChange={(event) => setCheckOut(event.target.value)}
-                    />
-                  </label>
-                </div>
+                {isOwnListing ? (
+                  <div className="own-listing-note">
+                    <p>
+                      This is your listing, so it cannot be booked from your account. Guests see
+                      this page exactly as it appears here.
+                    </p>
+                    <button
+                      className="book-button property-rent-button"
+                      type="button"
+                      onClick={() => onNavigate('host')}
+                    >
+                      Manage in host dashboard
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="property-date-fields">
+                      <label>
+                        Check in
+                        <input
+                          type="date"
+                          min={today}
+                          value={checkIn}
+                          onChange={(event) => {
+                            hasChosenDatesRef.current = true
+                            setCheckIn(event.target.value)
+                            setError('')
+                            if (event.target.value && (!checkOut || checkOut <= event.target.value)) {
+                              setCheckOut(addDaysInput(event.target.value, 1))
+                            }
+                          }}
+                        />
+                      </label>
+                      <label>
+                        Check out
+                        <input
+                          type="date"
+                          min={checkIn ? addDaysInput(checkIn, 1) : addDaysInput(today, 1)}
+                          value={checkOut}
+                          onChange={(event) => {
+                            hasChosenDatesRef.current = true
+                            setCheckOut(event.target.value)
+                            setError('')
+                          }}
+                        />
+                      </label>
+                    </div>
 
-                <label className="property-guest-field">
-                  Guests
-                  <select
-                    value={guests}
-                    onChange={(event) => setGuests(Number(event.target.value))}
-                  >
-                    {Array.from({ length: Math.max(1, maxGuests) }, (_, index) => index + 1).map(
-                      (count) => (
-                        <option value={count} key={count}>
-                          {count} {count === 1 ? 'guest' : 'guests'}
-                        </option>
-                      ),
+                    <label className="property-guest-field">
+                      Guests
+                      <select
+                        value={guestCount}
+                        onChange={(event) => setGuests(Number(event.target.value))}
+                      >
+                        {Array.from({ length: maxGuests }, (_, index) => index + 1).map((count) => (
+                          <option value={count} key={count}>
+                            {count} {count === 1 ? 'guest' : 'guests'}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    {nights > 0 && availability.length > 0 && (
+                      <p
+                        className={datesAreOpen ? 'date-status open' : 'date-status closed'}
+                        role="status"
+                      >
+                        {datesAreOpen
+                          ? '✓ These dates are available'
+                          : '✕ These dates are not open — pick a range from the list'}
+                      </p>
                     )}
-                  </select>
-                </label>
 
-                {nights > 0 && (
-                  <p className="booking-total">
-                    {formatMoney(price, property.currency)} × {nights}{' '}
-                    {nights === 1 ? 'night' : 'nights'} = <strong>{formatMoney(total, property.currency)}</strong>
-                  </p>
-                )}
+                    {nights > 0 && (
+                      <p className="booking-total" key={`${nights}-${price}`}>
+                        {formatMoney(price, property.currency)} × {nights}{' '}
+                        {nights === 1 ? 'night' : 'nights'} ={' '}
+                        <strong>{formatMoney(total, property.currency)}</strong>
+                      </p>
+                    )}
 
-                <button
-                  className="book-button property-rent-button"
-                  type="button"
-                  disabled={isBooking || availability.length === 0}
-                  onClick={book}
-                >
-                  {isBooking ? 'Booking…' : 'Book this stay'}
-                </button>
-                <button
-                  className={isSaved ? 'save-stay-button saved' : 'save-stay-button'}
-                  type="button"
-                  aria-pressed={isSaved}
-                  onClick={() => onToggleSaved(property.id)}
-                >
-                  {isSaved ? '♥ Saved' : '♡ Save this stay'}
-                </button>
-                {canMessageHost && (
-                  <button
-                    className="ghost-button message-host-button"
-                    type="button"
-                    onClick={() => onMessageHost(ownerId, String(property.id))}
-                  >
-                    ✉ Message host
-                  </button>
+                    <button
+                      className="book-button property-rent-button"
+                      type="button"
+                      disabled={isBooking || availability.length === 0}
+                      onClick={book}
+                    >
+                      {isBooking
+                        ? 'Booking…'
+                        : availability.length === 0
+                          ? 'No dates available'
+                          : 'Book this stay'}
+                    </button>
+                    <button
+                      className={isSaved ? 'save-stay-button saved' : 'save-stay-button'}
+                      type="button"
+                      aria-pressed={isSaved}
+                      onClick={() => onToggleSaved(property.id)}
+                    >
+                      {isSaved ? '♥ Saved' : '♡ Save this stay'}
+                    </button>
+                    {ownerId && (
+                      <button
+                        className="ghost-button message-host-button"
+                        type="button"
+                        onClick={() => onMessageHost(ownerId, String(property.id))}
+                      >
+                        ✉ Message host
+                      </button>
+                    )}
+                  </>
                 )}
 
                 {notice && (
                   <div className="property-notice" role="status">
                     <span>{notice}</span>
-                    <button className="inline-button" type="button" onClick={() => onNavigate('bookings')}>
+                    <button
+                      className="inline-button"
+                      type="button"
+                      onClick={() => onNavigate('bookings')}
+                    >
                       View my bookings
                     </button>
                   </div>

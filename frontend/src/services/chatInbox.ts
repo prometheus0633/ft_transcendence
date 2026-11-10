@@ -5,6 +5,7 @@ import {
   type ChatMessage,
   type Conversation,
 } from './chatService'
+import { addNotification } from './notificationService'
 
 export type ChatConnection = 'idle' | 'connecting' | 'open' | 'offline'
 
@@ -34,6 +35,8 @@ let sessionUserId: string | null = null
 let activeConversationId: string | null = null
 let generation = 0
 let isStarted = false
+let hasConnectedOnce = false
+const reconnectListeners = new Set<() => void>()
 
 function unreadTotalOf(conversations: Conversation[]) {
   return conversations.reduce((total, conversation) => total + (conversation.unreadCount || 0), 0)
@@ -81,7 +84,16 @@ async function connectSocket(forGeneration: number) {
     }
     socket = next
     next.onopen = () => {
-      if (forGeneration === generation) publish({ connection: 'open' })
+      if (forGeneration !== generation) return
+      const isReconnect = hasConnectedOnce
+      hasConnectedOnce = true
+      publish({ connection: 'open' })
+      // Frames sent while the socket was down are gone; reload the inbox so
+      // the list and badges catch up, and let open threads reload too.
+      if (isReconnect) {
+        void refreshInbox()
+        reconnectListeners.forEach((listener) => listener())
+      }
     }
     next.onmessage = (event) => {
       try {
@@ -114,6 +126,19 @@ function handleIncoming(message: ChatMessage) {
     (conversation) => conversation.id === message.conversationId,
   )
 
+  const isMine = String(message.senderId) === sessionUserId
+  const isOpen = message.conversationId === activeConversationId
+
+  if (!isMine && isOpen) {
+    // The thread is on screen, so the message is read. Persist that, otherwise
+    // the unread badge comes back after the next reload.
+    void markConversationRead(message.conversationId).catch(() => undefined)
+  }
+  if (!isMine && !isOpen) {
+    const snippet = message.body.length > 80 ? `${message.body.slice(0, 80)}…` : message.body
+    addNotification(`New message: ${snippet}`)
+  }
+
   if (!known) {
     // A conversation started elsewhere while this tab was open. Pull the list
     // so it shows up, then the badge counts its unread message.
@@ -123,11 +148,7 @@ function handleIncoming(message: ChatMessage) {
       ...conversation,
       lastMessage: message.body,
       lastMessageAt: message.createdAt,
-      unreadCount:
-        message.conversationId === activeConversationId ||
-        String(message.senderId) === sessionUserId
-          ? 0
-          : conversation.unreadCount + 1,
+      unreadCount: isOpen || isMine ? 0 : conversation.unreadCount + 1,
     }))
   }
 
@@ -140,8 +161,16 @@ export async function refreshInbox() {
   try {
     const page = await listConversations()
     if (forGeneration !== generation) return
-    applyConversations(page.items)
+    // The open thread is being read, whatever the server counted meanwhile.
+    const openId = activeConversationId
+    const hasUnreadOpen = page.items.some((item) => item.id === openId && item.unreadCount > 0)
+    applyConversations(
+      page.items.map((item) => (item.id === openId ? { ...item, unreadCount: 0 } : item)),
+    )
     publish({ error: '', isLoading: false })
+    if (openId && hasUnreadOpen) {
+      void markConversationRead(openId).catch(() => undefined)
+    }
   } catch (error) {
     if (forGeneration !== generation) return
     publish({
@@ -171,6 +200,7 @@ export function ensureChatSession(userId: string) {
 
 export function stopChatSession() {
   isStarted = false
+  hasConnectedOnce = false
   sessionUserId = null
   activeConversationId = null
   generation += 1
@@ -228,5 +258,13 @@ export function subscribeToMessages(listener: (message: ChatMessage) => void) {
   messageListeners.add(listener)
   return () => {
     messageListeners.delete(listener)
+  }
+}
+
+/** Runs after the socket reconnects, so an open thread can reload what it missed. */
+export function subscribeToReconnect(listener: () => void) {
+  reconnectListeners.add(listener)
+  return () => {
+    reconnectListeners.delete(listener)
   }
 }
