@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import GoogleIcon from '../components/GoogleIcon'
+import LanguageSwitcher from '../i18n/LanguageSwitcher'
+import { useI18n } from '../i18n'
 import { getGoogleAuthorizationUrl, login, type AuthUser } from '../services/authService'
 import '../App.css'
 
@@ -11,6 +13,7 @@ type LoginPageProps = {
 }
 
 function LoginPage({ onCreateAccount, onForgotPassword, onLogin }: LoginPageProps) {
+  const { t } = useI18n()
   const [loginError, setLoginError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -27,7 +30,7 @@ function LoginPage({ onCreateAccount, onForgotPassword, onLogin }: LoginPageProp
       })
       onLogin(response.user)
     } catch (error) {
-      setLoginError(error instanceof ApiError ? error.message : 'Unable to sign in. Please try again.')
+      setLoginError(error instanceof ApiError ? error.message : t('auth.signInFailed'))
     } finally {
       setIsSubmitting(false)
     }
@@ -35,41 +38,42 @@ function LoginPage({ onCreateAccount, onForgotPassword, onLogin }: LoginPageProp
 
   return (
     <main className="login-page">
+      <LanguageSwitcher className="language-switcher-auth" />
       <section className="login-card" aria-labelledby="login-title">
         <div className="brand-mark" aria-hidden="true">
           ✦
         </div>
 
-        <p className="eyebrow">Welcome back</p>
-        <h1 id="login-title">Sign in to your account</h1>
-        <p className="subtitle">Enter your details to continue.</p>
+        <p className="eyebrow">{t('auth.welcomeBack')}</p>
+        <h1 id="login-title">{t('auth.signInTitle')}</h1>
+        <p className="subtitle">{t('auth.signInSubtitle')}</p>
 
         <form className="login-form" onSubmit={handleLogin}>
           <div className="field">
-            <label htmlFor="email">Email address</label>
+            <label htmlFor="email">{t('auth.email')}</label>
             <input
               id="email"
               name="email"
               type="email"
               autoComplete="email"
-              placeholder="you@example.com"
+              placeholder={t('auth.emailPlaceholder')}
               required
             />
           </div>
           <div className="field">
             <div className="password-label">
-              <label htmlFor="password">Password</label>
+              <label htmlFor="password">{t('auth.password')}</label>
             </div>
             <input
               id="password"
               name="password"
               type="password"
               autoComplete="current-password"
-              placeholder="Enter your password"
+              placeholder={t('auth.passwordPlaceholder')}
               required
             />
             <button className="forgot-password" type="button" onClick={onForgotPassword}>
-              Forgot password?
+              {t('auth.forgotPassword')}
             </button>
           </div>
           {loginError && (
@@ -78,12 +82,12 @@ function LoginPage({ onCreateAccount, onForgotPassword, onLogin }: LoginPageProp
             </p>
           )}
           <button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? 'Signing in…' : 'Sign in'}
+            {isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
           </button>
         </form>
 
         <div className="auth-divider" aria-hidden="true">
-          <span>or</span>
+          <span>{t('common.or')}</span>
         </div>
         <button
           className="google-button"
@@ -91,13 +95,13 @@ function LoginPage({ onCreateAccount, onForgotPassword, onLogin }: LoginPageProp
           onClick={() => window.location.assign(getGoogleAuthorizationUrl())}
         >
           <GoogleIcon />
-          Continue with Google
+          {t('auth.continueWithGoogle')}
         </button>
 
         <p className="signup-prompt">
-          Don&apos;t have an account?{' '}
+          {t('auth.noAccount')}{' '}
           <button className="inline-button" type="button" onClick={onCreateAccount}>
-            Create one
+            {t('auth.createOne')}
           </button>
         </p>
       </section>

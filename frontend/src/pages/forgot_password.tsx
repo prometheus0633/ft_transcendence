@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
+import LanguageSwitcher from '../i18n/LanguageSwitcher'
+import { useI18n } from '../i18n'
 import { requestPasswordReset } from '../services/authService'
 import '../App.css'
 
@@ -8,6 +10,7 @@ type ForgotPasswordPageProps = {
 }
 
 function ForgotPasswordPage({ onBackToLogin }: ForgotPasswordPageProps) {
+  const { t } = useI18n()
   const [resetSent, setResetSent] = useState(false)
   const [resetError, setResetError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -25,9 +28,7 @@ function ForgotPasswordPage({ onBackToLogin }: ForgotPasswordPageProps) {
       setResetSent(true)
     } catch (error) {
       setResetError(
-        error instanceof ApiError
-          ? error.message
-          : 'Unable to send the reset link. Please try again.',
+        error instanceof ApiError ? error.message : t('auth.resetSendFailed'),
       )
     } finally {
       setIsSubmitting(false)
@@ -36,35 +37,36 @@ function ForgotPasswordPage({ onBackToLogin }: ForgotPasswordPageProps) {
 
   return (
     <main className="login-page">
+      <LanguageSwitcher className="language-switcher-auth" />
       <section className="login-card" aria-labelledby="forgot-password-title">
         <div className="brand-mark" aria-hidden="true">
           ✦
         </div>
 
-        <p className="eyebrow">Reset your password</p>
-        <h1 id="forgot-password-title">Forgot your password?</h1>
-        <p className="subtitle">Enter your email and we&apos;ll send you a reset link.</p>
+        <p className="eyebrow">{t('auth.resetEyebrow')}</p>
+        <h1 id="forgot-password-title">{t('auth.forgotTitle')}</h1>
+        <p className="subtitle">{t('auth.forgotSubtitle')}</p>
 
         {resetSent ? (
           <>
             <p className="success-message" role="status">
-              If an account exists for that email, a reset link has been sent.
+              {t('auth.resetSent')}
             </p>
             <button className="text-button" type="button" onClick={onBackToLogin}>
-              Back to sign in
+              {t('common.backToSignIn')}
             </button>
           </>
         ) : (
           <>
             <form className="login-form" onSubmit={handlePasswordReset}>
               <div className="field">
-                <label htmlFor="reset-email">Email address</label>
+                <label htmlFor="reset-email">{t('auth.email')}</label>
                 <input
                   id="reset-email"
                   name="email"
                   type="email"
                   autoComplete="email"
-                  placeholder="you@example.com"
+                  placeholder={t('auth.emailPlaceholder')}
                   required
                 />
               </div>
@@ -74,12 +76,12 @@ function ForgotPasswordPage({ onBackToLogin }: ForgotPasswordPageProps) {
                 </p>
               )}
               <button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? 'Sending link…' : 'Send reset link'}
+                {isSubmitting ? t('auth.sendingLink') : t('auth.sendResetLink')}
               </button>
             </form>
 
             <button className="text-button" type="button" onClick={onBackToLogin}>
-              Back to sign in
+              {t('common.backToSignIn')}
             </button>
           </>
         )}

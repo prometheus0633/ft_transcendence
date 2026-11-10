@@ -1,6 +1,8 @@
 // Property photos are stored inline in the property service as data URLs, so
 // they are downscaled in the browser before upload. Large camera photos used to
 // produce multi-megabyte request bodies that the gateway rejected.
+import { translate } from '../i18n'
+
 const MAX_EDGE = 1600
 const WEBP_QUALITY = 0.82
 
@@ -18,7 +20,7 @@ export function fileToPropertyPhoto(file: File): Promise<string> {
 
       const context = canvas.getContext('2d')
       if (!context) {
-        reject(new Error(`Unable to process ${file.name}.`))
+        reject(new Error(translate('errors.imageProcess', { name: file.name })))
         return
       }
 
@@ -26,13 +28,13 @@ export function fileToPropertyPhoto(file: File): Promise<string> {
         context.drawImage(image, 0, 0, canvas.width, canvas.height)
         resolve(canvas.toDataURL('image/webp', WEBP_QUALITY))
       } catch {
-        reject(new Error(`Unable to convert ${file.name}.`))
+        reject(new Error(translate('errors.imageConvert', { name: file.name })))
       }
     }
 
     image.onerror = () => {
       URL.revokeObjectURL(objectUrl)
-      reject(new Error(`Unable to load ${file.name}.`))
+      reject(new Error(translate('errors.imageLoad', { name: file.name })))
     }
 
     image.src = objectUrl

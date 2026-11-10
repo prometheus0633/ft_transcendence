@@ -1,3 +1,5 @@
+import { translate } from '../i18n'
+
 // In development the Vite dev server proxies /api to the dockerised gateway
 // (see vite.config.ts), so the SPA always talks to its own origin. Production
 // builds can still point elsewhere with VITE_API_BASE_URL.
@@ -118,12 +120,12 @@ function getErrorMessage(body: unknown, fallback: string) {
 }
 
 function fallbackMessage(status: number) {
-  if (status === 413) return 'That upload is too large. Try fewer or smaller photos.'
-  if (status === 429) return 'Too many attempts. Please wait a minute and try again.'
+  if (status === 413) return translate('errors.uploadTooLarge')
+  if (status === 429) return translate('errors.tooManyAttempts')
   if (status >= 502 && status <= 504) {
-    return 'The service is temporarily unavailable. Please try again in a moment.'
+    return translate('errors.serviceUnavailable')
   }
-  return `Request failed with status ${status}`
+  return translate('errors.requestFailed', { status })
 }
 
 let refreshInFlight: Promise<string | null> | null = null
@@ -201,7 +203,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   try {
     response = await send(token)
   } catch {
-    throw new ApiError('Unable to reach the server. Check your connection and try again.', 0)
+    throw new ApiError(translate('errors.network'), 0)
   }
 
   // Access tokens are short lived. An expired one is renewed silently and the
@@ -213,11 +215,11 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       try {
         response = await send(renewed)
       } catch {
-        throw new ApiError('Unable to reach the server. Check your connection and try again.', 0)
+        throw new ApiError(translate('errors.network'), 0)
       }
     } else {
       endSession()
-      throw new ApiError('Your session has expired. Please sign in again.', 401)
+      throw new ApiError(translate('app.sessionExpired'), 401)
     }
   }
 

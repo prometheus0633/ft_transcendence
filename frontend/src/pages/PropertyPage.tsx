@@ -3,6 +3,7 @@ import AppShell, { type ShellSection } from '../components/AppShell'
 import PropertyImage from '../components/PropertyImage'
 import { ApiError } from '../api/client'
 import { useAutoRefresh } from '../hooks/useLiveResource'
+import { useI18n } from '../i18n'
 import { createBooking } from '../services/bookingService'
 import { getProfiles } from '../services/chatService'
 import { addNotification } from '../services/notificationService'
@@ -43,6 +44,7 @@ function PropertyPage({
   onNavigate,
   onLogout,
 }: PropertyPageProps) {
+  const { t } = useI18n()
   const [property, setProperty] = useState<Property | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -85,9 +87,7 @@ function PropertyPage({
     // host unpublished it in the meantime.
     if (isFirstLoad || isGone) {
       setProperty(null)
-      setLoadError(
-        isGone ? 'This stay is no longer published.' : 'Unable to load this stay right now.',
-      )
+      setLoadError(isGone ? t('property.unpublished') : t('property.loadFailed'))
     }
     setIsLoading(false)
   }
@@ -167,19 +167,19 @@ function PropertyPage({
     setNotice('')
 
     if (!checkIn || !checkOut || nights < 1) {
-      setError('Choose a check-in and check-out date with at least one night.')
+      setError(t('property.chooseDates'))
       return
     }
     if (checkIn < today) {
-      setError('Check-in cannot be in the past.')
+      setError(t('property.pastCheckIn'))
       return
     }
     if (availability.length === 0) {
-      setError('This host has not opened any dates for booking yet.')
+      setError(t('property.noOpenDates'))
       return
     }
     if (!datesAreOpen) {
-      setError('Those dates are outside the dates this host has opened for booking.')
+      setError(t('property.outsideDates'))
       return
     }
 
@@ -192,18 +192,20 @@ function PropertyPage({
         guestCount,
         currency: 'MAD',
       })
-      const summary = `${property.title}, ${formatDate(checkIn)} – ${formatDate(checkOut)}`
-      addNotification(`Booking confirmed: ${summary}.`)
-      showToast('Booking confirmed!', 'success')
-      setNotice(`Booking confirmed for ${summary}.`)
+      const summary = t('property.summary', {
+        title: property.title,
+        from: formatDate(checkIn),
+        to: formatDate(checkOut),
+      })
+      addNotification(t('property.confirmedNotification', { summary }))
+      showToast(t('property.confirmedToast'), 'success')
+      setNotice(t('property.confirmedNotice', { summary }))
       // Re-read the listing so the calendar shows the dates just booked.
       hasChosenDatesRef.current = false
       void reload(true)
     } catch (requestError) {
       setError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : 'Unable to create this booking. Please try again.',
+        requestError instanceof ApiError ? requestError.message : t('property.bookingFailed'),
       )
       // The dates may have just been taken; refresh what is still open.
       void reload(false)
@@ -222,11 +224,11 @@ function PropertyPage({
     >
       <section className="property-page-content">
         <button className="property-back-button" type="button" onClick={onBack}>
-          ← Back
+          {t('property.back')}
         </button>
 
         {isLoading ? (
-          <div className="property-skeleton" aria-busy="true" aria-label="Loading stay">
+          <div className="property-skeleton" aria-busy="true" aria-label={t('property.loadingAria')}>
             <div className="property-hero skeleton-block" />
             <span className="skeleton-line medium" />
             <span className="skeleton-line" />
@@ -234,14 +236,14 @@ function PropertyPage({
           </div>
         ) : loadError || !property ? (
           <div className="empty-state property-loading">
-            <h3>Stay unavailable</h3>
-            <p>{loadError || 'This stay could not be found.'}</p>
+            <h3>{t('property.unavailableTitle')}</h3>
+            <p>{loadError || t('property.notFound')}</p>
             <button
               className="host-button empty-state-action"
               type="button"
               onClick={() => onNavigate('explore')}
             >
-              Browse other stays
+              {t('property.browseOther')}
             </button>
           </div>
         ) : (
@@ -250,7 +252,7 @@ function PropertyPage({
               className="property-hero"
               tabIndex={images.length > 1 ? 0 : undefined}
               role={images.length > 1 ? 'group' : undefined}
-              aria-label={images.length > 1 ? 'Property photos, use arrow keys to browse' : undefined}
+              aria-label={images.length > 1 ? t('property.galleryAria') : undefined}
               onKeyDown={(event) => {
                 if (images.length < 2) return
                 if (event.key === 'ArrowLeft') showImage(imageIndex - 1)
@@ -260,14 +262,18 @@ function PropertyPage({
               <PropertyImage
                 key={imageIndex}
                 src={images[imageIndex]}
-                alt={images.length > 0 ? `${property.title} photo ${imageIndex + 1}` : property.title}
+                alt={
+                  images.length > 0
+                    ? t('property.photoAlt', { title: property.title, number: imageIndex + 1 })
+                    : property.title
+                }
               />
               {images.length > 1 && (
                 <>
                   <button
                     className="property-photo-arrow property-photo-previous"
                     type="button"
-                    aria-label="Show previous property photo"
+                    aria-label={t('property.previousPhoto')}
                     onClick={() => showImage(imageIndex - 1)}
                   >
                     ‹
@@ -275,7 +281,7 @@ function PropertyPage({
                   <button
                     className="property-photo-arrow property-photo-next"
                     type="button"
-                    aria-label="Show next property photo"
+                    aria-label={t('property.nextPhoto')}
                     onClick={() => showImage(imageIndex + 1)}
                   >
                     ›
@@ -288,7 +294,7 @@ function PropertyPage({
             </div>
 
             {images.length > 1 && (
-              <div className="property-thumbnails" aria-label="Property photos">
+              <div className="property-thumbnails" aria-label={t('property.photosAria')}>
                 {images.map((image, index) => (
                   <button
                     className={
@@ -296,7 +302,7 @@ function PropertyPage({
                     }
                     type="button"
                     key={`${image.slice(-24)}-${index}`}
-                    aria-label={`Show photo ${index + 1}`}
+                    aria-label={t('property.showPhoto', { number: index + 1 })}
                     aria-current={index === imageIndex ? 'true' : undefined}
                     onClick={() => setSelectedImage(index)}
                   >
@@ -308,32 +314,30 @@ function PropertyPage({
 
             <div className="property-page-grid">
               <div>
-                <p className="explore-eyebrow">{property.propertyType ?? 'Entire stay'}</p>
+                <p className="explore-eyebrow">{property.propertyType ?? t('card.entireStay')}</p>
                 <h1>{property.title}</h1>
                 <p className="property-location">⌖ {property.address}</p>
                 {(hostName || isOwnListing) && (
                   <p className="property-owner">
-                    {isOwnListing ? 'You host this stay' : `Hosted by ${hostName}`}
+                    {isOwnListing
+                      ? t('property.youHost')
+                      : t('property.hostedBy', { name: hostName })}
                   </p>
                 )}
                 <p className="property-description">
-                  {property.description || 'This host has not added a description yet.'}
+                  {property.description || t('property.noDescription')}
                 </p>
                 <div className="property-features">
-                  <span>
-                    ★ Up to {maxGuests} {maxGuests === 1 ? 'guest' : 'guests'}
-                  </span>
-                  <span>⌂ {property.propertyType ?? 'Entire stay'}</span>
-                  <span>✓ Instant confirmation</span>
+                  <span>★ {t('card.upTo', { count: maxGuests })}</span>
+                  <span>⌂ {property.propertyType ?? t('card.entireStay')}</span>
+                  <span>✓ {t('property.instant')}</span>
                 </div>
 
                 <section className="property-availability" aria-labelledby="stay-availability-title">
-                  <h2 id="stay-availability-title">Available dates</h2>
+                  <h2 id="stay-availability-title">{t('property.availableDates')}</h2>
                   {availability.length === 0 ? (
                     <p className="explore-intro">
-                      {isOwnListing
-                        ? 'No dates are open. Add a range from your host dashboard.'
-                        : 'This host has no open dates right now. Message them to ask about availability.'}
+                      {isOwnListing ? t('property.ownNoDates') : t('property.guestNoDates')}
                     </p>
                   ) : (
                     <ul className="availability-range-list">
@@ -343,7 +347,7 @@ function PropertyPage({
                             className="availability-range-button"
                             type="button"
                             disabled={isOwnListing}
-                            title="Use these dates"
+                            title={t('property.useDates')}
                             onClick={() => {
                               const start = range.startDate > today ? range.startDate : today
                               hasChosenDatesRef.current = true
@@ -363,27 +367,24 @@ function PropertyPage({
 
               <aside className="property-booking-card">
                 <strong>{formatMoney(price, property.currency)}</strong>
-                <span>per night</span>
+                <span>{t('property.perNight')}</span>
 
                 {isOwnListing ? (
                   <div className="own-listing-note">
-                    <p>
-                      This is your listing, so it cannot be booked from your account. Guests see
-                      this page exactly as it appears here.
-                    </p>
+                    <p>{t('property.ownListingNote')}</p>
                     <button
                       className="book-button property-rent-button"
                       type="button"
                       onClick={() => onNavigate('host')}
                     >
-                      Manage in host dashboard
+                      {t('property.manageHost')}
                     </button>
                   </div>
                 ) : (
                   <>
                     <div className="property-date-fields">
                       <label>
-                        Check in
+                        {t('explore.checkIn')}
                         <input
                           type="date"
                           min={today}
@@ -399,7 +400,7 @@ function PropertyPage({
                         />
                       </label>
                       <label>
-                        Check out
+                        {t('explore.checkOut')}
                         <input
                           type="date"
                           min={checkIn ? addDaysInput(checkIn, 1) : addDaysInput(today, 1)}
@@ -414,14 +415,14 @@ function PropertyPage({
                     </div>
 
                     <label className="property-guest-field">
-                      Guests
+                      {t('property.guestsLabel')}
                       <select
                         value={guestCount}
                         onChange={(event) => setGuests(Number(event.target.value))}
                       >
                         {Array.from({ length: maxGuests }, (_, index) => index + 1).map((count) => (
                           <option value={count} key={count}>
-                            {count} {count === 1 ? 'guest' : 'guests'}
+                            {t('common.guests', { count })}
                           </option>
                         ))}
                       </select>
@@ -432,17 +433,17 @@ function PropertyPage({
                         className={datesAreOpen ? 'date-status open' : 'date-status closed'}
                         role="status"
                       >
-                        {datesAreOpen
-                          ? '✓ These dates are available'
-                          : '✕ These dates are not open — pick a range from the list'}
+                        {datesAreOpen ? t('property.datesAvailable') : t('property.datesClosed')}
                       </p>
                     )}
 
                     {nights > 0 && (
                       <p className="booking-total" key={`${nights}-${price}`}>
-                        {formatMoney(price, property.currency)} × {nights}{' '}
-                        {nights === 1 ? 'night' : 'nights'} ={' '}
-                        <strong>{formatMoney(total, property.currency)}</strong>
+                        {t('property.total', {
+                          price: formatMoney(price, property.currency),
+                          count: t('common.nights', { count: nights }),
+                          total: formatMoney(total, property.currency),
+                        })}
                       </p>
                     )}
 
@@ -453,10 +454,10 @@ function PropertyPage({
                       onClick={book}
                     >
                       {isBooking
-                        ? 'Booking…'
+                        ? t('property.booking')
                         : availability.length === 0
-                          ? 'No dates available'
-                          : 'Book this stay'}
+                          ? t('property.noDates')
+                          : t('property.book')}
                     </button>
                     <button
                       className={isSaved ? 'save-stay-button saved' : 'save-stay-button'}
@@ -464,7 +465,7 @@ function PropertyPage({
                       aria-pressed={isSaved}
                       onClick={() => onToggleSaved(property.id)}
                     >
-                      {isSaved ? '♥ Saved' : '♡ Save this stay'}
+                      {isSaved ? t('property.savedLabel') : t('property.saveStay')}
                     </button>
                     {ownerId && (
                       <button
@@ -472,7 +473,7 @@ function PropertyPage({
                         type="button"
                         onClick={() => onMessageHost(ownerId, String(property.id))}
                       >
-                        ✉ Message host
+                        ✉ {t('common.messageHost')}
                       </button>
                     )}
                   </>
@@ -486,7 +487,7 @@ function PropertyPage({
                       type="button"
                       onClick={() => onNavigate('bookings')}
                     >
-                      View my bookings
+                      {t('property.viewMyBookings')}
                     </button>
                   </div>
                 )}

@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { useI18n } from '../i18n'
 import type { Property } from '../services/propertyService'
 import PropertyImage from './PropertyImage'
 import {
@@ -19,6 +20,7 @@ type PropertyCardProps = {
 }
 
 function PropertyCard({ property, saved, index = 0, onOpen, onToggleSave }: PropertyCardProps) {
+  const { t } = useI18n()
   const images = getPropertyImages(property)
   const price = formatMoney(getPricePerNight(property), property.currency)
   const guests = property.maxGuests
@@ -37,20 +39,24 @@ function PropertyCard({ property, saved, index = 0, onOpen, onToggleSave }: Prop
           className="property-image-button"
           type="button"
           onClick={onOpen}
-          aria-label={`View details for ${property.title}`}
+          aria-label={t('card.viewDetails', { title: property.title })}
         >
           <PropertyImage src={images[0] ?? ''} alt={property.title} />
         </button>
-        {isOpenNow && <span className="card-badge">Available now</span>}
+        {isOpenNow && <span className="card-badge">{t('card.availableNow')}</span>}
         {images.length > 1 && (
-          <span className="card-photo-count" aria-label={`${images.length} photos`}>
+          <span className="card-photo-count" aria-label={t('card.photosAria', { count: images.length })}>
             ▣ {images.length}
           </span>
         )}
         <button
           className={saved ? 'save-button saved' : 'save-button'}
           type="button"
-          aria-label={saved ? `Remove ${property.title} from saved` : `Save ${property.title}`}
+          aria-label={
+            saved
+              ? t('card.unsaveAria', { title: property.title })
+              : t('card.saveAria', { title: property.title })
+          }
           aria-pressed={saved}
           onClick={onToggleSave}
         >
@@ -61,20 +67,18 @@ function PropertyCard({ property, saved, index = 0, onOpen, onToggleSave }: Prop
         </button>
       </div>
       <div className="experience-details">
-        <p className="card-category">{property.propertyType ?? 'Entire stay'}</p>
+        <p className="card-category">{property.propertyType ?? t('card.entireStay')}</p>
         <h3>{property.title}</h3>
         <div className="card-meta">
           <span>⌖ {property.address}</span>
-          <span>
-            ★ Up to {guests} {guests === 1 ? 'guest' : 'guests'}
-          </span>
+          <span>★ {t('card.upTo', { count: guests })}</span>
         </div>
         <div className="card-footer">
           <strong>
-            {price} <small>/ night</small>
+            {price} <small>{t('card.perNight')}</small>
           </strong>
           <button className="book-button" type="button" onClick={onOpen}>
-            View stay
+            {t('common.viewStay')}
           </button>
         </div>
       </div>

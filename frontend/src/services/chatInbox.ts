@@ -1,3 +1,4 @@
+import { translate } from '../i18n'
 import {
   connectChatSocket,
   listConversations,
@@ -136,7 +137,7 @@ function handleIncoming(message: ChatMessage) {
   }
   if (!isMine && !isOpen) {
     const snippet = message.body.length > 80 ? `${message.body.slice(0, 80)}…` : message.body
-    addNotification(`New message: ${snippet}`)
+    addNotification(translate('messages.newMessageNotification', { snippet }))
   }
 
   if (!known) {
@@ -174,7 +175,7 @@ export async function refreshInbox() {
   } catch (error) {
     if (forGeneration !== generation) return
     publish({
-      error: error instanceof Error ? error.message : 'Unable to load conversations.',
+      error: error instanceof Error ? error.message : translate('messages.loadInboxFailed'),
       isLoading: false,
     })
   }
