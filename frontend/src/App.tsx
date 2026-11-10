@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SESSION_EXPIRED_EVENT, getAccessToken, getStoredUser } from './api/client'
 import { useI18n } from './i18n'
+import { useRipple } from './hooks/useRipple'
 import type { ShellSection } from './components/AppShell'
 import ToastViewport from './components/ToastViewport'
 import BookingsPage from './pages/BookingsPage'
@@ -79,6 +80,7 @@ function viewFromPath(pathname: string): View {
 
 function App() {
   const { t } = useI18n()
+  useRipple()
   const [route, setRoute] = useState<Route>(readRoute)
   const [isAuthenticated, setIsAuthenticated] = useState(Boolean(getAccessToken()))
   const [user, setUser] = useState<AuthUser | null>(getStoredUser<AuthUser>())

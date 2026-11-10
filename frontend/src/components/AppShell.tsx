@@ -1,10 +1,12 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useSlidingIndicator } from '../hooks/useSlidingIndicator'
 import LanguageSwitcher from '../i18n/LanguageSwitcher'
 import { useI18n } from '../i18n'
 import type { AuthUser } from '../services/authService'
 import { getChatInboxSnapshot, subscribeToInbox } from '../services/chatInbox'
 import { getDisplayName, getInitials } from '../utils/user'
 import NotificationBell from './NotificationBell'
+import ScrollProgress from './ScrollProgress'
 import '../App.css'
 
 export type ShellSection = 'explore' | 'bookings' | 'saved' | 'messages' | 'host' | 'profile'
@@ -36,9 +38,36 @@ function AppShell({ active, user, savedCount, onNavigate, onLogout, children }: 
   // user is on Explore, bookings or the host dashboard.
   const { unreadTotal } = useSyncExternalStore(subscribeToInbox, getChatInboxSnapshot)
   const unreadLabel = unreadTotal > 99 ? '99+' : String(unreadTotal)
+  const navRef = useSlidingIndicator<HTMLElement>(active)
+  const [showBackToTop, setShowBackToTop] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => setShowBackToTop(window.scrollY > 600)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  // "/" jumps to the page's search box from anywhere, unless the user is
+  // already typing in a field.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      const search = document.querySelector<HTMLInputElement>('.explore-main input[type="search"]')
+      if (!search) return
+      event.preventDefault()
+      search.focus()
+      search.select()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   return (
     <div className="explore-page">
+      <ScrollProgress />
       <NotificationBell />
       <aside className="explore-sidebar">
         <button
@@ -51,7 +80,7 @@ function AppShell({ active, user, savedCount, onNavigate, onLogout, children }: 
           <span>Rent Right</span>
         </button>
 
-        <nav className="explore-nav" aria-label={t('nav.main')}>
+        <nav className="explore-nav sliding-group sliding-vertical" ref={navRef} aria-label={t('nav.main')}>
           {primaryNav.map((item) => (
             <button
               className={active === item.section ? 'nav-item nav-button active' : 'nav-item nav-button'}
@@ -125,6 +154,16 @@ function AppShell({ active, user, savedCount, onNavigate, onLogout, children }: 
       </nav>
 
       <main className="explore-main">{children}</main>
+
+      <button
+        className={showBackToTop ? 'back-to-top visible' : 'back-to-top'}
+        type="button"
+        aria-label={t('common.backToTop')}
+        tabIndex={showBackToTop ? 0 : -1}
+        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+      >
+        ↑
+      </button>
     </div>
   )
 }
