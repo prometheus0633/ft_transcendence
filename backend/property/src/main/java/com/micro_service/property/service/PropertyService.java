@@ -1,5 +1,7 @@
 package com.micro_service.property.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -10,19 +12,34 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import com.micro_service.property.dto.PropertyRequests;
+import com.micro_service.property.dto.PropertyResponses;
 import com.micro_service.property.entity.Property;
 import com.micro_service.property.entity.PropertyBookingBlock;
 import com.micro_service.property.entity.PropertyImage;
 import com.micro_service.property.entity.PropertyAvailability;
+import com.micro_service.property.entity.PropertyReview;
 import com.micro_service.property.entity.PropertyStatus;
 import com.micro_service.property.repository.PropertyRepository;
+import com.micro_service.property.repository.PropertyReviewRepository;
+import com.micro_service.property.service.BookingStayClient.StayView;
 
 @Service
 public class PropertyService {
-    private final PropertyRepository repository;
+    private static final String FALLBACK_GUEST_NAME = "Guest";
 
-    public PropertyService(PropertyRepository repository) {
+    private final PropertyRepository repository;
+    private final PropertyReviewRepository reviewRepository;
+    private final BookingStayClient bookingStayClient;
+    private final UserDirectoryClient userDirectoryClient;
+
+    public PropertyService(PropertyRepository repository,
+            PropertyReviewRepository reviewRepository,
+            BookingStayClient bookingStayClient,
+            UserDirectoryClient userDirectoryClient) {
         this.repository = repository;
+        this.reviewRepository = reviewRepository;
+        this.bookingStayClient = bookingStayClient;
+        this.userDirectoryClient = userDirectoryClient;
     }
 
     @Transactional(readOnly = true)
@@ -203,6 +220,69 @@ public class PropertyService {
         if (removed) {
             repository.save(property);
         }
+    }
+
+    /**
+     * Posts a review. A review is only accepted for the guest's own booking of
+     * this listing, once the stay is over and the host had confirmed it.
+     */
+    @Transactional
+    public PropertyResponses.ReviewResult addReview(UUID guestId, String authorization,
+            UUID propertyId, PropertyRequests.Review request) {
+        Property property = getPublic(propertyId);
+        StayView stay = bookingStayClient.fetch(request.bookingId(), authorization);
+
+        if (!propertyId.equals(stay.propertyId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "That booking is for another listing");
+        }
+        if (!guestId.equals(stay.guestId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "You can only review your own stays");
+        }
+        boolean confirmed = "CONFIRMED".equals(stay.status()) || "COMPLETED".equals(stay.status());
+        boolean finished = stay.checkOut() != null
+                && !stay.checkOut().isAfter(LocalDate.now());
+        if (!confirmed || !finished) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "You can review this stay once it is over");
+        }
+        if (reviewRepository.existsByBookingId(request.bookingId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "You have already reviewed this stay");
+        }
+
+        String guestName = userDirectoryClient.displayName(guestId, authorization);
+        PropertyReview review = reviewRepository.save(new PropertyReview(propertyId,
+                request.bookingId(), guestId,
+                guestName == null || guestName.isBlank() ? FALLBACK_GUEST_NAME : guestName,
+                request.rating(), trimmedComment(request.comment())));
+
+        property.applyRating(averageOf(propertyId), (int) reviewRepository.countByPropertyId(propertyId));
+        repository.save(property);
+
+        return new PropertyResponses.ReviewResult(PropertyResponses.Review.from(review),
+                property.getRatingAverage(), property.getReviewCount());
+    }
+
+    @Transactional(readOnly = true)
+    public List<PropertyResponses.Review> reviews(UUID propertyId) {
+        getPublic(propertyId);
+        return reviewRepository.findByPropertyIdOrderByCreatedAtDesc(propertyId).stream()
+                .map(PropertyResponses.Review::from)
+                .toList();
+    }
+
+    private BigDecimal averageOf(UUID propertyId) {
+        Double average = reviewRepository.averageRating(propertyId);
+        return average == null ? null
+                : BigDecimal.valueOf(average).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static String trimmedComment(String comment) {
+        if (comment == null) return null;
+        String trimmed = comment.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private void addImage(Property property, PropertyRequests.Image request) {
