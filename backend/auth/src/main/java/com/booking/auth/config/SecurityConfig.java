@@ -42,8 +42,15 @@ public class SecurityConfig {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(AbstractHttpConfigurer::disable)
+                // The HTTP session exists only to carry the Google OAuth handshake
+                // state. The authenticated user must never be stored in it:
+                // otherwise the JSESSIONID cookie alone signs a browser in,
+                // outlives logout and overrides the next user's access token.
                 .sessionManagement(session ->
-                        session                        .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+                        session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+                .securityContext(context -> context.securityContextRepository(
+                        new org.springframework.security.web.context
+                                .RequestAttributeSecurityContextRepository()))
                 .authorizeHttpRequests(auth -> auth
                         // Let error dispatches reach /error so real 4xx/5xx statuses survive.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()

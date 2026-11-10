@@ -1,20 +1,30 @@
-import { useCallback, useEffect, useState } from 'react'
-import { getAccessToken, getStoredUser } from './api/client'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { SESSION_EXPIRED_EVENT, getAccessToken, getStoredUser } from './api/client'
 import type { ShellSection } from './components/AppShell'
+import ToastViewport from './components/ToastViewport'
 import BookingsPage from './pages/BookingsPage'
 import ClientExplore from './pages/ClientExplore'
 import HostDashboard from './pages/HostDashboard'
 import MessagesPage from './pages/MessagesPage'
 import ProfilePage from './pages/ProfilePage'
 import PropertyPage from './pages/PropertyPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
 import SavedPage from './pages/SavedPage'
 import ForgotPasswordPage from './pages/forgot_password.tsx'
 import LoginPage from './pages/loging.tsx'
 import SignupPage from './pages/sign_up.tsx'
-import { exchangeGoogleCode, logout, type AuthUser } from './services/authService'
+import {
+  exchangeGoogleCode,
+  fetchCurrentUser,
+  logout,
+  restoreSession,
+  type AuthUser,
+} from './services/authService'
 import { createConversation } from './services/chatService'
 import { ensureChatSession, stopChatSession } from './services/chatInbox'
+import { setNotificationUser } from './services/notificationService'
 import { SAVED_UPDATED_EVENT, readSavedIds, toggleSavedId } from './services/savedService'
+import { clearToasts, showToast } from './services/toastService'
 
 type View =
   | { name: 'explore' }
@@ -25,59 +35,174 @@ type View =
   | { name: 'messages'; conversationId?: string }
   | { name: 'property'; propertyId: string }
 
+type Route = { pathname: string; search: string }
+
+const sectionPaths: Record<ShellSection, string> = {
+  explore: '/',
+  bookings: '/bookings',
+  saved: '/saved',
+  messages: '/messages',
+  profile: '/profile',
+  host: '/host',
+}
+
+const GOOGLE_CALLBACK_PATH = '/auth/callback'
+const RESET_PASSWORD_PATH = '/reset-password'
+const authPaths = ['/register', '/forgot-password', GOOGLE_CALLBACK_PATH]
+
+function readRoute(): Route {
+  return { pathname: window.location.pathname, search: window.location.search }
+}
+
+// Every screen has its own URL, so the browser's back and forward buttons,
+// reloads and shared links all land on the right page.
 function viewFromPath(pathname: string): View {
-  return pathname === '/messages' ? { name: 'messages' } : { name: 'explore' }
-}
-
-const sectionViews: Record<ShellSection, View> = {
-  explore: { name: 'explore' },
-  bookings: { name: 'bookings' },
-  saved: { name: 'saved' },
-  messages: { name: 'messages' },
-  profile: { name: 'profile' },
-  host: { name: 'host' },
-}
-
-// The app is state-driven (no router yet); the initial view derives from the
-// entry URL so /register deep links open the sign-up form.
-function isRegisterEntry() {
-  return window.location.pathname.endsWith('/register')
+  const [, section, detail] = pathname.split('/')
+  switch (section) {
+    case 'bookings':
+      return { name: 'bookings' }
+    case 'saved':
+      return { name: 'saved' }
+    case 'profile':
+      return { name: 'profile' }
+    case 'host':
+      return { name: 'host' }
+    case 'messages':
+      return { name: 'messages', conversationId: detail || undefined }
+    case 'stays':
+      return detail ? { name: 'property', propertyId: decodeURIComponent(detail) } : { name: 'explore' }
+    default:
+      return { name: 'explore' }
+  }
 }
 
 function App() {
-  const [showSignup, setShowSignup] = useState(isRegisterEntry())
-  const [showForgotPassword, setShowForgotPassword] = useState(false)
+  const [route, setRoute] = useState<Route>(readRoute)
   const [isAuthenticated, setIsAuthenticated] = useState(Boolean(getAccessToken()))
   const [user, setUser] = useState<AuthUser | null>(getStoredUser<AuthUser>())
+  // A tab without an access token may still own a refresh cookie (a new tab,
+  // a reopened browser). Try that before showing the sign-in form.
+  const [isRestoring, setIsRestoring] = useState(
+    () =>
+      !getAccessToken() &&
+      window.location.pathname !== GOOGLE_CALLBACK_PATH &&
+      window.location.pathname !== RESET_PASSWORD_PATH,
+  )
   const [googleAuthError, setGoogleAuthError] = useState('')
   const [messagesError, setMessagesError] = useState('')
-  const [view, setView] = useState<View>(() => viewFromPath(window.location.pathname))
   const [savedIds, setSavedIds] = useState<string[]>(() =>
     readSavedIds(getStoredUser<AuthUser>()?.id),
   )
-  const isGoogleCallback = window.location.pathname === '/auth/callback'
-  const googleCallbackCode = new URLSearchParams(window.location.search).get('code')
+  const inAppNavigations = useRef(0)
+
+  const view = viewFromPath(route.pathname)
+  const isGoogleCallback = route.pathname === GOOGLE_CALLBACK_PATH
+  const googleCallbackCode = isGoogleCallback
+    ? new URLSearchParams(route.search).get('code')
+    : null
   const displayedGoogleAuthError =
     isGoogleCallback && !googleCallbackCode
       ? 'Google sign-in did not return an authorization code.'
       : googleAuthError
+
+  const adoptUser = useCallback((nextUser: AuthUser | null) => {
+    setUser(nextUser)
+    setIsAuthenticated(true)
+    setSavedIds(readSavedIds(nextUser?.id))
+  }, [])
+
+  const go = useCallback((path: string, options: { replace?: boolean } = {}) => {
+    const current = `${window.location.pathname}${window.location.search}`
+    if (path !== current) {
+      if (options.replace) {
+        window.history.replaceState({}, '', path)
+      } else {
+        window.history.pushState({}, '', path)
+        inAppNavigations.current += 1
+      }
+    }
+    setRoute(readRoute())
+    window.scrollTo({ top: 0 })
+  }, [])
+
+  useEffect(() => {
+    const handlePopState = () => {
+      inAppNavigations.current = Math.max(0, inAppNavigations.current - 1)
+      setRoute(readRoute())
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  // Session start-up: renew from the refresh cookie, or re-read the profile so
+  // a name changed in another tab shows up here.
+  useEffect(() => {
+    let isActive = true
+
+    if (getAccessToken()) {
+      fetchCurrentUser()
+        .then((fresh) => {
+          if (isActive) setUser(fresh)
+        })
+        .catch(() => undefined)
+      return () => {
+        isActive = false
+      }
+    }
+
+    const { pathname } = window.location
+    if (pathname === GOOGLE_CALLBACK_PATH || pathname === RESET_PASSWORD_PATH) {
+      return
+    }
+
+    restoreSession()
+      .then((restored) => {
+        if (isActive && restored) adoptUser(restored)
+      })
+      .finally(() => {
+        if (isActive) setIsRestoring(false)
+      })
+
+    return () => {
+      isActive = false
+    }
+  }, [adoptUser])
+
+  useEffect(() => {
+    function handleSessionExpired() {
+      setIsAuthenticated(false)
+      setUser(null)
+      setSavedIds([])
+      setMessagesError('')
+      showToast('Your session has expired. Please sign in again.', 'info')
+    }
+
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired)
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired)
+  }, [])
 
   useEffect(() => {
     if (!isGoogleCallback || !googleCallbackCode) {
       return
     }
 
+    let isActive = true
     exchangeGoogleCode(googleCallbackCode)
       .then((response) => {
-        setUser(response.user ?? null)
-        setIsAuthenticated(true)
-        window.history.replaceState({}, '', '/')
+        if (!isActive) return
+        adoptUser(response.user ?? null)
+        go('/', { replace: true })
       })
       .catch(() => {
+        if (!isActive) return
         setGoogleAuthError('Unable to complete Google sign-in. Please try again.')
-        window.history.replaceState({}, '', '/')
+        go('/', { replace: true })
       })
-  }, [googleCallbackCode, isGoogleCallback])
+
+    return () => {
+      isActive = false
+    }
+  }, [googleCallbackCode, isGoogleCallback, go, adoptUser])
 
   // One chat session for the whole signed-in app: the socket and unread
   // counts stay alive across pages and stop as soon as the user logs out.
@@ -88,209 +213,257 @@ function App() {
   }, [isAuthenticated, user?.id])
 
   useEffect(() => {
+    setNotificationUser(isAuthenticated ? user?.id : null)
+  }, [isAuthenticated, user?.id])
+
+  useEffect(() => {
     function refreshSaved() {
       setSavedIds(readSavedIds(user?.id))
     }
 
-    refreshSaved()
     window.addEventListener(SAVED_UPDATED_EVENT, refreshSaved)
-    return () => window.removeEventListener(SAVED_UPDATED_EVENT, refreshSaved)
+    // Another tab saving a stay updates this one too.
+    window.addEventListener('storage', refreshSaved)
+    return () => {
+      window.removeEventListener(SAVED_UPDATED_EVENT, refreshSaved)
+      window.removeEventListener('storage', refreshSaved)
+    }
   }, [user?.id])
 
-  const navigate = useCallback((section: ShellSection) => {
-    const nextView = sectionViews[section]
-    setView(nextView)
-    window.history.pushState({}, '', section === 'messages' ? '/messages' : '/')
-  }, [])
+  const navigate = useCallback(
+    (section: ShellSection) => {
+      setMessagesError('')
+      go(sectionPaths[section])
+    },
+    [go],
+  )
 
-  useEffect(() => {
-    const handlePopState = () => setView(viewFromPath(window.location.pathname))
-    window.addEventListener('popstate', handlePopState)
-    return () => window.removeEventListener('popstate', handlePopState)
-  }, [])
+  const openProperty = useCallback(
+    (propertyId: string) => {
+      go(`/stays/${encodeURIComponent(propertyId)}`)
+    },
+    [go],
+  )
 
-  const openProperty = useCallback((propertyId: string) => {
-    setView({ name: 'property', propertyId })
-  }, [])
+  const leaveProperty = useCallback(() => {
+    // Return to wherever the stay was opened from (explore, saved, bookings).
+    if (inAppNavigations.current > 0) {
+      window.history.back()
+    } else {
+      go('/')
+    }
+  }, [go])
 
   // Reuses an existing thread when there is one, then opens it. A failure to
   // create still lands on the inbox so the user is never stuck on a dead click.
   const openMessages = useCallback(
     async (participantId?: string, propertyId?: string) => {
       setMessagesError('')
-      setView({ name: 'messages' })
-      window.history.pushState({}, '', '/messages')
+      go('/messages')
 
       if (!participantId) {
         return
       }
       try {
-        const conversation = await createConversation(participantId, propertyId)
-        setView({ name: 'messages', conversationId: conversation.id })
+        const conversation = await createConversation(participantId, propertyId || undefined)
+        // Only follow through if the user is still waiting on the inbox.
+        if (window.location.pathname === '/messages') {
+          go(`/messages/${conversation.id}`, { replace: true })
+        }
       } catch {
-        setMessagesError('Unable to start a conversation with this host. Please try again.')
+        setMessagesError('Unable to start that conversation. Please try again.')
       }
     },
-    [],
+    [go],
+  )
+
+  const selectConversation = useCallback(
+    (conversationId: string) => {
+      setMessagesError('')
+      go(`/messages/${conversationId}`, { replace: true })
+    },
+    [go],
   )
 
   const handleToggleSaved = useCallback(
     (propertyId: string | number) => {
+      const wasSaved = readSavedIds(user?.id).includes(String(propertyId))
       setSavedIds(toggleSavedId(user?.id, propertyId))
+      showToast(wasSaved ? 'Removed from your saved stays.' : 'Saved to your shortlist.', 'success')
     },
     [user?.id],
+  )
+
+  const handleSignedIn = useCallback(
+    (signedInUser?: AuthUser) => {
+      adoptUser(signedInUser ?? null)
+      setIsRestoring(false)
+      if (authPaths.includes(window.location.pathname)) {
+        go('/', { replace: true })
+      }
+    },
+    [go, adoptUser],
   )
 
   const handleLogout = useCallback(async () => {
     try {
       await logout()
+    } catch {
+      // The local session is cleared regardless of the network result.
     } finally {
       setUser(null)
       setIsAuthenticated(false)
       setSavedIds([])
-      setView({ name: 'explore' })
       setMessagesError('')
-      window.history.replaceState({}, '', '/')
+      clearToasts()
+      go('/', { replace: true })
     }
-  }, [])
+  }, [go])
 
-  if (displayedGoogleAuthError) {
-    return (
-      <main className="login-page">
-        <section className="login-card" aria-labelledby="google-auth-error-title">
-          <p className="eyebrow">Sign-in problem</p>
-          <h1 id="google-auth-error-title">Google sign-in failed</h1>
-          <p className="error-message" role="alert">
-            {displayedGoogleAuthError}
-          </p>
-          <button className="text-button" type="button" onClick={() => setGoogleAuthError('')}>
-            Back to sign in
-          </button>
-        </section>
-      </main>
-    )
-  }
-
-  if (isAuthenticated) {
-    if (view.name === 'property') {
+  function renderScreen() {
+    if (displayedGoogleAuthError) {
       return (
-        <PropertyPage
-          key={view.propertyId}
-          propertyId={view.propertyId}
-          user={user}
-          savedIds={savedIds}
-          onToggleSaved={handleToggleSaved}
-          onMessageHost={(ownerId, propertyId) => {
-            void openMessages(String(ownerId), String(propertyId))
-          }}
-          onNavigate={navigate}
-          onLogout={handleLogout}
+        <main className="login-page">
+          <section className="login-card" aria-labelledby="google-auth-error-title">
+            <p className="eyebrow">Sign-in problem</p>
+            <h1 id="google-auth-error-title">Google sign-in failed</h1>
+            <p className="error-message" role="alert">
+              {displayedGoogleAuthError}
+            </p>
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => {
+                setGoogleAuthError('')
+                go('/', { replace: true })
+              }}
+            >
+              Back to sign in
+            </button>
+          </section>
+        </main>
+      )
+    }
+
+    if (route.pathname === RESET_PASSWORD_PATH) {
+      return (
+        <ResetPasswordPage
+          token={new URLSearchParams(route.search).get('token') ?? ''}
+          onDone={() => go('/', { replace: true })}
+          onRequestNewLink={() => go('/forgot-password', { replace: true })}
         />
       )
     }
 
-    if (view.name === 'messages') {
+    if (isRestoring || (isGoogleCallback && !isAuthenticated)) {
       return (
-        <MessagesPage
-          key={`${view.conversationId ?? 'inbox'}:${messagesError}`}
-          user={user}
-          savedCount={savedIds.length}
-          initialConversationId={view.conversationId ?? null}
-          initialError={messagesError}
-          onNavigate={navigate}
-          onLogout={handleLogout}
+        <main className="app-splash" aria-busy="true">
+          <div className="brand-mark app-splash-mark" aria-hidden="true">
+            ✦
+          </div>
+          <p>Loading Rent Right…</p>
+        </main>
+      )
+    }
+
+    if (!isAuthenticated) {
+      if (route.pathname === '/register') {
+        return <SignupPage onBackToLogin={() => go('/')} onSignup={handleSignedIn} />
+      }
+      if (route.pathname === '/forgot-password') {
+        return <ForgotPasswordPage onBackToLogin={() => go('/')} />
+      }
+      return (
+        <LoginPage
+          onCreateAccount={() => go('/register')}
+          onForgotPassword={() => go('/forgot-password')}
+          onLogin={handleSignedIn}
         />
       )
     }
 
-    if (view.name === 'bookings') {
-      return (
-        <BookingsPage
-          user={user}
-          savedCount={savedIds.length}
-          onOpenProperty={openProperty}
-          onMessageHost={(ownerId, propertyId) => {
-            void openMessages(ownerId, propertyId)
-          }}
-          onNavigate={navigate}
-          onLogout={handleLogout}
-        />
-      )
+    const shell = {
+      user,
+      onNavigate: navigate,
+      onLogout: handleLogout,
     }
 
-    if (view.name === 'saved') {
-      return (
-        <SavedPage
-          user={user}
-          savedIds={savedIds}
-          onToggleSaved={handleToggleSaved}
-          onOpenProperty={openProperty}
-          onNavigate={navigate}
-          onLogout={handleLogout}
-        />
-      )
+    switch (view.name) {
+      case 'property':
+        return (
+          <PropertyPage
+            key={view.propertyId}
+            {...shell}
+            propertyId={view.propertyId}
+            savedIds={savedIds}
+            onToggleSaved={handleToggleSaved}
+            onBack={leaveProperty}
+            onMessageHost={(ownerId, propertyId) => {
+              void openMessages(String(ownerId), String(propertyId))
+            }}
+          />
+        )
+      case 'messages':
+        return (
+          <MessagesPage
+            {...shell}
+            savedCount={savedIds.length}
+            conversationId={view.conversationId ?? null}
+            startError={messagesError}
+            onSelectConversation={selectConversation}
+            onOpenProperty={openProperty}
+          />
+        )
+      case 'bookings':
+        return (
+          <BookingsPage
+            {...shell}
+            savedCount={savedIds.length}
+            onOpenProperty={openProperty}
+            onMessageHost={(ownerId, propertyId) => {
+              void openMessages(ownerId, propertyId)
+            }}
+          />
+        )
+      case 'saved':
+        return (
+          <SavedPage
+            {...shell}
+            savedIds={savedIds}
+            onToggleSaved={handleToggleSaved}
+            onOpenProperty={openProperty}
+          />
+        )
+      case 'profile':
+        return <ProfilePage {...shell} savedCount={savedIds.length} onUserUpdated={setUser} />
+      case 'host':
+        return (
+          <HostDashboard
+            {...shell}
+            savedCount={savedIds.length}
+            onOpenProperty={openProperty}
+            onMessageGuest={(guestId, propertyId) => {
+              void openMessages(guestId, propertyId)
+            }}
+          />
+        )
+      default:
+        return (
+          <ClientExplore
+            {...shell}
+            savedIds={savedIds}
+            onToggleSaved={handleToggleSaved}
+            onOpenProperty={openProperty}
+          />
+        )
     }
-
-    if (view.name === 'profile') {
-      return (
-        <ProfilePage
-          user={user}
-          savedCount={savedIds.length}
-          onNavigate={navigate}
-          onLogout={handleLogout}
-        />
-      )
-    }
-
-    if (view.name === 'host') {
-      return (
-        <HostDashboard
-          user={user}
-          savedCount={savedIds.length}
-          onMessageGuest={(guestId, propertyId) => {
-            void openMessages(guestId, propertyId)
-          }}
-          onNavigate={navigate}
-          onLogout={handleLogout}
-        />
-      )
-    }
-
-    return (
-      <ClientExplore
-        user={user}
-        savedIds={savedIds}
-        onToggleSaved={handleToggleSaved}
-        onOpenProperty={openProperty}
-        onNavigate={navigate}
-        onLogout={handleLogout}
-      />
-    )
-  }
-
-  if (showSignup) {
-    return <SignupPage onBackToLogin={() => setShowSignup(false)} />
-  }
-
-  if (showForgotPassword) {
-    return <ForgotPasswordPage onBackToLogin={() => setShowForgotPassword(false)} />
   }
 
   return (
-    <LoginPage
-      onCreateAccount={() => {
-        setShowForgotPassword(false)
-        setShowSignup(true)
-      }}
-      onForgotPassword={() => {
-        setShowSignup(false)
-        setShowForgotPassword(true)
-      }}
-      onLogin={(loggedInUser) => {
-        setUser(loggedInUser ?? null)
-        setIsAuthenticated(true)
-      }}
-    />
+    <>
+      {renderScreen()}
+      <ToastViewport />
+    </>
   )
 }
 

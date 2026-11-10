@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import AppShell, { type ShellSection } from '../components/AppShell'
 import BenguerirMap from '../components/BenguerirMap'
-import PropertyCard from '../components/PropertyCard'
+import PropertyCard, { PropertyCardSkeleton } from '../components/PropertyCard'
+import { useLiveResource } from '../hooks/useLiveResource'
 import { listProperties, type Property } from '../services/propertyService'
 import type { AuthUser } from '../services/authService'
 import {
   coversRange,
+  formatDate,
+  formatMoney,
   getPricePerNight,
   getPropertyAvailability,
   todayInputValue,
@@ -14,8 +17,16 @@ import '../App.css'
 
 type Filter = 'All stays' | 'Budget friendly' | 'Family ready' | 'Available today'
 type ExploreView = 'list' | 'map'
+type SortOrder = 'newest' | 'price-low' | 'price-high' | 'guests'
 
 const filters: Filter[] = ['All stays', 'Budget friendly', 'Family ready', 'Available today']
+
+const sortLabels: Record<SortOrder, string> = {
+  newest: 'Newest first',
+  'price-low': 'Price: low to high',
+  'price-high': 'Price: high to low',
+  guests: 'Most guests',
+}
 
 type ClientExploreProps = {
   user: AuthUser | null
@@ -26,16 +37,11 @@ type ClientExploreProps = {
   onLogout: () => void
 }
 
-function matchesFilter(property: Property, filter: Filter) {
-  if (filter === 'Budget friendly') return getPricePerNight(property) <= 100
-  if (filter === 'Family ready') return property.maxGuests >= 3
-  if (filter === 'Available today') {
-    const today = todayInputValue()
-    return getPropertyAvailability(property).some(
-      (range) => range.startDate <= today && range.endDate >= today,
-    )
-  }
-  return true
+function medianPrice(properties: Property[]) {
+  const prices = properties.map(getPricePerNight).sort((a, b) => a - b)
+  if (prices.length === 0) return 0
+  const middle = Math.floor(prices.length / 2)
+  return prices.length % 2 === 0 ? (prices[middle - 1] + prices[middle]) / 2 : prices[middle]
 }
 
 function ClientExplore({
@@ -46,56 +52,73 @@ function ClientExplore({
   onNavigate,
   onLogout,
 }: ClientExploreProps) {
-  const [properties, setProperties] = useState<Property[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState('')
+  // The catalog refreshes in the background, so a stay published or booked
+  // by someone else appears without reloading the page.
+  const {
+    data,
+    error,
+    isLoading,
+    reload,
+  } = useLiveResource(() => listProperties({ fresh: true }), {
+    intervalMs: 60_000,
+    fallbackError: 'Unable to load stays right now. Please try again in a moment.',
+  })
+  const properties = useMemo(() => data ?? [], [data])
+
   const [search, setSearch] = useState('')
   const [activeFilter, setActiveFilter] = useState<Filter>('All stays')
+  const [sortOrder, setSortOrder] = useState<SortOrder>('newest')
   const [isDateFilterOpen, setIsDateFilterOpen] = useState(false)
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [appliedDates, setAppliedDates] = useState({ from: '', to: '' })
   const [exploreView, setExploreView] = useState<ExploreView>('list')
   const today = todayInputValue()
+  // Typing stays responsive while a long list re-filters.
+  const deferredSearch = useDeferredValue(search)
 
-  useEffect(() => {
-    let isMounted = true
-
-    listProperties()
-      .then((list) => {
-        if (isMounted) {
-          setProperties(list)
-          setError('')
-        }
-      })
-      .catch(() => {
-        if (isMounted) setError('Unable to load stays right now. Please try again in a moment.')
-      })
-      .finally(() => {
-        if (isMounted) setIsLoading(false)
-      })
-
-    return () => {
-      isMounted = false
-    }
-  }, [])
+  // "Budget friendly" follows the catalog: the cheaper half of what is listed.
+  const budgetLimit = useMemo(() => medianPrice(properties), [properties])
 
   const visibleProperties = useMemo(() => {
-    const query = search.trim().toLowerCase()
+    const query = deferredSearch.trim().toLowerCase()
 
-    return properties.filter((property) => {
+    const matches = properties.filter((property) => {
       const matchesSearch =
         !query ||
         `${property.title} ${property.address} ${property.description ?? ''}`
           .toLowerCase()
           .includes(query)
-      const matchesAppliedDates =
-        !appliedDates.from ||
-        coversRange(getPropertyAvailability(property), appliedDates.from, appliedDates.to)
+      if (!matchesSearch) return false
 
-      return matchesSearch && matchesFilter(property, activeFilter) && matchesAppliedDates
+      const availability = getPropertyAvailability(property)
+      if (appliedDates.from && !coversRange(availability, appliedDates.from, appliedDates.to)) {
+        return false
+      }
+
+      if (activeFilter === 'Budget friendly') return getPricePerNight(property) <= budgetLimit
+      if (activeFilter === 'Family ready') return property.maxGuests >= 3
+      if (activeFilter === 'Available today') {
+        return availability.some((range) => range.startDate <= today && range.endDate > today)
+      }
+      return true
     })
-  }, [properties, search, activeFilter, appliedDates])
+
+    const sorted = [...matches]
+    if (sortOrder === 'price-low') {
+      sorted.sort((a, b) => getPricePerNight(a) - getPricePerNight(b))
+    } else if (sortOrder === 'price-high') {
+      sorted.sort((a, b) => getPricePerNight(b) - getPricePerNight(a))
+    } else if (sortOrder === 'guests') {
+      sorted.sort((a, b) => b.maxGuests - a.maxGuests)
+    } else {
+      sorted.sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
+    }
+    return sorted
+  }, [properties, deferredSearch, activeFilter, appliedDates, sortOrder, budgetLimit, today])
+
+  const hasActiveFilters =
+    Boolean(search.trim()) || activeFilter !== 'All stays' || Boolean(appliedDates.from)
 
   const dateError =
     dateFrom && dateTo && dateTo <= dateFrom
@@ -115,6 +138,12 @@ function ClientExplore({
     setDateTo('')
     setAppliedDates({ from: '', to: '' })
     setIsDateFilterOpen(false)
+  }
+
+  function resetFilters() {
+    setSearch('')
+    setActiveFilter('All stays')
+    clearDates()
   }
 
   return (
@@ -165,6 +194,11 @@ function ClientExplore({
                 key={filter}
                 type="button"
                 aria-pressed={activeFilter === filter}
+                title={
+                  filter === 'Budget friendly' && budgetLimit > 0
+                    ? `${formatMoney(budgetLimit)} per night or less`
+                    : undefined
+                }
                 onClick={() => setActiveFilter(filter)}
               >
                 {filter}
@@ -177,7 +211,10 @@ function ClientExplore({
             aria-expanded={isDateFilterOpen}
             onClick={() => setIsDateFilterOpen((open) => !open)}
           >
-            ◫ {appliedDates.from ? `${appliedDates.from} → ${appliedDates.to}` : 'Dates'}
+            ◫{' '}
+            {appliedDates.from
+              ? `${formatDate(appliedDates.from)} → ${formatDate(appliedDates.to)}`
+              : 'Dates'}
           </button>
         </div>
 
@@ -205,14 +242,23 @@ function ClientExplore({
               />
             </label>
             <div className="date-filter-actions">
-              <button className="availability-apply" type="button" onClick={applyDates} disabled={!dateFrom || !dateTo || Boolean(dateError)}>
+              <button
+                className="availability-apply"
+                type="button"
+                onClick={applyDates}
+                disabled={!dateFrom || !dateTo || Boolean(dateError)}
+              >
                 Apply dates
               </button>
               <button className="availability-clear" type="button" onClick={clearDates}>
                 Clear
               </button>
             </div>
-            {dateError && <p className="date-error" role="alert">{dateError}</p>}
+            {dateError && (
+              <p className="date-error" role="alert">
+                {dateError}
+              </p>
+            )}
           </div>
         )}
 
@@ -222,9 +268,24 @@ function ClientExplore({
             <h2>{activeFilter === 'All stays' ? 'Popular stays' : activeFilter}</h2>
           </div>
           <div className="results-toolbar">
-            <span className="results-count">
-              {visibleProperties.length} {visibleProperties.length === 1 ? 'stay' : 'stays'}
+            <span className="results-count" aria-live="polite">
+              {isLoading
+                ? 'Loading…'
+                : `${visibleProperties.length} ${visibleProperties.length === 1 ? 'stay' : 'stays'}`}
             </span>
+            <label className="sort-select">
+              <span className="sr-only">Sort stays</span>
+              <select
+                value={sortOrder}
+                onChange={(event) => setSortOrder(event.target.value as SortOrder)}
+              >
+                {(Object.keys(sortLabels) as SortOrder[]).map((order) => (
+                  <option value={order} key={order}>
+                    {sortLabels[order]}
+                  </option>
+                ))}
+              </select>
+            </label>
             <div className="view-switcher" aria-label="Choose results view">
               <button
                 className={exploreView === 'list' ? 'view-switch active' : 'view-switch'}
@@ -247,22 +308,34 @@ function ClientExplore({
         </section>
 
         {isLoading ? (
-          <div className="empty-state">
-            <p>Loading stays…</p>
+          <div className="experience-grid" aria-busy="true" aria-label="Loading stays">
+            {Array.from({ length: 8 }, (_, index) => (
+              <PropertyCardSkeleton key={index} />
+            ))}
           </div>
         ) : error ? (
-          <p className="error-message" role="alert">
-            {error}
-          </p>
+          <div className="empty-state">
+            <span aria-hidden="true">!</span>
+            <h3>Stays could not be loaded</h3>
+            <p>{error}</p>
+            <button
+              className="host-button empty-state-action"
+              type="button"
+              onClick={() => void reload()}
+            >
+              Try again
+            </button>
+          </div>
         ) : visibleProperties.length > 0 ? (
           exploreView === 'map' ? (
-            <BenguerirMap properties={visibleProperties} />
+            <BenguerirMap properties={visibleProperties} onOpenProperty={onOpenProperty} />
           ) : (
             <div className="experience-grid">
-              {visibleProperties.map((property) => (
+              {visibleProperties.map((property, index) => (
                 <PropertyCard
                   key={property.id}
                   property={property}
+                  index={index}
                   saved={savedIds.includes(String(property.id))}
                   onOpen={() => onOpenProperty(String(property.id))}
                   onToggleSave={() => onToggleSaved(property.id)}
@@ -270,21 +343,26 @@ function ClientExplore({
               ))}
             </div>
           )
-        ) : (
+        ) : hasActiveFilters ? (
           <div className="empty-state">
             <span aria-hidden="true">⌕</span>
             <h3>No stays match those filters</h3>
             <p>Try another search, a different filter or clear the dates.</p>
+            <button className="host-button empty-state-action" type="button" onClick={resetFilters}>
+              Reset filters
+            </button>
+          </div>
+        ) : (
+          <div className="empty-state">
+            <span aria-hidden="true">⌂</span>
+            <h3>No stays are published yet</h3>
+            <p>Be the first host in Benguerir — it takes about a minute to list a place.</p>
             <button
               className="host-button empty-state-action"
               type="button"
-              onClick={() => {
-                setSearch('')
-                setActiveFilter('All stays')
-                clearDates()
-              }}
+              onClick={() => onNavigate('host')}
             >
-              Reset filters
+              List your place
             </button>
           </div>
         )}

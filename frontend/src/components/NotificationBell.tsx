@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   NOTIFICATIONS_UPDATED_EVENT,
   readNotifications,
@@ -25,6 +25,7 @@ function NotificationBell() {
   const [isOpen, setIsOpen] = useState(false)
   const [notifications, setNotifications] = useState<Notification[]>(readNotifications)
   const unreadCount = notifications.filter((notification) => !notification.read).length
+  const containerRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     function refreshNotifications() {
@@ -35,6 +36,25 @@ function NotificationBell() {
     return () => window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, refreshNotifications)
   }, [])
 
+  // Close the panel on an outside click or Escape, like any other popover.
+  useEffect(() => {
+    if (!isOpen) return
+
+    function handlePointerDown(event: PointerEvent) {
+      if (!containerRef.current?.contains(event.target as Node)) setIsOpen(false)
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setIsOpen(false)
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isOpen])
+
   function markAllAsRead() {
     const updatedNotifications = notifications.map((notification) => ({
       ...notification,
@@ -44,8 +64,13 @@ function NotificationBell() {
     saveNotifications(updatedNotifications)
   }
 
+  function clearAll() {
+    setNotifications([])
+    saveNotifications([])
+  }
+
   return (
-    <div className="notification-center">
+    <div className="notification-center" ref={containerRef}>
       <button
         className="notification-button"
         type="button"
@@ -54,17 +79,25 @@ function NotificationBell() {
         onClick={() => setIsOpen((open) => !open)}
       >
         <NotificationIcon />
-        {unreadCount > 0 && <span className="notification-badge">{unreadCount}</span>}
+        {unreadCount > 0 && (
+          <span className="notification-badge" key={unreadCount}>
+            {unreadCount > 9 ? '9+' : unreadCount}
+          </span>
+        )}
       </button>
       {isOpen && (
         <section className="notification-panel" aria-label="Notifications">
           <div className="notification-panel-header">
             <strong>Notifications</strong>
-            {unreadCount > 0 && (
+            {unreadCount > 0 ? (
               <button className="notification-read-button" type="button" onClick={markAllAsRead}>
                 Mark all read
               </button>
-            )}
+            ) : notifications.length > 0 ? (
+              <button className="notification-read-button" type="button" onClick={clearAll}>
+                Clear all
+              </button>
+            ) : null}
           </div>
           {notifications.length === 0 ? (
             <p className="notification-empty">You have no notifications.</p>

@@ -50,11 +50,40 @@ export type CreatePropertyInput = {
   amenities?: string[]
 }
 
-export type PropertyUpdateInput = Partial<CreatePropertyInput> & {
+export type PropertyUpdateInput = Partial<
+  Pick<CreatePropertyInput, 'title' | 'description' | 'address' | 'pricePerNight' | 'maxGuests'>
+>
+
+// Several screens need the public catalog (explore, saved, bookings,
+// messages). A short-lived shared copy stops every navigation from downloading
+// it again; anything that changes a listing invalidates it.
+const CATALOG_TTL_MS = 15_000
+let catalog: { loadedAt: number; request: Promise<Property[]> } | null = null
+
+export function invalidatePropertyCatalog() {
+  catalog = null
 }
 
-export function listProperties() {
-  return apiRequest<Property[]>('/properties')
+export function listProperties(options: { fresh?: boolean } = {}) {
+  if (!options.fresh && catalog && Date.now() - catalog.loadedAt < CATALOG_TTL_MS) {
+    return catalog.request
+  }
+
+  const request = apiRequest<Property[]>('/properties')
+  const entry = { loadedAt: Date.now(), request }
+  catalog = entry
+  request.catch(() => {
+    if (catalog === entry) catalog = null
+  })
+  return request
+}
+
+async function changingCatalog<T>(request: Promise<T>) {
+  try {
+    return await request
+  } finally {
+    invalidatePropertyCatalog()
+  }
 }
 
 export function listOwnedProperties() {
@@ -66,7 +95,7 @@ export function getProperty(id: string | number) {
 }
 
 export function createProperty(input: CreatePropertyInput) {
-  return apiRequest<Property>('/properties', { method: 'POST', body: input })
+  return changingCatalog(apiRequest<Property>('/properties', { method: 'POST', body: input }))
 }
 
 export function addPropertyImage(
@@ -74,10 +103,18 @@ export function addPropertyImage(
   imageUrl: string,
   displayOrder?: number,
 ) {
-  return apiRequest<Property>(`/properties/${id}/images`, {
-    method: 'POST',
-    body: { imageUrl, displayOrder },
-  })
+  return changingCatalog(
+    apiRequest<Property>(`/properties/${id}/images`, {
+      method: 'POST',
+      body: { imageUrl, displayOrder },
+    }),
+  )
+}
+
+export function removePropertyImage(id: string | number, imageId: string) {
+  return changingCatalog(
+    apiRequest<Property>(`/properties/${id}/images/${imageId}`, { method: 'DELETE' }),
+  )
 }
 
 export function addPropertyAvailability(
@@ -85,24 +122,26 @@ export function addPropertyAvailability(
   availableFrom: string,
   availableTo: string,
 ) {
-  return apiRequest<Property>(`/properties/${id}/availability`, {
-    method: 'POST',
-    body: { availableFrom, availableTo },
-  })
+  return changingCatalog(
+    apiRequest<Property>(`/properties/${id}/availability`, {
+      method: 'POST',
+      body: { availableFrom, availableTo },
+    }),
+  )
 }
 
 export function updateProperty(id: string | number, input: PropertyUpdateInput) {
-  return apiRequest<Property>(`/properties/${id}`, { method: 'PATCH', body: input })
+  return changingCatalog(apiRequest<Property>(`/properties/${id}`, { method: 'PATCH', body: input }))
 }
 
 export function deleteProperty(id: string | number) {
-  return apiRequest<void>(`/properties/${id}`, { method: 'DELETE' })
+  return changingCatalog(apiRequest<void>(`/properties/${id}`, { method: 'DELETE' }))
 }
 
 export function publishProperty(id: string | number) {
-  return apiRequest<Property>(`/properties/${id}/publish`, { method: 'POST' })
+  return changingCatalog(apiRequest<Property>(`/properties/${id}/publish`, { method: 'POST' }))
 }
 
 export function unpublishProperty(id: string | number) {
-  return apiRequest<Property>(`/properties/${id}/unpublish`, { method: 'POST' })
+  return changingCatalog(apiRequest<Property>(`/properties/${id}/unpublish`, { method: 'POST' }))
 }

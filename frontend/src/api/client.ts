@@ -10,9 +10,15 @@ const USER_STORAGE_KEY = 'rent_user'
 const LEGACY_TOKEN_STORAGE_KEY = 'gather_access_token'
 const LEGACY_USER_STORAGE_KEY = 'gather_user'
 
+/** Fired when the session can no longer be renewed; the app returns to sign-in. */
+export const SESSION_EXPIRED_EVENT = 'rent-session-expired'
+
 type RequestOptions = Omit<RequestInit, 'body'> & {
   body?: unknown
+  /** End the session when the request is still unauthorized after a refresh. */
   redirectOnUnauthorized?: boolean
+  /** Set to false when a 401 means "wrong password", not "expired session". */
+  refreshOnUnauthorized?: boolean
 }
 
 export class ApiError extends Error {
@@ -77,48 +83,152 @@ async function readResponseBody(response: Response) {
   }
 }
 
+function humanizeField(field: string) {
+  const words = field.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
 function getErrorMessage(body: unknown, fallback: string) {
   if (typeof body === 'object' && body !== null) {
-    const errorBody = body as { message?: unknown; error?: unknown; detail?: unknown }
+    const errorBody = body as {
+      message?: unknown
+      error?: unknown
+      detail?: unknown
+      fieldErrors?: unknown
+    }
+
+    // The auth service reports validation problems per field; "Validation
+    // failed" on its own tells the user nothing about what to change.
+    if (typeof errorBody.fieldErrors === 'object' && errorBody.fieldErrors !== null) {
+      const details = Object.entries(errorBody.fieldErrors as Record<string, unknown>)
+        .filter(([, message]) => typeof message === 'string' && message)
+        .map(([field, message]) => `${humanizeField(field)} ${String(message)}`)
+      if (details.length > 0) {
+        return `${details.join('. ')}.`
+      }
+    }
+
     const message = errorBody.message ?? errorBody.error ?? errorBody.detail
-    if (typeof message === 'string') {
+    if (typeof message === 'string' && message) {
       return message
     }
   }
 
-  return typeof body === 'string' && body ? body : fallback
+  return typeof body === 'string' && body && !body.trimStart().startsWith('<') ? body : fallback
+}
+
+function fallbackMessage(status: number) {
+  if (status === 413) return 'That upload is too large. Try fewer or smaller photos.'
+  if (status === 429) return 'Too many attempts. Please wait a minute and try again.'
+  if (status >= 502 && status <= 504) {
+    return 'The service is temporarily unavailable. Please try again in a moment.'
+  }
+  return `Request failed with status ${status}`
+}
+
+let refreshInFlight: Promise<string | null> | null = null
+
+async function requestNewAccessToken(): Promise<string | null> {
+  try {
+    // The refresh token lives in an httpOnly cookie scoped to the auth paths.
+    const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'same-origin',
+    })
+    if (!response.ok) return null
+    const body = (await readResponseBody(response)) as { accessToken?: unknown } | null
+    return typeof body?.accessToken === 'string' && body.accessToken ? body.accessToken : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Exchanges the refresh cookie for a new access token. Concurrent callers
+ * share one request, because the server rotates the refresh token on use and
+ * would reject a second, simultaneous exchange.
+ */
+export function refreshAccessToken(): Promise<string | null> {
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      let token = await requestNewAccessToken()
+      if (!token) {
+        // Another tab may have rotated the cookie a moment ago; its new token
+        // is already in the cookie jar, so one retry settles the race.
+        await new Promise((resolve) => setTimeout(resolve, 350))
+        token = await requestNewAccessToken()
+      }
+      if (token) saveAccessToken(token)
+      return token
+    })().finally(() => {
+      refreshInFlight = null
+    })
+  }
+  return refreshInFlight
+}
+
+function endSession() {
+  clearAccessToken()
+  window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { body, redirectOnUnauthorized = true, headers, ...requestInit } = options
+  const {
+    body,
+    redirectOnUnauthorized = true,
+    refreshOnUnauthorized = true,
+    headers,
+    ...requestInit
+  } = options
+
+  const send = (token: string | null) => {
+    const requestHeaders = new Headers(headers)
+    if (body !== undefined) {
+      requestHeaders.set('Content-Type', 'application/json')
+    }
+    if (token) {
+      requestHeaders.set('Authorization', `Bearer ${token}`)
+    }
+    return fetch(`${API_BASE_URL}${path}`, {
+      ...requestInit,
+      headers: requestHeaders,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  }
+
   const token = getAccessToken()
-  const requestHeaders = new Headers(headers)
-
-  if (body !== undefined) {
-    requestHeaders.set('Content-Type', 'application/json')
-  }
-  if (token) {
-    requestHeaders.set('Authorization', `Bearer ${token}`)
+  let response: Response
+  try {
+    response = await send(token)
+  } catch {
+    throw new ApiError('Unable to reach the server. Check your connection and try again.', 0)
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...requestInit,
-    headers: requestHeaders,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
+  // Access tokens are short lived. An expired one is renewed silently and the
+  // request replayed once, so people are not signed out mid-task.
+  const isAuthEndpoint = path.startsWith('/auth/')
+  if (response.status === 401 && token && refreshOnUnauthorized && !isAuthEndpoint) {
+    const renewed = await refreshAccessToken()
+    if (renewed) {
+      try {
+        response = await send(renewed)
+      } catch {
+        throw new ApiError('Unable to reach the server. Check your connection and try again.', 0)
+      }
+    } else {
+      endSession()
+      throw new ApiError('Your session has expired. Please sign in again.', 401)
+    }
+  }
+
   const responseBody = await readResponseBody(response)
 
   if (!response.ok) {
-    if (response.status === 401 && redirectOnUnauthorized) {
-      // The SPA has no /login route: sign-in lives at the app root.
-      clearAccessToken()
-      window.location.assign('/')
+    if (response.status === 401 && redirectOnUnauthorized && refreshOnUnauthorized) {
+      endSession()
     }
 
-    throw new ApiError(
-      getErrorMessage(responseBody, `Request failed with status ${response.status}`),
-      response.status,
-    )
+    throw new ApiError(getErrorMessage(responseBody, fallbackMessage(response.status)), response.status)
   }
 
   return responseBody as T

@@ -13,9 +13,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -50,7 +48,8 @@ public class Property {
 
     @OneToMany(mappedBy = "property", cascade = CascadeType.ALL, orphanRemoval = true,
             fetch = FetchType.LAZY)
-    private final List<PropertyImage> images = new ArrayList<>();
+    @jakarta.persistence.OrderBy("displayOrder ASC")
+    private final Set<PropertyImage> images = new LinkedHashSet<>();
 
     @OneToMany(mappedBy = "property", cascade = CascadeType.ALL, orphanRemoval = true,
             fetch = FetchType.LAZY)
@@ -103,7 +102,7 @@ public class Property {
     public BigDecimal getPricePerNight() { return pricePerNight; }
     public int getMaxGuests() { return maxGuests; }
     public PropertyStatus getStatus() { return status; }
-    public List<PropertyImage> getImages() { return images; }
+    public Set<PropertyImage> getImages() { return images; }
     public Set<PropertyAvailability> getAvailability() { return availability; }
     public Set<PropertyBookingBlock> getBookingBlocks() { return bookingBlocks; }
     public Instant getCreatedAt() { return createdAt; }
