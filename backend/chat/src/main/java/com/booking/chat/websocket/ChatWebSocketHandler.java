@@ -78,21 +78,33 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         String clientId = data.hasNonNull("clientMessageId") ? data.get("clientMessageId").asText() : null;
         ChatMessage message = chat.saveMessage(conversationId, user.id(), data.path("body").asText(), clientId);
 
-        String payload = mapper.writeValueAsString(Map.of(
-                "type", "message",
-                "conversationId", conversationId,
-                "message", chat.message(message)
-        ));
-
-        // Route exclusively to conversation participants
-        sendToUser(conversation.getParticipantOne(), payload);
-        sendToUser(conversation.getParticipantTwo(), payload);
+        broadcast(message, conversation);
 
         if (clientId != null && session.isOpen()) {
             synchronized (session) {
                 session.sendMessage(new TextMessage(mapper.writeValueAsString(
                         Map.of("type", "ack", "clientMessageId", clientId))));
             }
+        }
+    }
+
+    /**
+     * Pushes a saved message to both participants. Used by the WebSocket handler
+     * and by the REST send endpoint so a message reaches the other side even when
+     * one of them is not connected through this instance.
+     */
+    public void broadcast(ChatMessage message, Conversation conversation) {
+        if (message == null || conversation == null) return;
+        try {
+            String payload = mapper.writeValueAsString(Map.of(
+                    "type", "message",
+                    "conversationId", conversation.getId(),
+                    "message", chat.message(message)
+            ));
+            sendToUser(conversation.getParticipantOne(), payload);
+            sendToUser(conversation.getParticipantTwo(), payload);
+        } catch (Exception ex) {
+            log.warn("Failed to broadcast message {}: {}", message.getId(), ex.getMessage());
         }
     }
 

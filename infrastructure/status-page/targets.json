@@ -13,6 +13,12 @@
           "type": "http",
           "url": "https://nginx:4430/healthz",
           "insecure_tls": true
+        },
+        {
+          "name": "Frontend",
+          "description": "Static frontend served by the frontend container",
+          "type": "http",
+          "url": "http://frontend:3000/"
         }
       ]
     },
