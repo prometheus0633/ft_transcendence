@@ -28,8 +28,9 @@ public class ChatService {
         var items = conversations.findForUser(user).stream().map(c -> {
             var last = messages.findTopByConversationIdOrderByCreatedAtDesc(c.getId()).orElse(null);
             long unread = calculateUnread(c.getId(), user);
-            return new ChatDtos.Conversation(c.getId(), c.getPropertyId(), "User " + peer(c, user),
-                    null, last == null ? null : last.getBody(), last == null ? null : last.getCreatedAt(), unread);
+            return new ChatDtos.Conversation(c.getId(), c.getPropertyId(), peer(c, user), null,
+                    null, last == null ? null : last.getBody(),
+                    last == null ? null : last.getCreatedAt(), unread);
         }).toList();
         return new ChatDtos.Page<>(items, items.size(), 0, items.size());
     }
@@ -45,7 +46,7 @@ public class ChatService {
         var last = messages.findTopByConversationIdOrderByCreatedAtDesc(conversation.getId()).orElse(null);
         long unread = calculateUnread(conversation.getId(), user);
         return new ChatDtos.Conversation(conversation.getId(), conversation.getPropertyId(),
-                "User " + peer(conversation, user), null,
+                peer(conversation, user), null, null,
                 last == null ? null : last.getBody(),
                 last == null ? null : last.getCreatedAt(), unread);
     }
@@ -101,8 +102,8 @@ public class ChatService {
         return messages.countByConversationIdAndSenderIdNot(conversationId, user);
     }
 
-    private String peer(Conversation c, UUID user) {
-        return (user.equals(c.getParticipantOne()) ? c.getParticipantTwo() : c.getParticipantOne()).toString();
+    private UUID peer(Conversation c, UUID user) {
+        return user.equals(c.getParticipantOne()) ? c.getParticipantTwo() : c.getParticipantOne();
     }
 
     public ChatDtos.Message message(ChatMessage m) {

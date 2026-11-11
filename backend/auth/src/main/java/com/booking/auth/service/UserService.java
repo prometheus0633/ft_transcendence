@@ -1,6 +1,7 @@
 package com.booking.auth.service;
 
 import com.booking.auth.dto.ChangePasswordRequest;
+import com.booking.auth.dto.PublicProfile;
 import com.booking.auth.dto.UpdateProfileRequest;
 import com.booking.auth.dto.UserResponse;
 import com.booking.auth.entity.User;
@@ -8,6 +9,8 @@ import com.booking.auth.exception.InvalidCredentialsException;
 import com.booking.auth.repository.UserRepository;
 import com.booking.auth.repository.RefreshTokenRepository;
 import java.time.Instant;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -30,6 +33,23 @@ public class UserService {
     @Transactional(readOnly = true)
     public UserResponse getById(UUID id) {
         return UserResponse.from(require(id));
+    }
+
+    /**
+     * Display names and avatars for a set of user ids, so screens like chat can
+     * show who they are talking to without exposing email addresses.
+     */
+    @Transactional(readOnly = true)
+    public List<PublicProfile> profiles(List<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        var unique = new LinkedHashSet<>(ids);
+        unique.removeIf(java.util.Objects::isNull);
+        if (unique.isEmpty()) {
+            return List.of();
+        }
+        return userRepository.findAllById(unique).stream().map(PublicProfile::from).toList();
     }
 
     @Transactional

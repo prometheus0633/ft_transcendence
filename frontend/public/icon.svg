@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- RENTRIGHT Brand Gradient -->
+    <linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F27A30" />
+      <stop offset="100%" stop-color="#D95B19" />
+    </linearGradient>
+    
+    <!-- Soft Drop Shadow -->
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-opacity="0.15" />
+    </filter>
+  </defs>
+
+  <!-- App Icon Background (Rounded Square) -->
+  <rect width="512" height="512" rx="112" fill="url(#brandGrad)" />
+
+  <!-- Logo Mark -->
+  <g filter="url(#shadow)">
+    <!-- House Silhouette -->
+    <path d="M256 130 L110 260 H160 V390 H352 V260 H402 Z" fill="#FFFFFF" />
+    <!-- Cutout Right Arrow (Rent + RIGHT) -->
+    <path d="M196 240 H246 V200 L316 260 L246 320 V280 H196 Z" fill="#D95B19" />
+  </g>
+</svg>

@@ -1,0 +1,153 @@
+import { useState, type FormEvent } from 'react'
+import { ApiError } from '../api/client'
+import GoogleIcon from '../components/GoogleIcon'
+import LanguageSwitcher from '../i18n/LanguageSwitcher'
+import { useI18n } from '../i18n'
+import { getGoogleAuthorizationUrl, register, type AuthUser } from '../services/authService'
+import '../App.css'
+
+type SignupPageProps = {
+  onBackToLogin: () => void
+  onSignup: (user?: AuthUser) => void
+}
+
+function SignupPage({ onBackToLogin, onSignup }: SignupPageProps) {
+  const { t } = useI18n()
+  const [signupError, setSignupError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  async function handleSignup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+    const password = formData.get('password')
+    const confirmPassword = formData.get('confirmPassword')
+
+    if (password !== confirmPassword) {
+      setSignupError(t('auth.passwordsDoNotMatch'))
+      return
+    }
+
+    setSignupError('')
+    setIsSubmitting(true)
+    try {
+      const response = await register({
+        username: String(formData.get('name')).trim(),
+        email: String(formData.get('email')),
+        password: String(password),
+        role: formData.get('role') === 'OWNER' ? 'OWNER' : 'CLIENT',
+      })
+      // Registration already returns a session, so go straight into the app
+      // instead of asking for the same credentials again.
+      onSignup(response.user)
+    } catch (error) {
+      setSignupError(error instanceof ApiError ? error.message : t('auth.signUpFailed'))
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <main className="login-page">
+      <LanguageSwitcher className="language-switcher-auth" />
+      <section className="login-card" aria-labelledby="signup-title">
+        <div className="brand-mark" aria-hidden="true">
+          ✦
+        </div>
+
+        <p className="eyebrow">{t('auth.getStarted')}</p>
+        <h1 id="signup-title">{t('auth.createTitle')}</h1>
+        <p className="subtitle">{t('auth.createSubtitle')}</p>
+
+        <>
+            <form className="login-form" onSubmit={handleSignup}>
+              <div className="field">
+                <label htmlFor="signup-role">{t('auth.accountType')}</label>
+                <select id="signup-role" name="role" defaultValue="CLIENT">
+                  <option value="CLIENT">{t('auth.roleClient')}</option>
+                  <option value="OWNER">{t('auth.roleOwner')}</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="signup-name">{t('auth.username')}</label>
+                <input
+                  id="signup-name"
+                  name="name"
+                  type="text"
+                  autoComplete="name"
+                  placeholder={t('auth.usernamePlaceholder')}
+                  minLength={3}
+                  maxLength={80}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="signup-email">{t('auth.email')}</label>
+                <input
+                  id="signup-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder={t('auth.emailPlaceholder')}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="signup-password">{t('auth.password')}</label>
+                <input
+                  id="signup-password"
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder={t('auth.passwordHint')}
+                  minLength={8}
+                  maxLength={72}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="signup-confirm-password">{t('auth.confirmPassword')}</label>
+                <input
+                  id="signup-confirm-password"
+                  name="confirmPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder={t('auth.confirmPasswordPlaceholder')}
+                  minLength={8}
+                  required
+                />
+              </div>
+              {signupError && (
+                <p className="error-message" role="alert">
+                  {signupError}
+                </p>
+              )}
+              <button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? t('auth.creatingAccount') : t('auth.createAccount')}
+              </button>
+            </form>
+
+            <div className="auth-divider" aria-hidden="true">
+              <span>{t('common.or')}</span>
+            </div>
+            <button
+              className="google-button"
+              type="button"
+              onClick={() => window.location.assign(getGoogleAuthorizationUrl())}
+            >
+              <GoogleIcon />
+              {t('auth.continueWithGoogle')}
+            </button>
+
+            <p className="signup-prompt">
+              {t('auth.haveAccount')}{' '}
+              <button className="inline-button" type="button" onClick={onBackToLogin}>
+                {t('auth.signIn')}
+              </button>
+            </p>
+        </>
+      </section>
+    </main>
+  )
+}
+
+export default SignupPage
