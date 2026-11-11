@@ -23,6 +23,7 @@ strips the prefix; Prometheus, the exporters and port 8080 stay internal.
 | Group | Check | Probe |
 |---|---|---|
 | Edge | API gateway | HTTPS `GET /healthz` on nginx (self-signed cert accepted) |
+| Edge | Frontend | `GET /` on `frontend:3000` |
 | Applications | Auth service | `/actuator/health`, body must contain `"status":"UP"` |
 | Applications | Chat service | same |
 | Data and monitoring | PostgreSQL | TCP connect to `postgres:5432` |

@@ -1,0 +1,138 @@
+name: CI
+
+# The one and only CI for this repository. It runs on every push (any branch,
+# any path) and on every pull request that targets main, so a merge is only
+# allowed once the full app has been tested.
+#
+#   frontend - install, lint, typecheck + production build, Docker image
+#   backend  - per service: Maven tests, package, Docker image
+#   ci       - single gate job that goes red if any of the above failed, so
+#              branch protection only needs to require this one check.
+#
+# backend/notification is skipped: it has a pom and a Dockerfile but no source.
+
+on:
+  push:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck and build
+        run: npm run build
+
+      - name: Build Docker image
+        run: docker build -t rentright-frontend:ci .
+
+  backend:
+    name: Backend ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: auth
+            java: "17"
+          - service: booking
+            java: "21"
+          - service: chat
+            java: "17"
+          - service: property
+            java: "21"
+
+    defaults:
+      run:
+        working-directory: backend/${{ matrix.service }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+          cache-dependency-path: backend/${{ matrix.service }}/pom.xml
+
+      - name: Run tests
+        run: mvn --batch-mode --no-transfer-progress test
+
+      - name: Package
+        run: mvn --batch-mode --no-transfer-progress package -DskipTests
+
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-${{ matrix.service }}
+          path: backend/${{ matrix.service }}/target/surefire-reports
+          if-no-files-found: ignore
+
+      - name: Build Docker image
+        run: docker build -t rentright-${{ matrix.service }}:ci .
+
+  ci:
+    name: All checks passed
+    # Always runs so a failed dependency surfaces as a failed check instead of
+    # a skipped one, which would silently satisfy branch protection.
+    if: always()
+    needs:
+      - frontend
+      - backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Verify every job succeeded
+        run: |
+          set -euo pipefail
+          status=0
+          for result in "frontend=${{ needs.frontend.result }}" "backend=${{ needs.backend.result }}"; do
+            name="${result%%=*}"
+            value="${result#*=}"
+            if [ "$value" != "success" ]; then
+              echo "::error::$name finished as '$value', expected 'success'."
+              status=1
+            else
+              echo "OK   $name: $value"
+            fi
+          done
+          exit "$status"
