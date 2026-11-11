@@ -1,38 +1,33 @@
-name: App CI
+name: CI
 
-# Checks the application code on every push and pull request:
+# The one and only CI for this repository. It runs on every push (any branch,
+# any path) and on every pull request that targets main, so a merge is only
+# allowed once the full app has been tested.
 #
 #   frontend - install, lint, typecheck + production build, Docker image
 #   backend  - per service: Maven tests, package, Docker image
+#   ci       - single gate job that goes red if any of the above failed, so
+#              branch protection only needs to require this one check.
 #
-# The infrastructure stack has its own workflow (devops-ci.yml).
-# backend/notification is not built yet: it has no source code.
+# backend/notification is skipped: it has a pom and a Dockerfile but no source.
 
 on:
   push:
-    paths:
-      - "frontend/**"
-      - "backend/**"
-      - ".github/workflows/app-ci.yml"
   pull_request:
     branches:
       - main
-    paths:
-      - "frontend/**"
-      - "backend/**"
-      - ".github/workflows/app-ci.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: app-ci-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   frontend:
-    name: Frontend (lint, typecheck, build)
+    name: Frontend
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -113,3 +108,31 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t rentright-${{ matrix.service }}:ci .
+
+  ci:
+    name: All checks passed
+    # Always runs so a failed dependency surfaces as a failed check instead of
+    # a skipped one, which would silently satisfy branch protection.
+    if: always()
+    needs:
+      - frontend
+      - backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Verify every job succeeded
+        run: |
+          set -euo pipefail
+          status=0
+          for result in "frontend=${{ needs.frontend.result }}" "backend=${{ needs.backend.result }}"; do
+            name="${result%%=*}"
+            value="${result#*=}"
+            if [ "$value" != "success" ]; then
+              echo "::error::$name finished as '$value', expected 'success'."
+              status=1
+            else
+              echo "OK   $name: $value"
+            fi
+          done
+          exit "$status"
