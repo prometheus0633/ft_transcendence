@@ -6,6 +6,7 @@ import type { ShellSection } from './components/AppShell'
 import ToastViewport from './components/ToastViewport'
 import BookingsPage from './pages/BookingsPage'
 import ClientExplore from './pages/ClientExplore'
+import AdminDashboard from './pages/AdminDashboard'
 import HostDashboard from './pages/HostDashboard'
 import MessagesPage from './pages/MessagesPage'
 import ProfilePage from './pages/ProfilePage'
@@ -27,6 +28,7 @@ import { ensureChatSession, stopChatSession } from './services/chatInbox'
 import { setNotificationUser } from './services/notificationService'
 import { SAVED_UPDATED_EVENT, readSavedIds, toggleSavedId } from './services/savedService'
 import { clearToasts, showToast } from './services/toastService'
+import { LogoMark } from './components/Icon'
 
 type View =
   | { name: 'explore' }
@@ -34,6 +36,7 @@ type View =
   | { name: 'saved' }
   | { name: 'profile' }
   | { name: 'host' }
+  | { name: 'admin' }
   | { name: 'messages'; conversationId?: string }
   | { name: 'property'; propertyId: string }
 
@@ -46,6 +49,7 @@ const sectionPaths: Record<ShellSection, string> = {
   messages: '/messages',
   profile: '/profile',
   host: '/host',
+  admin: '/admin',
 }
 
 const GOOGLE_CALLBACK_PATH = '/auth/callback'
@@ -69,6 +73,8 @@ function viewFromPath(pathname: string): View {
       return { name: 'profile' }
     case 'host':
       return { name: 'host' }
+    case 'admin':
+      return { name: 'admin' }
     case 'messages':
       return { name: 'messages', conversationId: detail || undefined }
     case 'stays':
@@ -361,7 +367,7 @@ function App() {
       return (
         <main className="app-splash" aria-busy="true">
           <div className="brand-mark app-splash-mark" aria-hidden="true">
-            ✦
+            <LogoMark size={48} />
           </div>
           <p>{t('app.splash')}</p>
         </main>
@@ -447,6 +453,18 @@ function App() {
             onMessageGuest={(guestId, propertyId) => {
               void openMessages(guestId, propertyId)
             }}
+          />
+        )
+      case 'admin':
+        // Only administrators get the dashboard; anyone else lands on Explore.
+        return user?.role === 'ADMIN' ? (
+          <AdminDashboard {...shell} savedCount={savedIds.length} />
+        ) : (
+          <ClientExplore
+            {...shell}
+            savedIds={savedIds}
+            onToggleSaved={handleToggleSaved}
+            onOpenProperty={openProperty}
           />
         )
       default:

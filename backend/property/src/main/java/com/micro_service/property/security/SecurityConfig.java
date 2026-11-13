@@ -31,7 +31,10 @@ public class SecurityConfig {
                         // response is replaced by an empty 403.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/error").permitAll()
-                        .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                        // Served only on the unpublished management port (9001) for Prometheus.
+                        .requestMatchers("/actuator/prometheus").permitAll()
+                        .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/healthz").permitAll()
                         .requestMatchers(HttpMethod.GET, "/properties", "/properties/**").permitAll()
                         .requestMatchers("/internal/**").permitAll()

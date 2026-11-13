@@ -22,6 +22,13 @@ export type Property = {
   status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' | string
   images?: unknown[]
   availability?: unknown[]
+  /** Average guest score (1–5), null until the first review. */
+  ratingAverage?: number | string | null
+  reviewCount?: number
+  /** Admin's reason when a listing was declined or taken down. */
+  moderationNote?: string | null
+  submittedAt?: string | null
+  moderatedAt?: string | null
   createdAt?: string
   updatedAt?: string
   [key: string]: unknown

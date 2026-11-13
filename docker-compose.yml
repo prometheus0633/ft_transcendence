@@ -62,6 +62,10 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET}
       GOOGLE_REFRESH_TOKEN: ${GOOGLE_REFRESH_TOKEN:?Set GOOGLE_REFRESH_TOKEN}
       MANAGEMENT_PORT: 9001
+      # Platform administrator, created or updated at startup.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-Platform admin}
     depends_on:
       postgres:
         condition: service_healthy
@@ -130,6 +134,8 @@ services:
       # Reviews check the guest's booking and fetch their display name.
       BOOKING_SERVICE_BASE_URL: http://booking:8082
       AUTH_SERVICE_BASE_URL: http://auth:8081
+      # Health and Prometheus metrics, container-internal only.
+      MANAGEMENT_PORT: 9001
     depends_on:
       postgres:
         condition: service_healthy
@@ -157,13 +163,15 @@ services:
       AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-booking-auth}
       PROPERTY_SERVICE_BASE_URL: http://property:8080/api
       PROPERTY_SERVICE_SECRET: ${PROPERTY_SERVICE_SECRET:-dev-property-service-secret}
+      # Health and Prometheus metrics, container-internal only.
+      MANAGEMENT_PORT: 9001
     depends_on:
       postgres:
         condition: service_healthy
       property:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9001/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -372,6 +380,53 @@ services:
     networks:
       - main_network
 
+  # Log storage. Alloy pushes every container's output here; Grafana queries
+  # it through the provisioned "loki" datasource (Logs dashboard).
+  loki:
+    image: grafana/loki:3.7.9
+    container_name: loki_container
+    restart: unless-stopped
+    command:
+      - '-config.file=/etc/loki/loki.yml'
+      - '-config.expand-env=true'
+    environment:
+      LOKI_RETENTION: ${LOKI_RETENTION:-168h}
+    volumes:
+      - loki_data:/loki
+      - ./infrastructure/monitoring/loki/loki.yml:/etc/loki/loki.yml:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    cpus: 0.5
+    networks:
+      - main_network
+
+  # Log collector: tails the stdout/stderr of every container through the
+  # Docker API (read-only socket) and ships it to Loki with service and level
+  # labels. Not published and not routed by nginx.
+  alloy:
+    image: grafana/alloy:v1.21.3
+    container_name: alloy_container
+    restart: unless-stopped
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./infrastructure/monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy_data:/var/lib/alloy/data
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 0.5
+    depends_on:
+      - loki
+    networks:
+      - main_network
+
   # Operations status page: one read-only page that aggregates the health of
   # the gateway, Spring services, database, monitoring stack and the backup
   # freshness marker. Served only through the TLS gateway at /status/.
@@ -461,3 +516,5 @@ volumes:
   grafana_data:
   prometheus_data:
   alertmanager_data:
+  loki_data:
+  alloy_data:

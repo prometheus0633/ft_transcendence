@@ -31,7 +31,20 @@ property:
     secret: ${PROPERTY_SERVICE_SECRET:dev-property-service-secret}
 
 management:
+  server:
+    # Container-internal listener for health and metrics. Do not publish it.
+    port: ${MANAGEMENT_PORT:9001}
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: booking
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

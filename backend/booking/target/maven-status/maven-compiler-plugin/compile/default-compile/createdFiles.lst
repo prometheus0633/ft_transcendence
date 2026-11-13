@@ -20,6 +20,7 @@ com/booking/booking/exception/BookingForbiddenException.class
 com/booking/booking/controller/BookingController.class
 com/booking/booking/security/JwtAuthenticationFilter.class
 com/booking/booking/exception/BookingValidationException.class
+com/booking/booking/controller/AdminBookingController.class
 com/booking/booking/exception/BookingConflictException.class
 com/booking/booking/service/PropertyAvailabilityClient$ReservationRequest.class
 com/booking/booking/BookingApplication.class

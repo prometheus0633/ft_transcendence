@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useI18n } from '../i18n'
+import Icon from './Icon'
 
 type PropertyImageProps = {
   src?: string
@@ -21,7 +22,7 @@ function PropertyImage({ src, alt }: PropertyImageProps) {
         role="img"
         aria-label={t('card.noPhoto', { title: alt })}
       >
-        <span aria-hidden="true">⌂</span>
+        <Icon name="arch" size={34} />
       </span>
     )
   }

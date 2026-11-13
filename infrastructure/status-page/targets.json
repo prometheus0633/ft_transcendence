@@ -30,14 +30,36 @@
           "description": "Spring Boot Actuator health, including the database check",
           "type": "http",
           "url": "http://auth:9001/actuator/health",
-          "body_contains": ["\"status\":\"UP\""]
+          "body_contains": [
+            "\"status\":\"UP\""
+          ]
         },
         {
           "name": "Chat service",
           "description": "Spring Boot Actuator health, including the database check",
           "type": "http",
           "url": "http://chat:9001/actuator/health",
-          "body_contains": ["\"status\":\"UP\""]
+          "body_contains": [
+            "\"status\":\"UP\""
+          ]
+        },
+        {
+          "name": "Property service",
+          "description": "Spring Boot Actuator health, including the database check",
+          "type": "http",
+          "url": "http://property:9001/actuator/health",
+          "body_contains": [
+            "\"status\":\"UP\""
+          ]
+        },
+        {
+          "name": "Booking service",
+          "description": "Spring Boot Actuator health, including the database check",
+          "type": "http",
+          "url": "http://booking:9001/actuator/health",
+          "body_contains": [
+            "\"status\":\"UP\""
+          ]
         }
       ]
     },
@@ -68,7 +90,21 @@
           "description": "Grafana HTTP API and its own database",
           "type": "http",
           "url": "http://grafana:3000/api/health",
-          "body_contains": ["\"database\": \"ok\""]
+          "body_contains": [
+            "\"database\": \"ok\""
+          ]
+        },
+        {
+          "name": "Loki",
+          "description": "Log store readiness",
+          "type": "http",
+          "url": "http://loki:3100/ready"
+        },
+        {
+          "name": "Alloy",
+          "description": "Log collector readiness",
+          "type": "http",
+          "url": "http://alloy:12345/-/ready"
         }
       ]
     },

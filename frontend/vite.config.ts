@@ -19,6 +19,12 @@ export default defineConfig({
         // Chat upgrades /api/v1/ws/chat to a WebSocket through this proxy.
         ws: true,
       },
+      // The admin dashboard reads live service health from the status page.
+      '/status': {
+        target: process.env.VITE_DEV_API_TARGET ?? 'https://localhost:4430',
+        changeOrigin: true,
+        secure: false,
+      },
     },
   },
   preview: {
