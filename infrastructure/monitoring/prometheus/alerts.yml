@@ -2,7 +2,7 @@ groups:
   - name: monitoring-targets
     rules:
       - alert: CriticalTargetDown
-        expr: up{job=~"prometheus|alertmanager|node_exporter|cadvisor|postgres_exporter|spring-auth|spring-chat"} == 0
+        expr: up{job=~"prometheus|alertmanager|node_exporter|cadvisor|postgres_exporter|spring-auth|spring-chat|spring-property|spring-booking|loki|alloy"} == 0
         for: 2m
         labels:
           severity: critical
@@ -76,3 +76,14 @@ groups:
         annotations:
           summary: "JVM heap usage exceeds 90% for {{ $labels.service }}"
           description: "Heap utilization has remained above 90% for 10 minutes."
+
+  - name: business
+    rules:
+      - alert: ListingReviewBacklog
+        expr: sum(rentright_properties{status="PENDING_REVIEW"}) > 10
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 10 listings have waited over 2 hours for admin review"
+          description: "{{ $value }} listings are pending review. Open the admin dashboard to approve or decline them."

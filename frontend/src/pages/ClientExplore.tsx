@@ -1,6 +1,10 @@
-import { useDeferredValue, useMemo, useState, type PointerEvent } from 'react'
+import { Suspense, lazy, useDeferredValue, useMemo, useState, type PointerEvent } from 'react'
 import AppShell, { type ShellSection } from '../components/AppShell'
-import BenguerirMap from '../components/BenguerirMap'
+import HeroStats from '../components/HeroStats'
+import NeighbourhoodStrip from '../components/NeighbourhoodStrip'
+import { usePlaces } from '../hooks/usePlaces'
+import Icon from '../components/Icon'
+import { toRating } from '../utils/rating'
 import PropertyCard, { PropertyCardSkeleton } from '../components/PropertyCard'
 import { useLiveResource } from '../hooks/useLiveResource'
 import { useSlidingIndicator } from '../hooks/useSlidingIndicator'
@@ -18,8 +22,11 @@ import {
 import '../App.css'
 
 type Filter = 'all' | 'budget' | 'family' | 'today'
+// Leaflet only downloads when someone opens the map view.
+const BenguerirMap = lazy(() => import('../components/BenguerirMap'))
+
 type ExploreView = 'list' | 'map'
-type SortOrder = 'newest' | 'price-low' | 'price-high' | 'guests'
+type SortOrder = 'newest' | 'rating' | 'price-low' | 'price-high' | 'guests'
 
 const filters: Array<{ value: Filter; labelKey: string }> = [
   { value: 'all', labelKey: 'explore.filterAll' },
@@ -30,6 +37,7 @@ const filters: Array<{ value: Filter; labelKey: string }> = [
 
 const sortOptions: Array<{ value: SortOrder; labelKey: string }> = [
   { value: 'newest', labelKey: 'explore.sortNewest' },
+  { value: 'rating', labelKey: 'explore.sortRating' },
   { value: 'price-low', labelKey: 'explore.sortPriceLow' },
   { value: 'price-high', labelKey: 'explore.sortPriceHigh' },
   { value: 'guests', labelKey: 'explore.sortGuests' },
@@ -97,6 +105,9 @@ function ClientExplore({
     event.currentTarget.style.setProperty('--hero-y', y.toFixed(3))
   }
 
+  const places = usePlaces(properties)
+  const [areaFilter, setAreaFilter] = useState<string | null>(null)
+
   // "Budget friendly" follows the catalog: the cheaper half of what is listed.
   const budgetLimit = useMemo(() => medianPrice(properties), [properties])
 
@@ -110,6 +121,11 @@ function ClientExplore({
           .toLowerCase()
           .includes(query)
       if (!matchesSearch) return false
+
+      if (areaFilter) {
+        const state = places[String(property.id)]
+        if (state?.status !== 'found' || state.place.area !== areaFilter) return false
+      }
 
       const availability = getPropertyAvailability(property)
       if (appliedDates.from && !coversRange(availability, appliedDates.from, appliedDates.to)) {
@@ -129,16 +145,23 @@ function ClientExplore({
       sorted.sort((a, b) => getPricePerNight(a) - getPricePerNight(b))
     } else if (sortOrder === 'price-high') {
       sorted.sort((a, b) => getPricePerNight(b) - getPricePerNight(a))
+    } else if (sortOrder === 'rating') {
+      // Unrated stays go last; ties prefer the stay with more reviews.
+      sorted.sort(
+        (a, b) =>
+          (toRating(b.ratingAverage) ?? 0) - (toRating(a.ratingAverage) ?? 0) ||
+          Number(b.reviewCount ?? 0) - Number(a.reviewCount ?? 0),
+      )
     } else if (sortOrder === 'guests') {
       sorted.sort((a, b) => b.maxGuests - a.maxGuests)
     } else {
       sorted.sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
     }
     return sorted
-  }, [properties, deferredSearch, activeFilter, appliedDates, sortOrder, budgetLimit, today])
+  }, [properties, deferredSearch, activeFilter, appliedDates, sortOrder, budgetLimit, today, areaFilter, places])
 
   const hasActiveFilters =
-    Boolean(search.trim()) || activeFilter !== 'all' || Boolean(appliedDates.from)
+    Boolean(search.trim()) || activeFilter !== 'all' || Boolean(appliedDates.from) || Boolean(areaFilter)
 
   const dateError =
     dateFrom && dateTo && dateTo <= dateFrom
@@ -163,6 +186,7 @@ function ClientExplore({
   function resetFilters() {
     setSearch('')
     setActiveFilter('all')
+    setAreaFilter(null)
     clearDates()
   }
 
@@ -190,15 +214,11 @@ function ClientExplore({
             </h1>
             <p className="explore-intro">{t('explore.intro')}</p>
           </div>
-          <div className="welcome-sparkle" aria-hidden="true">
-            <span className="sparkle-main">✦</span>
-            <span className="sparkle-mini one">✦</span>
-            <span className="sparkle-mini two">✦</span>
-          </div>
+          <HeroStats properties={properties} isLoading={isLoading} />
         </div>
 
         <label className="explore-search">
-          <span aria-hidden="true">⌕</span>
+          <Icon name="search" size={20} />
           <input
             type="search"
             value={search}
@@ -244,12 +264,19 @@ function ClientExplore({
             aria-expanded={isDateFilterOpen}
             onClick={() => setIsDateFilterOpen((open) => !open)}
           >
-            ◫{' '}
+            <Icon name="calendar" size={16} />{' '}
             {appliedDates.from
               ? `${formatDate(appliedDates.from)} → ${formatDate(appliedDates.to)}`
               : t('explore.dates')}
           </button>
         </div>
+
+        <NeighbourhoodStrip
+          properties={properties}
+          places={places}
+          active={areaFilter}
+          onPick={setAreaFilter}
+        />
 
         {isDateFilterOpen && (
           <div className="date-filter-panel">
@@ -352,7 +379,7 @@ function ClientExplore({
           </div>
         ) : error ? (
           <div className="empty-state">
-            <span aria-hidden="true">!</span>
+            <span aria-hidden="true"><Icon name="alert" size={26} /></span>
             <h3>{t('explore.loadFailedTitle')}</h3>
             <p>{error}</p>
             <button
@@ -365,7 +392,9 @@ function ClientExplore({
           </div>
         ) : visibleProperties.length > 0 ? (
           exploreView === 'map' ? (
-            <BenguerirMap properties={visibleProperties} onOpenProperty={onOpenProperty} />
+            <Suspense fallback={<div className="location-map-layout map-loading" aria-busy="true" />}>
+              <BenguerirMap properties={visibleProperties} onOpenProperty={onOpenProperty} />
+            </Suspense>
           ) : (
             <div className="experience-grid">
               {visibleProperties.map((property, index) => (
@@ -376,13 +405,14 @@ function ClientExplore({
                   saved={savedIds.includes(String(property.id))}
                   onOpen={() => onOpenProperty(String(property.id))}
                   onToggleSave={() => onToggleSaved(property.id)}
+                  place={places[String(property.id)]}
                 />
               ))}
             </div>
           )
         ) : hasActiveFilters ? (
           <div className="empty-state">
-            <span aria-hidden="true">⌕</span>
+            <span aria-hidden="true"><Icon name="search" size={26} /></span>
             <h3>{t('explore.noMatchesTitle')}</h3>
             <p>{t('explore.noMatchesBody')}</p>
             <button className="host-button empty-state-action" type="button" onClick={resetFilters}>
@@ -391,7 +421,7 @@ function ClientExplore({
           </div>
         ) : (
           <div className="empty-state">
-            <span aria-hidden="true">⌂</span>
+            <span aria-hidden="true"><Icon name="arch" size={26} /></span>
             <h3>{t('explore.noStaysTitle')}</h3>
             <p>{t('explore.noStaysBody')}</p>
             <button

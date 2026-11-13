@@ -47,3 +47,26 @@ scrape_configs:
       - targets: [chat:9001]
         labels:
           service: chat
+
+  - job_name: spring-property
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: [property:9001]
+        labels:
+          service: property
+
+  - job_name: spring-booking
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: [booking:9001]
+        labels:
+          service: booking
+
+  # Logging pipeline health.
+  - job_name: loki
+    static_configs:
+      - targets: [loki:3100]
+
+  - job_name: alloy
+    static_configs:
+      - targets: [alloy:12345]

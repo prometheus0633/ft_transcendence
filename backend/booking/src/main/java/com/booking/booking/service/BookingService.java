@@ -19,6 +19,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -38,15 +40,41 @@ public class BookingService {
     private final BookingRepository bookingRepository;
     private final BookingStatusHistoryRepository historyRepository;
     private final PropertyAvailabilityClient propertyAvailabilityClient;
+    private final MeterRegistry meters;
 
     public BookingService(
             BookingRepository bookingRepository,
             BookingStatusHistoryRepository historyRepository,
-            PropertyAvailabilityClient propertyAvailabilityClient
+            PropertyAvailabilityClient propertyAvailabilityClient,
+            MeterRegistry meters
     ) {
         this.bookingRepository = bookingRepository;
         this.historyRepository = historyRepository;
         this.propertyAvailabilityClient = propertyAvailabilityClient;
+        this.meters = meters;
+        // Business metrics for Grafana: current bookings per status.
+        for (BookingStatus status : BookingStatus.values()) {
+            Gauge.builder("rentright_bookings", bookingRepository, repo -> repo.countByStatus(status))
+                    .tag("status", status.name())
+                    .description("Bookings by status")
+                    .register(meters);
+        }
+    }
+
+    private void record(String event, Booking booking, UUID actorId) {
+        meters.counter("rentright_booking_events", "event", event).increment();
+        log.info("booking_{} bookingId={} propertyId={} actorId={} nights={}", event,
+                booking.getId(), booking.getPropertyId(), actorId,
+                java.time.temporal.ChronoUnit.DAYS.between(booking.getCheckIn(), booking.getCheckOut()));
+    }
+
+    /** Every reservation on the platform, newest first (admin only). */
+    @Transactional(readOnly = true)
+    public List<BookingResponse> getAllBookings() {
+        return bookingRepository.findAllByOrderByCreatedAtDesc()
+                .stream()
+                .map(this::toBookingResponse)
+                .toList();
     }
 
     @Transactional
@@ -105,6 +133,7 @@ public class BookingService {
             historyRepository.save(new BookingStatusHistory(
                     saved, null, BookingStatus.PENDING_HOST, guestId
             ));
+            record("created", saved, guestId);
         } catch (RuntimeException exception) {
             releaseQuietly(saved);
             throw exception;
@@ -166,6 +195,7 @@ public class BookingService {
         historyRepository.save(new BookingStatusHistory(
                 saved, previousStatus, BookingStatus.CANCELLED, guestId
         ));
+        record("cancelled", saved, guestId);
         return toBookingResponse(saved);
     }
 
@@ -178,6 +208,7 @@ public class BookingService {
         historyRepository.save(new BookingStatusHistory(
                 saved, BookingStatus.PENDING_HOST, BookingStatus.CONFIRMED, hostId
         ));
+        record("accepted", saved, hostId);
         return toBookingResponse(saved);
     }
 
@@ -193,6 +224,7 @@ public class BookingService {
         historyRepository.save(new BookingStatusHistory(
                 saved, BookingStatus.PENDING_HOST, BookingStatus.DECLINED, hostId
         ));
+        record("declined", saved, hostId);
         return toBookingResponse(saved);
     }
 

@@ -41,6 +41,7 @@ import {
   todayInputValue,
 } from '../utils/property'
 import '../App.css'
+import Icon from '../components/Icon'
 
 type HostDashboardProps = {
   user: AuthUser | null
@@ -99,6 +100,20 @@ function validateDetails(details: DetailsForm, t: Translate) {
   return ''
 }
 
+/** Status pill tone and label for a listing, including the admin review states. */
+function listingStatus(status: string | undefined) {
+  switch (status) {
+    case 'PUBLISHED':
+      return { tone: 'published', labelKey: 'host.published' }
+    case 'PENDING_REVIEW':
+      return { tone: 'pending', labelKey: 'host.inReview' }
+    case 'REJECTED':
+      return { tone: 'cancelled', labelKey: 'host.rejected' }
+    default:
+      return { tone: 'draft', labelKey: 'host.draft' }
+  }
+}
+
 function HostDashboard({
   user,
   savedCount,
@@ -153,6 +168,8 @@ function HostDashboard({
     ? getPropertyAvailability(selectedProperty).filter((range) => range.endDate > today)
     : []
   const isSelectedPublished = selectedProperty?.status === 'PUBLISHED'
+  const isSelectedInReview = selectedProperty?.status === 'PENDING_REVIEW'
+  const selectedStatus = listingStatus(selectedProperty?.status)
 
   const reservationRows = useMemo(() => {
     const isOver = (status: string) =>
@@ -339,9 +356,11 @@ function HostDashboard({
         )
       } else {
         showToast(
-          publishOnSave
-            ? t('host.publishedToast', { title: finalProperty.title })
-            : t('host.draftToast', { title: finalProperty.title }),
+          finalProperty.status === 'PENDING_REVIEW'
+            ? t('host.submittedToast', { title: finalProperty.title })
+            : publishOnSave
+              ? t('host.publishedToast', { title: finalProperty.title })
+              : t('host.draftToast', { title: finalProperty.title }),
           'success',
         )
       }
@@ -367,14 +386,16 @@ function HostDashboard({
   function togglePublication(property: Property) {
     return runAction(async () => {
       const updated =
-        property.status === 'PUBLISHED'
+        property.status === 'PUBLISHED' || property.status === 'PENDING_REVIEW'
           ? await unpublishProperty(property.id)
           : await publishProperty(property.id)
       replaceProperty(updated)
       showToast(
         updated.status === 'PUBLISHED'
           ? t('host.liveToast', { title: updated.title })
-          : t('host.hiddenToast', { title: updated.title }),
+          : updated.status === 'PENDING_REVIEW'
+            ? t('host.submittedToast', { title: updated.title })
+            : t('host.hiddenToast', { title: updated.title }),
         'success',
       )
     }, t('host.publicationFailed'))
@@ -713,7 +734,7 @@ function HostDashboard({
           </div>
         ) : properties.length === 0 ? (
           <div className="empty-state saved-empty">
-            <span aria-hidden="true">⌂</span>
+            <span aria-hidden="true"><Icon name="arch" size={26} /></span>
             <h3>{t('host.noPropertiesTitle')}</h3>
             <p>{t('host.noPropertiesBody')}</p>
             <button
@@ -730,7 +751,7 @@ function HostDashboard({
               <div className="host-property-list" aria-label={t('host.propertiesAria')}>
                 {properties.map((property) => {
                   const isSelected = String(property.id) === selectedKey
-                  const isPublished = property.status === 'PUBLISHED'
+                  const status = listingStatus(property.status)
                   return (
                     <button
                       className={isSelected ? 'host-property-item active' : 'host-property-item'}
@@ -745,9 +766,7 @@ function HostDashboard({
                       <span className="host-property-copy">
                         <strong>{property.title}</strong>
                         <small>{property.address}</small>
-                        <span className={isPublished ? 'status-pill published' : 'status-pill draft'}>
-                          {isPublished ? t('host.published') : t('host.draft')}
-                        </span>
+                        <span className={`status-pill ${status.tone}`}>{t(status.labelKey)}</span>
                       </span>
                     </button>
                   )
@@ -890,16 +909,26 @@ function HostDashboard({
                       <div className="host-property-header">
                         <div>
                           <h2>{selectedProperty.title}</h2>
-                          <p>⌖ {selectedProperty.address}</p>
+                          <p><Icon name="pin" size={15} /> {selectedProperty.address}</p>
                         </div>
-                        <span
-                          className={
-                            isSelectedPublished ? 'status-pill published' : 'status-pill draft'
-                          }
-                        >
-                          {isSelectedPublished ? t('host.published') : t('host.draft')}
+                        <span className={`status-pill ${selectedStatus.tone}`}>
+                          {t(selectedStatus.labelKey)}
                         </span>
                       </div>
+
+                      {selectedProperty.status === 'REJECTED' && (
+                        <div className="moderation-note declined" role="status">
+                          <strong>{t('host.rejectedTitle')}</strong>
+                          <p>{String(selectedProperty.moderationNote ?? '') || t('host.rejectedNoReason')}</p>
+                          <small>{t('host.rejectedHint')}</small>
+                        </div>
+                      )}
+                      {isSelectedInReview && (
+                        <div className="moderation-note pending" role="status">
+                          <strong>{t('host.inReviewTitle')}</strong>
+                          <p>{t('host.inReviewBody')}</p>
+                        </div>
+                      )}
 
                       {selectedProperty.description && (
                         <p className="host-property-description">{selectedProperty.description}</p>
@@ -932,7 +961,13 @@ function HostDashboard({
                           disabled={isBusy}
                           onClick={() => togglePublication(selectedProperty)}
                         >
-                          {isSelectedPublished ? t('host.unpublish') : t('host.publishNow')}
+                          {isSelectedPublished
+                            ? t('host.unpublish')
+                            : isSelectedInReview
+                              ? t('host.withdraw')
+                              : selectedProperty.status === 'REJECTED'
+                                ? t('host.resubmit')
+                                : t('host.publishNow')}
                         </button>
                         <button
                           className="ghost-button"
@@ -1148,7 +1183,7 @@ function HostDashboard({
                                 )
                               }
                             >
-                              ✉ {t('common.messageGuest')}
+                              <Icon name="chat" size={15} /> {t('common.messageGuest')}
                             </button>
                           )}
                         </div>

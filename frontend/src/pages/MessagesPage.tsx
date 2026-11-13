@@ -22,6 +22,7 @@ import {
 } from '../services/chatInbox'
 import { listProperties } from '../services/propertyService'
 import '../App.css'
+import Icon from '../components/Icon'
 
 type MessagesPageProps = {
   user: AuthUser | null
@@ -316,7 +317,7 @@ function MessagesPage({
           <p className="history-empty">{t('messages.loadingConversations')}</p>
         ) : orderedConversations.length === 0 ? (
           <div className="empty-state messages-empty">
-            <span aria-hidden="true">✉</span>
+            <span aria-hidden="true"><Icon name="chat" size={26} /></span>
             <h3>{t('messages.emptyTitle')}</h3>
             <p>{t('messages.emptyBody')}</p>
             <button
@@ -377,7 +378,7 @@ function MessagesPage({
             <div className="conversation-panel">
               {!activeConversation ? (
                 <div className="conversation-placeholder">
-                  <span aria-hidden="true">✉</span>
+                  <span aria-hidden="true"><Icon name="chat" size={30} /></span>
                   <p>
                     {conversationId
                       ? t('messages.pickAnother')
