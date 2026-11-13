@@ -28,6 +28,7 @@ function SavedPage({
   const { t } = useI18n()
   const { data, error, isLoading, reload } = useLiveResource(() => listProperties(), {
     fallbackError: t('saved.loadFailed'),
+    liveEvents: ['property.approved', 'property.rejected', 'property.unpublished'],
   })
   const properties = useMemo(() => data ?? [], [data])
 

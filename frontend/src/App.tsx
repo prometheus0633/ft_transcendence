@@ -26,6 +26,7 @@ import {
 import { createConversation } from './services/chatService'
 import { ensureChatSession, stopChatSession } from './services/chatInbox'
 import { setNotificationUser } from './services/notificationService'
+import { NAVIGATE_EVENT } from './components/NotificationBell'
 import { SAVED_UPDATED_EVENT, readSavedIds, toggleSavedId } from './services/savedService'
 import { clearToasts, showToast } from './services/toastService'
 import { LogoMark } from './components/Icon'
@@ -132,6 +133,16 @@ function App() {
     setRoute(readRoute())
     window.scrollTo({ top: 0 })
   }, [])
+
+  // Notifications (and other components outside the page tree) ask to navigate.
+  useEffect(() => {
+    const handleNavigate = (event: Event) => {
+      const path = (event as CustomEvent<string>).detail
+      if (typeof path === 'string' && path.startsWith('/')) go(path)
+    }
+    window.addEventListener(NAVIGATE_EVENT, handleNavigate)
+    return () => window.removeEventListener(NAVIGATE_EVENT, handleNavigate)
+  }, [go])
 
   useEffect(() => {
     const handlePopState = () => {
@@ -456,8 +467,9 @@ function App() {
           />
         )
       case 'admin':
-        // Only administrators get the dashboard; anyone else lands on Explore.
-        return user?.role === 'ADMIN' ? (
+        // Administrators and moderators get the dashboard (moderators see only
+        // listing moderation); anyone else lands on Explore.
+        return user?.role === 'ADMIN' || user?.role === 'MODERATOR' ? (
           <AdminDashboard {...shell} savedCount={savedIds.length} />
         ) : (
           <ClientExplore

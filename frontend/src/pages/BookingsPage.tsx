@@ -13,7 +13,6 @@ import {
 } from '../services/bookingService'
 import { listProperties } from '../services/propertyService'
 import type { AuthUser } from '../services/authService'
-import { addNotification } from '../services/notificationService'
 import { showToast } from '../services/toastService'
 import { formatDate, formatMoney, getPropertyCover, todayInputValue } from '../utils/property'
 import '../App.css'
@@ -56,10 +55,11 @@ function BookingsPage({
   const { t } = useI18n()
   const bookingsResource = useLiveResource(listBookings, {
     intervalMs: 60_000,
+    liveEvents: ['booking.'],
     fallbackError: t('bookings.loadFailed'),
   })
   // Titles and photos are a nicety; the list still works if the catalog fails.
-  const propertiesResource = useLiveResource(() => listProperties())
+  const propertiesResource = useLiveResource(() => listProperties(), { liveEvents: ['property.approved', 'property.rejected', 'property.unpublished'] })
   const [tab, setTab] = useState<BookingTab>('all')
   const [error, setError] = useState('')
   const [cancellingId, setCancellingId] = useState<string | null>(null)
@@ -111,12 +111,7 @@ function BookingsPage({
       bookingsResource.mutate((current) =>
         current.map((item) => (item.id === booking.id ? { ...item, ...updated } : item)),
       )
-      const title = propertiesById.get(String(booking.propertyId))?.title
-      addNotification(
-        title
-          ? t('bookings.cancelledNotice', { title })
-          : t('bookings.cancelledNoticePlain'),
-      )
+      // The bell entry comes from the server (booking.cancelled).
       showToast(t('bookings.cancelledToast'), 'success')
     } catch (requestError) {
       setError(
@@ -268,7 +263,7 @@ function BookingsPage({
                         </div>
                         <div className="booking-meta">
                           <span>
-                            {formatDate(booking.checkIn)} → {formatDate(booking.checkOut)}
+                            {formatDate(booking.checkIn)} {t('common.rangeArrow')} {formatDate(booking.checkOut)}
                           </span>
                           <span>
                             {t('common.nights', { count: nights })} ·{' '}

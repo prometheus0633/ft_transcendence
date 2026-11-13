@@ -34,7 +34,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         // Served only on the unpublished management port (9001) for Prometheus.
                         .requestMatchers("/actuator/prometheus").permitAll()
-                        .requestMatchers("/admin/**").hasRole("ADMIN")
+                        // Listing moderation: administrators and moderators.
+                        .requestMatchers("/admin/**").hasAnyRole("ADMIN", "MODERATOR")
                         .requestMatchers("/healthz").permitAll()
                         .requestMatchers(HttpMethod.GET, "/properties", "/properties/**").permitAll()
                         .requestMatchers("/internal/**").permitAll()

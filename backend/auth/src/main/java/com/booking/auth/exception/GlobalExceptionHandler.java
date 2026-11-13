@@ -50,6 +50,15 @@ public class GlobalExceptionHandler {
                 .body(new ApiError("NOT_FOUND", "Endpoint not found"));
     }
 
+    /** Business rule violations raised with an explicit status (409 conflict, 404, ...). */
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<ApiError> handleStatus(org.springframework.web.server.ResponseStatusException ex) {
+        HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());
+        if (status == null) status = HttpStatus.INTERNAL_SERVER_ERROR;
+        return ResponseEntity.status(status)
+                .body(new ApiError(status.name(), ex.getReason() == null ? status.getReasonPhrase() : ex.getReason()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpected(Exception ex) {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

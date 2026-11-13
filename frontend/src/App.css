@@ -12,7 +12,7 @@
 .notification-center {
   position: fixed;
   top: 20px;
-  right: 24px;
+  inset-inline-end: 24px;
   z-index: 20;
 }
 
@@ -51,7 +51,7 @@
   display: grid;
   position: absolute;
   top: -4px;
-  right: -4px;
+  inset-inline-end: -4px;
   place-items: center;
   padding: 0 4px;
   border: 2px solid #fff;
@@ -66,7 +66,7 @@
   width: min(320px, calc(100vw - 32px));
   position: absolute;
   top: 50px;
-  right: 0;
+  inset-inline-end: 0;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -135,6 +135,57 @@
   color: var(--muted-2);
   font-size: 10px;
   font-weight: 400;
+}
+
+.notification-list li.notification-item {
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  padding: 0;
+}
+
+.notification-panel-actions {
+  display: inline-flex;
+  gap: 12px;
+}
+
+/* The whole row opens what the notification is about. */
+.notification-open {
+  display: grid;
+  gap: 5px;
+  padding: 13px 0 13px 16px;
+  padding-inline: 16px 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+}
+
+.notification-open:focus-visible,
+.notification-delete:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -2px;
+}
+
+.notification-delete {
+  width: 34px;
+  height: 34px;
+  margin: 6px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--muted-2);
+  background: transparent;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  opacity: .6;
+}
+
+.notification-delete:hover {
+  color: var(--ink);
+  background: var(--paper-2);
+  opacity: 1;
 }
 
 .login-card {
@@ -383,7 +434,7 @@
   flex-shrink: 0;
   flex-direction: column;
   padding: 34px 20px 24px;
-  border-right: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
   background: var(--surface);
 }
 
@@ -436,7 +487,7 @@
   /* Inherit the family only: `font: inherit` also reset the sized nav and
      logo text back to the browser default. */
   font-family: inherit;
-  text-align: left;
+  text-align: start;
 }
 
 .host-logo-button {
@@ -544,7 +595,7 @@
   color: var(--ink);
   background: transparent;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
 }
 
 .chat-item:hover {
@@ -589,7 +640,7 @@
 
 .chat-item em {
   min-width: 17px;
-  margin-left: auto;
+  margin-inline-start: auto;
   padding: 2px 5px;
   border-radius: 10px;
   color: #fff;
@@ -620,7 +671,7 @@
 }
 
 .nav-item small {
-  margin-left: auto;
+  margin-inline-start: auto;
   padding: 2px 7px;
   border-radius: 10px;
   color: #fff;
@@ -643,7 +694,7 @@
   color: var(--ink);
   background: transparent;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
 }
 
 .avatar,
@@ -679,7 +730,7 @@
 }
 
 .profile-chevron {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--muted-2);
 }
 
@@ -695,7 +746,7 @@
   cursor: pointer;
   font-size: 13px;
   font-weight: 600;
-  text-align: left;
+  text-align: start;
   transition: color .2s, background .2s;
 }
 
@@ -765,7 +816,7 @@
 
 .welcome-sparkle {
   align-self: center;
-  margin-right: 8%;
+  margin-inline-end: 8%;
   color: var(--accent-line);
   font-size: 60px;
   transform: rotate(15deg);
@@ -954,7 +1005,7 @@
 }
 
 .see-all span {
-  margin-left: 7px;
+  margin-inline-start: 7px;
   font-size: 18px;
 }
 
@@ -987,7 +1038,7 @@
   border: 0;
   overflow: hidden;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
 }
 
 .property-image-button img {
@@ -1067,16 +1118,16 @@
 }
 
 .property-photo-previous {
-  left: 16px;
+  inset-inline-start: 16px;
 }
 
 .property-photo-next {
-  right: 16px;
+  inset-inline-end: 16px;
 }
 
 .property-photo-counter {
   position: absolute;
-  right: 16px;
+  inset-inline-end: 16px;
   bottom: 16px;
   padding: 5px 10px;
   border-radius: 12px;
@@ -1211,7 +1262,7 @@
   display: grid;
   position: absolute;
   top: 12px;
-  right: 12px;
+  inset-inline-end: 12px;
   place-items: center;
   border: 0;
   border-radius: 50%;
@@ -1348,7 +1399,7 @@
 .date-modal-close {
   position: absolute;
   top: 14px;
-  right: 16px;
+  inset-inline-end: 16px;
   border: 0;
   color: var(--muted);
   background: transparent;
@@ -1447,7 +1498,7 @@
   color: var(--ink);
   background: var(--surface);
   cursor: pointer;
-  text-align: left;
+  text-align: start;
 }
 
 .host-property-item.active {
@@ -1503,7 +1554,7 @@
   display: grid;
   gap: 6px;
   margin: 18px 0 0;
-  padding-left: 18px;
+  padding-inline-start: 18px;
   color: var(--muted);
   font-size: 12px;
 }
@@ -1653,7 +1704,7 @@
 }
 
 .number-input span {
-  padding-left: 13px;
+  padding-inline-start: 13px;
   color: var(--ink);
 }
 
@@ -1745,7 +1796,7 @@
 }
 
 .phone-input span {
-  padding-left: 13px;
+  padding-inline-start: 13px;
   font-weight: 600;
 }
 
@@ -2412,7 +2463,7 @@
 
 .profile-logout {
   margin-top: 28px;
-  padding-left: 0;
+  padding-inline-start: 0;
 }
 
 .profile-button.active strong {
@@ -2659,7 +2710,7 @@
 .photo-preview figcaption {
   position: absolute;
   bottom: 4px;
-  left: 4px;
+  inset-inline-start: 4px;
   padding: 2px 7px;
   border-radius: 8px;
   color: #fff;
@@ -2676,7 +2727,7 @@
   display: grid;
   position: absolute;
   top: 4px;
-  right: 4px;
+  inset-inline-end: 4px;
   place-items: center;
   padding: 0;
   border: 0;
@@ -2732,9 +2783,10 @@
     position: fixed;
     z-index: 15;
     top: 0;
-    left: 0;
-    right: 0;
-    padding: 10px 74px 10px 12px;
+    inset-inline-start: 0;
+    inset-inline-end: 0;
+    padding-block: 10px 10px;
+    padding-inline: 12px 74px;
     overflow-x: auto;
     border-bottom: 1px solid var(--line);
     background: var(--glass);
@@ -2842,7 +2894,7 @@
 @media (max-width: 480px) {
   .app-mobile-nav {
     gap: 2px;
-    padding-right: 68px;
+    padding-inline-end: 68px;
   }
 
   .mobile-nav-item {
@@ -2985,7 +3037,7 @@
 .explore-sidebar {
   width: 264px;
   padding: 30px 18px 22px;
-  border-right: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
 }
 
 .explore-nav {
@@ -3231,7 +3283,7 @@
   color: var(--ink);
   background: transparent;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
   transition: background .15s ease;
 }
 
@@ -3349,7 +3401,7 @@
 
 .socket-status {
   flex-shrink: 0;
-  margin-left: auto;
+  margin-inline-start: auto;
   padding: 4px 10px;
   border-radius: 999px;
   color: var(--muted);
@@ -3412,14 +3464,20 @@
   max-width: min(78%, 520px);
   padding: 10px 14px;
   border: 1px solid var(--line);
-  border-radius: 16px 16px 16px 5px;
+  border-start-start-radius: 16px;
+  border-start-end-radius: 16px;
+  border-end-end-radius: 16px;
+  border-end-start-radius: 5px;
   background: var(--surface);
   box-shadow: 0 4px 14px rgba(22, 19, 15, .04);
 }
 
 .message-bubble.mine {
   border-color: var(--accent);
-  border-radius: 16px 16px 5px 16px;
+  border-start-start-radius: 16px;
+  border-start-end-radius: 16px;
+  border-end-end-radius: 5px;
+  border-end-start-radius: 16px;
   color: #fff;
   background: var(--accent);
 }
@@ -3441,7 +3499,7 @@
 
 .message-bubble.mine span {
   color: rgba(255, 255, 255, .82);
-  text-align: right;
+  text-align: end;
 }
 
 .message-composer {
@@ -3589,7 +3647,7 @@ a:focus-visible,
 }
 
 .mobile-nav-count {
-  margin-left: 6px;
+  margin-inline-start: 6px;
 }
 
 .nav-item,
@@ -3768,7 +3826,7 @@ a:focus-visible,
 .card-badge,
 .card-photo-count {
   position: absolute;
-  left: 12px;
+  inset-inline-start: 12px;
   padding: 4px 9px;
   border-radius: 999px;
   font-size: 10px;
@@ -3873,7 +3931,8 @@ a:focus-visible,
   align-items: center;
   gap: 10px;
   max-width: 100%;
-  padding: 11px 12px 11px 14px;
+  padding-block: 11px 11px;
+  padding-inline: 14px 12px;
   border-radius: 12px;
   color: #fff;
   background: var(--ink);
@@ -3942,7 +4001,8 @@ a:focus-visible,
 
 /* Explore toolbar. */
 .sort-select select {
-  padding: 8px 28px 8px 11px;
+  padding-block: 8px 8px;
+  padding-inline: 11px 28px;
   border: 1px solid var(--line);
   border-radius: 9px;
   color: var(--ink);
@@ -3974,7 +4034,7 @@ a:focus-visible,
   background: transparent;
   cursor: pointer;
   font: inherit;
-  text-align: left;
+  text-align: start;
   transition: background-color .15s ease;
 }
 
@@ -4007,7 +4067,7 @@ a:focus-visible,
 }
 
 .tab-count {
-  margin-left: 4px;
+  margin-inline-start: 4px;
   opacity: .65;
   font-weight: 700;
 }
@@ -4039,7 +4099,8 @@ a:focus-visible,
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 5px 6px 5px 12px;
+  padding-block: 5px 5px;
+  padding-inline: 12px 6px;
   border: 1px solid var(--danger-line);
   border-radius: 11px;
   color: var(--danger-text);
@@ -4067,15 +4128,14 @@ a:focus-visible,
 
 .availability-range-button {
   padding: 3px 8px;
-  margin-left: -8px;
+  margin-inline-start: -8px;
   border: 0;
   border-radius: 7px;
   color: inherit;
   background: transparent;
   cursor: pointer;
   font: inherit;
-  transition:
-    color .15s ease,
+  transition: color .15s ease,
     background-color .15s ease;
 }
 
@@ -4227,7 +4287,7 @@ a:focus-visible,
 
 .host-property-gallery figcaption {
   position: absolute;
-  left: 8px;
+  inset-inline-start: 8px;
   bottom: 8px;
   padding: 3px 8px;
   border-radius: 999px;
@@ -4287,7 +4347,7 @@ a:focus-visible,
   width: 7px;
   height: 7px;
   display: inline-block;
-  margin-right: 7px;
+  margin-inline-end: 7px;
   border-radius: 50%;
   background: var(--ok-text);
   vertical-align: middle;
@@ -4322,7 +4382,7 @@ a:focus-visible,
   max-width: 100%;
   overflow: hidden;
   font-size: 12px;
-  text-align: left;
+  text-align: start;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -4402,7 +4462,7 @@ a:focus-visible,
   position: fixed;
   z-index: 30;
   top: 20px;
-  right: 24px;
+  inset-inline-end: 24px;
   padding: 8px 11px;
   background: var(--surface);
   box-shadow: 0 8px 20px rgba(22, 19, 15, .08);
@@ -4421,146 +4481,6 @@ a:focus-visible,
 }
 
 /* Right-to-left layout --------------------------------------------------- */
-
-[dir='rtl'] .language-switcher-auth {
-  right: auto;
-  left: 24px;
-}
-
-[dir='rtl'] .explore-sidebar {
-  border-right: 0;
-  border-left: 1px solid var(--line);
-}
-
-[dir='rtl'] .notification-center {
-  right: auto;
-  left: 24px;
-}
-
-[dir='rtl'] .notification-panel {
-  right: auto;
-  left: 0;
-}
-
-[dir='rtl'] .notification-badge {
-  right: auto;
-  left: -4px;
-}
-
-[dir='rtl'] .nav-button,
-[dir='rtl'] .host-logo-button,
-[dir='rtl'] .profile-button,
-[dir='rtl'] .logout-button,
-[dir='rtl'] .conversation-item,
-[dir='rtl'] .conversation-property-link,
-[dir='rtl'] .map-list-button,
-[dir='rtl'] .category {
-  text-align: right;
-}
-
-[dir='rtl'] .nav-item small,
-[dir='rtl'] .chat-item em,
-[dir='rtl'] .profile-chevron,
-[dir='rtl'] .socket-status {
-  margin-left: 0;
-  margin-right: auto;
-}
-
-[dir='rtl'] .profile-chevron {
-  transform: scaleX(-1);
-}
-
-[dir='rtl'] .welcome-sparkle {
-  margin-right: 0;
-  margin-left: 8%;
-}
-
-[dir='rtl'] .see-all span {
-  margin-left: 0;
-  margin-right: 7px;
-}
-
-[dir='rtl'] .mobile-nav-count,
-[dir='rtl'] .tab-count {
-  margin-left: 0;
-  margin-right: 6px;
-}
-
-[dir='rtl'] .live-dot {
-  margin-right: 0;
-  margin-left: 7px;
-}
-
-[dir='rtl'] .app-mobile-nav {
-  padding-right: 12px;
-  padding-left: 74px;
-}
-
-[dir='rtl'] .property-photo-previous {
-  left: auto;
-  right: 16px;
-}
-
-[dir='rtl'] .property-photo-next {
-  right: auto;
-  left: 16px;
-}
-
-[dir='rtl'] .property-photo-counter {
-  right: auto;
-  left: 16px;
-}
-
-[dir='rtl'] .save-button {
-  right: auto;
-  left: 12px;
-}
-
-[dir='rtl'] .card-badge,
-[dir='rtl'] .card-photo-count {
-  left: auto;
-  right: 12px;
-}
-
-[dir='rtl'] .date-modal-close {
-  right: auto;
-  left: 16px;
-}
-
-[dir='rtl'] .photo-preview figcaption {
-  left: auto;
-  right: 4px;
-}
-
-[dir='rtl'] .photo-preview-remove {
-  right: auto;
-  left: 4px;
-}
-
-[dir='rtl'] .host-property-gallery figcaption {
-  left: auto;
-  right: 8px;
-}
-
-[dir='rtl'] .profile-logout {
-  padding-right: 0;
-  padding-left: 14px;
-}
-
-[dir='rtl'] .availability-range-list {
-  padding-left: 0;
-  padding-right: 18px;
-}
-
-[dir='rtl'] .availability-range-button {
-  margin-left: 0;
-  margin-right: -8px;
-}
-
-[dir='rtl'] .number-input span {
-  padding-left: 0;
-  padding-right: 13px;
-}
 
 .language-switcher-mobile {
   flex-shrink: 0;
@@ -4747,34 +4667,17 @@ a:focus-visible,
 }
 
 .card-photo-nav.prev {
-  left: 10px;
+  inset-inline-start: 10px;
 }
 
 .card-photo-nav.next {
-  right: 10px;
-}
-
-[dir='rtl'] .card-photo-nav.prev {
-  left: auto;
-  right: 10px;
-  transform: translateY(-50%) scale(.85) scaleX(-1);
-}
-
-[dir='rtl'] .card-photo-nav.next {
-  right: auto;
-  left: 10px;
-  transform: translateY(-50%) scale(.85) scaleX(-1);
+  inset-inline-end: 10px;
 }
 
 .experience-art:hover .card-photo-nav,
 .experience-art:focus-within .card-photo-nav {
   opacity: 1;
   transform: translateY(-50%) scale(1);
-}
-
-[dir='rtl'] .experience-art:hover .card-photo-nav,
-[dir='rtl'] .experience-art:focus-within .card-photo-nav {
-  transform: translateY(-50%) scaleX(-1);
 }
 
 .card-photo-nav:hover {
@@ -4875,12 +4778,12 @@ a:focus-visible,
 
 .sparkle-mini.one {
   top: -10px;
-  right: -22px;
+  inset-inline-end: -22px;
 }
 
 .sparkle-mini.two {
   bottom: -4px;
-  left: -26px;
+  inset-inline-start: -26px;
   font-size: 13px;
   animation-delay: 1.3s;
 }
@@ -4966,7 +4869,7 @@ a:focus-visible,
   display: grid;
   position: fixed;
   z-index: 25;
-  right: 24px;
+  inset-inline-end: 24px;
   bottom: 24px;
   place-items: center;
   border: 1px solid var(--line);
@@ -4994,15 +4897,10 @@ a:focus-visible,
   transform: translateY(-3px);
 }
 
-[dir='rtl'] .back-to-top {
-  right: auto;
-  left: 24px;
-}
-
 @media (max-width: 700px) {
   .back-to-top {
     bottom: 92px;
-    right: 16px;
+    inset-inline-end: 16px;
   }
 }
 
@@ -5024,8 +4922,8 @@ a:focus-visible,
   position: fixed;
   z-index: 40;
   top: 0;
-  right: 0;
-  left: 0;
+  inset-inline-end: 0;
+  inset-inline-start: 0;
   pointer-events: none;
 }
 
@@ -5265,13 +5163,8 @@ a:focus-visible,
   overflow-y: auto;
   width: 248px;
   padding: 22px 14px 18px;
-  border-right: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
   background: var(--surface);
-}
-
-[dir='rtl'] .explore-sidebar {
-  border-right: 0;
-  border-left: 1px solid var(--line);
 }
 
 .explore-logo {
@@ -5434,7 +5327,8 @@ a:focus-visible,
 }
 
 .welcome-row .explore-eyebrow {
-  padding: 4px 10px 4px 8px;
+  padding-block: 4px 4px;
+  padding-inline: 8px 10px;
   border: 1px solid rgba(255, 255, 255, .1);
   border-radius: 999px;
   color: #d4d4d8;
@@ -5539,7 +5433,8 @@ a:focus-visible,
 .explore-search {
   height: 54px;
   margin-top: 22px;
-  padding: 0 12px 0 16px;
+  padding-block: 0 0;
+  padding-inline: 16px 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
@@ -6049,7 +5944,8 @@ a:focus-visible,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px 6px 10px;
+  padding-block: 6px 6px;
+  padding-inline: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--ink-2);
@@ -6665,17 +6561,12 @@ a:focus-visible,
 
 .review-comment-field small {
   position: absolute;
-  right: 12px;
+  inset-inline-end: 12px;
   bottom: 8px;
   color: var(--muted-2);
   font-family: var(--font-mono);
   font-size: 11px;
   pointer-events: none;
-}
-
-[dir='rtl'] .review-comment-field small {
-  right: auto;
-  left: 12px;
 }
 
 .review-comment-field small.near-limit {
@@ -7526,7 +7417,8 @@ a:focus-visible,
 
 .location-map-list {
   max-height: 460px;
-  padding: 18px 12px 18px 18px;
+  padding-block: 18px 18px;
+  padding-inline: 18px 12px;
   overflow-y: auto;
   border-inline-start: 1px solid var(--line);
 }
@@ -7958,14 +7850,11 @@ div.admin-stat {
 
 .admin-stat.attention::after {
   position: absolute;
-  inset: 0 auto 0 0;
+  inset-block: 0 0;
+  inset-inline: 0 auto;
   width: 3px;
   background: var(--sun);
   content: '';
-}
-
-[dir='rtl'] .admin-stat.attention::after {
-  inset: 0 0 0 auto;
 }
 
 .admin-toolbar {
@@ -8647,10 +8536,6 @@ div.admin-stat {
   transform: translateX(3px);
 }
 
-[dir='rtl'] .ops-link-arrow {
-  transform: scaleX(-1);
-}
-
 /* Host side: moderation notes */
 
 .moderation-note {
@@ -8721,4 +8606,208 @@ div.admin-stat {
 .review-card-body .review-more {
   justify-self: start;
   margin-top: -4px;
+}
+
+/* --- Right-to-left ------------------------------------------------------
+   Layout uses logical properties (inline-start/end), so it mirrors from the
+   document's dir attribute alone. Only things logical properties cannot
+   express are listed here. */
+
+/* Forward/back icons point the other way. `scale` composes with any
+   `transform` nudge on hover, so those nudges mirror too. */
+[dir='rtl'] .icon-directional {
+  scale: -1 1;
+}
+
+[dir='rtl'] .notification-panel {
+  transform-origin: top left;
+}
+
+/* Maps are geography, not reading order: never mirror them. */
+.leaflet-container {
+  direction: ltr;
+}
+
+/* --- Live (WebSocket) state ---------------------------------------------- */
+
+.presence-host {
+  position: relative;
+}
+
+/* Green dot on a chat peer's avatar while they have the app open. */
+.presence-dot {
+  position: absolute;
+  inset-block-end: -1px;
+  inset-inline-end: -1px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--ok);
+}
+
+.presence-label {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.presence-label.online {
+  color: var(--ok-text);
+}
+
+.typing-text {
+  color: var(--ok-text);
+  font-style: italic;
+}
+
+/* Three bouncing dots under the thread while the other person types. */
+.typing-indicator {
+  display: inline-flex;
+  gap: 4px;
+  align-self: flex-start;
+  margin-block: 4px 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border-end-start-radius: 5px;
+  background: var(--paper-2);
+}
+
+.typing-indicator span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: typing-bounce 1.2s infinite ease-in-out;
+}
+
+.typing-indicator span:nth-child(2) { animation-delay: .15s; }
+.typing-indicator span:nth-child(3) { animation-delay: .3s; }
+
+@keyframes typing-bounce {
+  0%, 60%, 100% { opacity: .35; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-3px); }
+}
+
+/* Shown only after a working connection dropped; disappears on reconnect. */
+.live-banner {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 16px;
+  color: var(--warn-text);
+  background: var(--warn-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.live-banner-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: typing-bounce 1.2s infinite ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing-indicator span,
+  .live-banner-dot {
+    animation: none;
+  }
+}
+
+/* --- Admin: users -------------------------------------------------------- */
+
+.admin-users-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-end: 14px;
+}
+
+.admin-users-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-role-select {
+  min-width: 140px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+  font-size: 13px;
+}
+
+.admin-role-select:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.admin-you {
+  margin-inline-start: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.admin-user-edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-user-edit input {
+  min-width: 160px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+}
+
+.admin-confirm-text {
+  align-self: center;
+  color: var(--danger-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* --- Pagination ----------------------------------------------------------- */
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-block: 22px 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.pagination .ghost-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* "More filters" reuses the date panel layout; three number fields. */
+.more-filters-panel input[type='number'] {
+  width: 100%;
+  min-width: 0;
 }

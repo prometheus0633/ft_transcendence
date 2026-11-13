@@ -23,7 +23,7 @@ type ProfilePageProps = {
 function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: ProfilePageProps) {
   const { t } = useI18n()
   // The account page still works without booking history.
-  const bookingsResource = useLiveResource(listBookings)
+  const bookingsResource = useLiveResource(listBookings, { liveEvents: ['booking.'] })
   const propertiesResource = useLiveResource(() => listProperties())
   const displayName = getDisplayName(user)
 
@@ -338,7 +338,7 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
                           : t('common.stayUnpublished'))}
                     </strong>
                     <span>
-                      {formatDate(booking.checkIn)} → {formatDate(booking.checkOut)}
+                      {formatDate(booking.checkIn)} {t('common.rangeArrow')} {formatDate(booking.checkOut)}
                     </span>
                   </div>
                   <span
