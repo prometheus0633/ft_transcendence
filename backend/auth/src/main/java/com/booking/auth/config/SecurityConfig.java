@@ -68,6 +68,8 @@ public class SecurityConfig {
                                 "/oauth2/**",
                                 "/login/oauth2/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                        // Served only on the unpublished management port (9001) for Prometheus.
+                        .requestMatchers("/actuator/prometheus").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint))
                 .oauth2Login(oauth -> oauth.successHandler(googleSuccessHandler))

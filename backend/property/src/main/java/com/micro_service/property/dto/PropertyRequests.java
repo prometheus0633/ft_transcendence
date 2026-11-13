@@ -47,6 +47,11 @@ public final class PropertyRequests {
         }
     }
 
+    /** An admin declining a listing; the reason is shown to the host. */
+    public record Decline(
+            @jakarta.validation.constraints.NotBlank
+            @Size(min = 5, max = 500) String reason) {}
+
     /** A guest rating a stay they actually finished. */
     public record Review(
             @NotNull UUID bookingId,

@@ -10,6 +10,7 @@ import { showToast } from '../services/toastService'
 import { formatDate } from '../utils/property'
 import { getDisplayName, getInitials } from '../utils/user'
 import '../App.css'
+import Icon from '../components/Icon'
 
 type ProfilePageProps = {
   user: AuthUser | null
@@ -201,7 +202,7 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
             </div>
             <div className="profile-contact-note">
               <span className="profile-contact-icon" aria-hidden="true">
-                ✉
+                <Icon name="chat" size={16} />
               </span>
               <div>
                 <strong>{t('profile.talkTitle')}</strong>
@@ -364,7 +365,7 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
         </section>
 
         <button className="logout-button profile-logout" type="button" onClick={onLogout}>
-          <span aria-hidden="true">↪</span> {t('nav.logout')}
+          <Icon name="logout" size={17} /> {t('nav.logout')}
         </button>
       </section>
     </AppShell>

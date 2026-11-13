@@ -1,8 +1,10 @@
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/PropertyApplication.java
+/home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/controller/AdminPropertyController.java
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/controller/ApiExceptionHandler.java
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/controller/BookingAvailabilityController.java
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/controller/HealthController.java
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/controller/PropertyController.java
+/home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/controller/ReviewController.java
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/controller/UserPropertyController.java
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/dto/PropertyRequests.java
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/dto/PropertyResponses.java
@@ -10,10 +12,14 @@
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/entity/PropertyAvailability.java
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/entity/PropertyBookingBlock.java
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/entity/PropertyImage.java
+/home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/entity/PropertyReview.java
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/entity/PropertyStatus.java
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/repository/PropertyRepository.java
+/home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/repository/PropertyReviewRepository.java
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/security/JwtAuthenticationFilter.java
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/security/JwtProperties.java
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/security/SecurityConfig.java
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/security/UserIdentity.java
+/home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/service/BookingStayClient.java
 /home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/service/PropertyService.java
+/home/diablo/Desktop/work/backend/property/src/main/java/com/micro_service/property/service/UserDirectoryClient.java
