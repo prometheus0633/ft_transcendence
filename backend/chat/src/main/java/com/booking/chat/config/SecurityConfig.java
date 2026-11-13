@@ -31,6 +31,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
                         // The handshake is authenticated by its one-time ticket interceptor.
                         .requestMatchers("/api/v1/ws/chat", "/api/ws/chat").permitAll()
+                        // Service-to-service events: authenticated by X-Service-Secret in the controller.
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/internal/events").permitAll()
                         .anyRequest().authenticated())
                 // Answer 401 (not the 403 default) so the SPA clears an expired
                 // session and returns the user to sign-in instead of showing

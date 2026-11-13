@@ -2,11 +2,10 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import AppShell, { type ShellSection } from '../components/AppShell'
 import PropertyImage from '../components/PropertyImage'
 import { ApiError } from '../api/client'
-import { useAutoRefresh } from '../hooks/useLiveResource'
+import { useAutoRefresh, useLiveEvents } from '../hooks/useLiveResource'
 import { useI18n } from '../i18n'
 import { createBooking } from '../services/bookingService'
 import { getProfiles } from '../services/chatService'
-import { addNotification } from '../services/notificationService'
 import { getProperty, type Property } from '../services/propertyService'
 import type { AuthUser } from '../services/authService'
 import { showToast } from '../services/toastService'
@@ -129,10 +128,17 @@ function PropertyPage({
     }
   }, [propertyId])
 
-  // Availability changes when someone else books; keep the calendar current.
-  useAutoRefresh(() => {
+  // Availability changes when someone else books: the server pushes
+  // availability.changed for this stay, and the interval is a fallback.
+  const refreshCalendar = () => {
     if (!isBooking && !isLoading) void reload(!hasChosenDatesRef.current && !notice)
-  }, 30_000)
+  }
+  useAutoRefresh(refreshCalendar, 30_000)
+  useLiveEvents(
+    ['availability.changed', 'property.'],
+    refreshCalendar,
+    (event) => String(event.data.propertyId ?? '') === String(propertyId),
+  )
 
   const images = getPropertyImages(property)
   const imageIndex = images.length > 0 ? Math.min(selectedImage, images.length - 1) : 0
@@ -203,7 +209,6 @@ function PropertyPage({
         from: formatDate(checkIn),
         to: formatDate(checkOut),
       })
-      addNotification(t('property.requestSentNotification', { summary }))
       showToast(t('property.requestSentToast'), 'success')
       setNotice(t('property.requestSentNotice', { summary }))
       // Re-read the listing so the calendar shows the dates just booked.

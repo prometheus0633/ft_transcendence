@@ -100,3 +100,8 @@ management:
   health:
     mail:
       enabled: false
+
+# Real-time gateway (chat service): account notifications.
+live-events:
+  base-url: ${LIVE_EVENTS_BASE_URL:http://localhost:8083}
+  secret: ${INTERNAL_EVENTS_SECRET:dev-internal-events-secret}

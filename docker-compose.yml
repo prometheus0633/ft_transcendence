@@ -62,6 +62,9 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET}
       GOOGLE_REFRESH_TOKEN: ${GOOGLE_REFRESH_TOKEN:?Set GOOGLE_REFRESH_TOKEN}
       MANAGEMENT_PORT: 9001
+      # Account notifications go through the chat real-time gateway.
+      LIVE_EVENTS_BASE_URL: http://chat:8083
+      INTERNAL_EVENTS_SECRET: ${INTERNAL_EVENTS_SECRET:-dev-internal-events-secret}
       # Platform administrator, created or updated at startup.
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
@@ -98,6 +101,10 @@ services:
       AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-booking-auth}
       CHAT_WS_TICKET_TTL_SECONDS: ${CHAT_WS_TICKET_TTL_SECONDS:-60}
       AUTH_GRPC_TARGET: auth:9091
+      # Shared with booking/property, which push live events to /internal/events.
+      INTERNAL_EVENTS_SECRET: ${INTERNAL_EVENTS_SECRET:-dev-internal-events-secret}
+      # Resolves "all admins/moderators" for role-wide notifications.
+      AUTH_SERVICE_BASE_URL: http://auth:8081
       MANAGEMENT_PORT: 9001
     depends_on:
       postgres:
@@ -134,6 +141,9 @@ services:
       # Reviews check the guest's booking and fetch their display name.
       BOOKING_SERVICE_BASE_URL: http://booking:8082
       AUTH_SERVICE_BASE_URL: http://auth:8081
+      # Live listing updates are pushed through the chat WebSocket gateway.
+      LIVE_EVENTS_BASE_URL: http://chat:8083
+      INTERNAL_EVENTS_SECRET: ${INTERNAL_EVENTS_SECRET:-dev-internal-events-secret}
       # Health and Prometheus metrics, container-internal only.
       MANAGEMENT_PORT: 9001
     depends_on:
@@ -162,6 +172,9 @@ services:
       AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET to a real 32-byte secret}
       AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-booking-auth}
       PROPERTY_SERVICE_BASE_URL: http://property:8080/api
+      # Live booking updates are pushed through the chat WebSocket gateway.
+      LIVE_EVENTS_BASE_URL: http://chat:8083
+      INTERNAL_EVENTS_SECRET: ${INTERNAL_EVENTS_SECRET:-dev-internal-events-secret}
       PROPERTY_SERVICE_SECRET: ${PROPERTY_SERVICE_SECRET:-dev-property-service-secret}
       # Health and Prometheus metrics, container-internal only.
       MANAGEMENT_PORT: 9001
@@ -380,52 +393,7 @@ services:
     networks:
       - main_network
 
-  # Log storage. Alloy pushes every container's output here; Grafana queries
-  # it through the provisioned "loki" datasource (Logs dashboard).
-  loki:
-    image: grafana/loki:3.7.9
-    container_name: loki_container
-    restart: unless-stopped
-    command:
-      - '-config.file=/etc/loki/loki.yml'
-      - '-config.expand-env=true'
-    environment:
-      LOKI_RETENTION: ${LOKI_RETENTION:-168h}
-    volumes:
-      - loki_data:/loki
-      - ./infrastructure/monitoring/loki/loki.yml:/etc/loki/loki.yml:ro
-    read_only: true
-    tmpfs:
-      - /tmp
-    mem_limit: 512m
-    cpus: 0.5
-    networks:
-      - main_network
 
-  # Log collector: tails the stdout/stderr of every container through the
-  # Docker API (read-only socket) and ships it to Loki with service and level
-  # labels. Not published and not routed by nginx.
-  alloy:
-    image: grafana/alloy:v1.21.3
-    container_name: alloy_container
-    restart: unless-stopped
-    command:
-      - run
-      - --server.http.listen-addr=0.0.0.0:12345
-      - --storage.path=/var/lib/alloy/data
-      - /etc/alloy/config.alloy
-    volumes:
-      - ./infrastructure/monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - alloy_data:/var/lib/alloy/data
-    security_opt:
-      - no-new-privileges:true
-    mem_limit: 256m
-    cpus: 0.5
-    depends_on:
-      - loki
-    networks:
-      - main_network
 
   # Operations status page: one read-only page that aggregates the health of
   # the gateway, Spring services, database, monitoring stack and the backup
@@ -507,6 +475,151 @@ services:
     networks:
       - main_network
 
+  # --- ELK log management ------------------------------------------------
+  # Spring services -> (TCP JSON) Logstash -> Elasticsearch -> Kibana.
+  # Only Kibana is reachable from outside, through the TLS gateway at
+  # https://localhost:4430/kibana/ (login: elastic / ELASTIC_PASSWORD).
+  # Elasticsearch and Logstash are not published; both require credentials.
+  # Named volumes start root-owned; Elasticsearch runs as uid 1000.
+  es_volume_init:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.5
+    container_name: es_volume_init_container
+    restart: "no"
+    user: "0"
+    entrypoint: ["chown", "-R", "1000:0", "/usr/share/elasticsearch/snapshots"]
+    volumes:
+      - es_snapshots:/usr/share/elasticsearch/snapshots
+    network_mode: none
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.5
+    container_name: elasticsearch_container
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      cluster.name: transcendence-logs
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?Set ELASTIC_PASSWORD}
+      xpack.security.enabled: "true"
+      # Internal-only traffic on main_network; HTTPS is terminated by nginx.
+      xpack.security.http.ssl.enabled: "false"
+      xpack.security.transport.ssl.enabled: "false"
+      xpack.ml.enabled: "false"
+      path.repo: /usr/share/elasticsearch/snapshots
+      # Single-node dev cluster: do not flip indices read-only when the
+      # host disk is nearly full (common on school machines).
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+      - es_snapshots:/usr/share/elasticsearch/snapshots
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      nofile: { soft: 65536, hard: 65536 }
+    mem_limit: 1g
+    cpus: 1.0
+    depends_on:
+      es_volume_init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -u elastic:$$ELASTIC_PASSWORD http://localhost:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+    networks:
+      - main_network
+
+  # One-shot bootstrap: service accounts, retention (ILM) and archiving (SLM).
+  elk_setup:
+    image: curlimages/curl:8.11.1
+    container_name: elk_setup_container
+    restart: "no"
+    entrypoint: ["/bin/sh", "/setup.sh"]
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?Set ELASTIC_PASSWORD}
+      KIBANA_PASSWORD: ${KIBANA_PASSWORD:?Set KIBANA_PASSWORD}
+      LOGSTASH_WRITER_PASSWORD: ${LOGSTASH_WRITER_PASSWORD:?Set LOGSTASH_WRITER_PASSWORD}
+      ELK_LOG_RETENTION: ${ELK_LOG_RETENTION:-7d}
+      ELK_SNAPSHOT_RETENTION: ${ELK_SNAPSHOT_RETENTION:-30d}
+    volumes:
+      - ./infrastructure/elk/setup.sh:/setup.sh:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    networks:
+      - main_network
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.19.5
+    container_name: logstash_container
+    restart: unless-stopped
+    environment:
+      LOGSTASH_WRITER_PASSWORD: ${LOGSTASH_WRITER_PASSWORD:?Set LOGSTASH_WRITER_PASSWORD}
+      LS_JAVA_OPTS: -Xms256m -Xmx256m
+      XPACK_MONITORING_ENABLED: "false"
+      CONFIG_RELOAD_AUTOMATIC: "true"
+    volumes:
+      - ./infrastructure/elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
+    mem_limit: 768m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9600/ >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    depends_on:
+      elk_setup:
+        condition: service_completed_successfully
+    networks:
+      - main_network
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.19.5
+    container_name: kibana_container
+    restart: unless-stopped
+    environment:
+      ELASTICSEARCH_HOSTS: '["http://elasticsearch:9200"]'
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${KIBANA_PASSWORD:?Set KIBANA_PASSWORD}
+      SERVER_BASEPATH: /kibana
+      SERVER_REWRITEBASEPATH: "true"
+      SERVER_PUBLICBASEURL: https://localhost:4430/kibana
+      XPACK_SECURITY_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY:?Set KIBANA_ENCRYPTION_KEY (32+ chars)}
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY:?Set KIBANA_ENCRYPTION_KEY (32+ chars)}
+      XPACK_REPORTING_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY:?Set KIBANA_ENCRYPTION_KEY (32+ chars)}
+      TELEMETRY_OPTIN: "false"
+    mem_limit: 1g
+    cpus: 1.0
+    healthcheck:
+      # 200 or 401 both mean Kibana is up and serving (401 = login required).
+      test: ["CMD-SHELL", "curl -s -o /dev/null -w '%{http_code}' http://localhost:5601/kibana/api/status | grep -qE '^(200|401)$$'"]
+      interval: 15s
+      timeout: 10s
+      retries: 30
+      start_period: 90s
+    depends_on:
+      elk_setup:
+        condition: service_completed_successfully
+    networks:
+      - main_network
+
+  # One-shot import of the saved data view and dashboards.
+  kibana_import:
+    image: curlimages/curl:8.11.1
+    container_name: kibana_import_container
+    restart: "no"
+    entrypoint: ["/bin/sh", "/kibana/import.sh"]
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?Set ELASTIC_PASSWORD}
+    volumes:
+      - ./infrastructure/elk/kibana:/kibana:ro
+    depends_on:
+      kibana:
+        condition: service_healthy
+    networks:
+      - main_network
+
 networks:
   main_network:
     driver: bridge
@@ -516,5 +629,5 @@ volumes:
   grafana_data:
   prometheus_data:
   alertmanager_data:
-  loki_data:
-  alloy_data:
+  es_data:
+  es_snapshots:

@@ -11,7 +11,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import jakarta.persistence.LockModeType;
 
-public interface PropertyRepository extends JpaRepository<Property, UUID> {
+public interface PropertyRepository extends JpaRepository<Property, UUID>,
+        org.springframework.data.jpa.repository.JpaSpecificationExecutor<Property> {
     @EntityGraph(attributePaths = {"images", "availability", "bookingBlocks"})
     List<Property> findByStatusOrderByCreatedAtDesc(PropertyStatus status);
 

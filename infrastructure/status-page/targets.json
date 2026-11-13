@@ -93,18 +93,34 @@
           "body_contains": [
             "\"database\": \"ok\""
           ]
+        }
+      ]
+    },
+    {
+      "name": "Log management (ELK)",
+      "checks": [
+        {
+          "name": "Elasticsearch",
+          "description": "Log store and index (credentials required, port not published)",
+          "type": "tcp",
+          "host": "elasticsearch",
+          "port": 9200
         },
         {
-          "name": "Loki",
-          "description": "Log store readiness",
+          "name": "Logstash",
+          "description": "Log pipeline API; services ship JSON logs to TCP 5000",
           "type": "http",
-          "url": "http://loki:3100/ready"
+          "url": "http://logstash:9600/",
+          "body_contains": [
+            "\"status\":\"green\""
+          ]
         },
         {
-          "name": "Alloy",
-          "description": "Log collector readiness",
-          "type": "http",
-          "url": "http://alloy:12345/-/ready"
+          "name": "Kibana",
+          "description": "Log dashboards at https://localhost:4430/kibana/",
+          "type": "tcp",
+          "host": "kibana",
+          "port": 5601
         }
       ]
     },
