@@ -14,7 +14,23 @@ dist/
 **/dist/
 coverage/
 
-backend/auth/target
+# Java / Maven build output
+target/
+**/target/
+*.class
+
+# Database and Grafana backups written by the backup container (real data)
+backups/
+
+# Editors and local tool state
+.idea/
+.vscode/
+*.iml
+.freebuff/
+.claude/settings.local.json
+
+# Temporary dev helpers
+frontend/public/__*
 
 # Logs
 *.log
