@@ -38,13 +38,17 @@ function AppShell({ active, user, savedCount, onNavigate, onLogout, children }: 
   const initials = getInitials(user)
   // The badge reads the app-wide chat session, so it keeps counting while the
   // user is on Explore, bookings or the host dashboard.
-  const { unreadTotal } = useSyncExternalStore(subscribeToInbox, getChatInboxSnapshot)
+  const { unreadTotal, hasDropped, connection } = useSyncExternalStore(subscribeToInbox, getChatInboxSnapshot)
+  // Live updates paused: shown only after a connection that worked dropped.
+  const isReconnecting = hasDropped && connection !== 'open'
   const unreadLabel = unreadTotal > 99 ? '99+' : String(unreadTotal)
   // Administrators get one extra entry for the platform dashboard.
   const navItems: typeof primaryNav =
     user?.role === 'ADMIN'
       ? [{ section: 'admin', icon: 'layers', labelKey: 'nav.admin' }, ...primaryNav]
-      : primaryNav
+      : user?.role === 'MODERATOR'
+        ? [{ section: 'admin', icon: 'layers', labelKey: 'nav.moderation' }, ...primaryNav]
+        : primaryNav
   const navRef = useSlidingIndicator<HTMLElement>(active)
   const [showBackToTop, setShowBackToTop] = useState(false)
 
@@ -75,7 +79,7 @@ function AppShell({ active, user, savedCount, onNavigate, onLogout, children }: 
   return (
     <div className="explore-page">
       <ScrollProgress />
-      <NotificationBell />
+      <NotificationBell role={user?.role} />
       <aside className="explore-sidebar">
         <button
           className="explore-logo host-logo-button"
@@ -165,6 +169,12 @@ function AppShell({ active, user, savedCount, onNavigate, onLogout, children }: 
       </nav>
 
       <main className="explore-main">
+        {isReconnecting && (
+          <div className="live-banner" role="status">
+            <span className="live-banner-dot" aria-hidden="true" />
+            {t('live.reconnecting')}
+          </div>
+        )}
         {children}
         <footer className="app-footer">
           <span className="app-footer-brand">

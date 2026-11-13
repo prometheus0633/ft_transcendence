@@ -67,18 +67,20 @@ Business metrics (dashboard **Rent Right — Business**, uid `ft-business`):
 
 Alert `ListingReviewBacklog` fires when more than 10 listings wait over 2 hours.
 
-## Logs
+## Logs (ELK)
 
-- **Alloy** (`grafana/alloy`) reads every container's stdout/stderr through the
-  read-only Docker socket and labels it with `service` (Compose service name),
-  `container` and `level`.
-- **Loki** (`grafana/loki`) stores it on the `loki_data` volume for
-  `LOKI_RETENTION` (default `168h`).
-- Grafana has a provisioned `loki` datasource and a **Logs** dashboard
-  (uid `ft-logs`): volume by level, errors per service, and a searchable log
-  stream. Free-form queries: Grafana → Explore → loki, e.g.
-  `{service="property"} |= "property_rejected"`.
+- The Spring services (auth, chat, property, booking) write to the console and
+  also ship every event as JSON over TCP to **Logstash**
+  (`logstash-logback-encoder`, see `backend/*/src/main/resources/logback-spring.xml`).
+- Logstash normalises `service` / `level` / `message`, tags exceptions and
+  redacts bearer tokens and passwords, then writes to **Elasticsearch**
+  (`app-logs-YYYY.MM.dd`).
+- **Kibana** at `https://localhost:4430/kibana/` (login `elastic` /
+  `ELASTIC_PASSWORD`) has the **Application logs** and **Errors** dashboards;
+  Discover for free-form search, e.g. `service:property and message:property_rejected`.
+- Retention: ILM deletes indices after `ELK_LOG_RETENTION` (7d). Archiving: a
+  daily snapshot of `app-logs-*` kept `ELK_SNAPSHOT_RETENTION` (30d).
 - The services log moderation and booking events as `key=value` lines
   (`property_submitted`, `property_approved`, `property_rejected`,
   `booking_created`, `booking_accepted`, …) so they are easy to filter.
-- The status page also checks Loki (`/ready`) and Alloy (`/-/ready`).
+- Details: `infrastructure/elk/README.md`. The status page checks all three.

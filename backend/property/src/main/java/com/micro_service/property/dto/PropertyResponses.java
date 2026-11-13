@@ -92,4 +92,7 @@ public final class PropertyResponses {
             return open;
         }
     }
+
+    public record SearchPage(List<PropertyView> items, long total, int page, int size, int totalPages) {
+    }
 }

@@ -73,9 +73,9 @@ export function grafanaDashboard(uid: string) {
   return `${OPS_BASE}/grafana/d/${uid}`
 }
 
-export const GRAFANA_EXPLORE_LOGS = `${OPS_BASE}/grafana/explore?schemaVersion=1&panes=${encodeURIComponent(
-  JSON.stringify({ logs: { datasource: 'loki', queries: [{ refId: 'A', expr: '{service=~".+"} |= ``', datasource: { type: 'loki', uid: 'loki' } }], range: { from: 'now-1h', to: 'now' } } }),
-)}&orgId=1`
+/** Logs live in ELK: Kibana is served by the gateway under /kibana. */
+export const KIBANA_LOGS_DASHBOARD = `${OPS_BASE}/kibana/app/dashboards#/view/2d87d4e1-0ca7-4327-b2dc-a3700f6be48b`
+export const KIBANA_DISCOVER = `${OPS_BASE}/kibana/app/discover`
 
 export const STATUS_PAGE_URL = `${OPS_BASE}/status/`
 
@@ -84,4 +84,48 @@ export async function fetchPlatformStatus(): Promise<StatusSnapshot> {
   const response = await fetch('/status/api/status', { headers: { Accept: 'application/json' } })
   if (!response.ok) throw new Error(`Status page answered ${response.status}`)
   return (await response.json()) as StatusSnapshot
+}
+
+// ---- User administration (ADMIN only) ------------------------------------
+
+export type ManagedRole = 'CLIENT' | 'OWNER' | 'MODERATOR' | 'ADMIN'
+export const MANAGED_ROLES: ManagedRole[] = ['CLIENT', 'OWNER', 'MODERATOR', 'ADMIN']
+
+export type ManagedUser = {
+  id: string
+  email: string
+  displayName: string
+  role: ManagedRole
+  avatarUrl?: string | null
+  createdAt: string
+}
+
+export type UserPage = {
+  items: ManagedUser[]
+  total: number
+  page: number
+  size: number
+  totalPages: number
+  roleCounts: Record<ManagedRole, number>
+}
+
+export type UserSort = 'newest' | 'oldest' | 'name' | 'email' | 'role'
+
+export function listUsers(params: { q: string; role: ManagedRole | ''; sort: UserSort; page: number; size: number }) {
+  const query = new URLSearchParams({
+    q: params.q,
+    sort: params.sort,
+    page: String(params.page),
+    size: String(params.size),
+  })
+  if (params.role) query.set('role', params.role)
+  return apiRequest<UserPage>(`/admin/users?${query.toString()}`)
+}
+
+export function updateUser(id: string, changes: { displayName?: string; role?: ManagedRole }) {
+  return apiRequest<ManagedUser>(`/admin/users/${id}`, { method: 'PATCH', body: changes })
+}
+
+export function deleteUser(id: string) {
+  return apiRequest<void>(`/admin/users/${id}`, { method: 'DELETE' })
 }

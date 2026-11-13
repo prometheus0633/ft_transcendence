@@ -35,10 +35,16 @@ export type IconName = keyof typeof paths
 
 type IconProps = SVGProps<SVGSVGElement> & { name: IconName; size?: number }
 
+// Icons that point "forward" or "back" are mirrored in right-to-left layouts.
+const DIRECTIONAL: ReadonlySet<IconName> = new Set<IconName>(['chevronRight', 'chevronLeft'])
+
 function Icon({ name, size = 18, className, ...rest }: IconProps) {
+  const classes = ['icon', DIRECTIONAL.has(name) ? 'icon-directional' : '', className ?? '']
+    .filter(Boolean)
+    .join(' ')
   return (
     <svg
-      className={className ? `icon ${className}` : 'icon'}
+      className={classes}
       width={size}
       height={size}
       viewBox="0 0 24 24"

@@ -14,7 +14,6 @@ import {
   type Booking,
 } from '../services/bookingService'
 import type { AuthUser } from '../services/authService'
-import { addNotification } from '../services/notificationService'
 import {
   addPropertyAvailability,
   addPropertyImage,
@@ -125,10 +124,15 @@ function HostDashboard({
   const { t } = useI18n()
   const propertiesResource = useLiveResource(listOwnedProperties, {
     intervalMs: 60_000,
+    liveEvents: ['property.'],
     fallbackError: t('host.loadFailed'),
   })
-  // Reservations refresh often so a new booking shows up while the host is here.
-  const reservationsResource = useLiveResource(listHostBookings, { intervalMs: 30_000 })
+  // Pushed over the WebSocket the moment a guest books or cancels; the
+  // interval is only a fallback while the socket is down.
+  const reservationsResource = useLiveResource(listHostBookings, {
+    intervalMs: 30_000,
+    liveEvents: ['booking.'],
+  })
 
   const [view, setView] = useState<HostView>('properties')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -207,7 +211,6 @@ function HostDashboard({
             to: formatDate(booking.checkOut),
           })
           showToast(text, 'success')
-          addNotification(text)
         })
     }
     knownReservationIds.current = ids
@@ -242,7 +245,6 @@ function HostDashboard({
           ? translate('host.acceptedToast', { title })
           : translate('host.declinedToast', { title })
       showToast(text, 'success')
-      addNotification(text)
     } catch (requestError) {
       setDecisionError(messageOf(requestError, t('host.decisionFailed')))
       void reservationsResource.reload()
@@ -1142,7 +1144,7 @@ function HostDashboard({
                           </div>
                           <div className="host-reservation-meta">
                             <span>
-                              {formatDate(booking.checkIn)} → {formatDate(booking.checkOut)}
+                              {formatDate(booking.checkIn)} {t('common.rangeArrow')} {formatDate(booking.checkOut)}
                             </span>
                             <span>
                               {t('common.nights', { count: nights })} · {guests}{' '}

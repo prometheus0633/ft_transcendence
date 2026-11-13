@@ -2,7 +2,7 @@ groups:
   - name: monitoring-targets
     rules:
       - alert: CriticalTargetDown
-        expr: up{job=~"prometheus|alertmanager|node_exporter|cadvisor|postgres_exporter|spring-auth|spring-chat|spring-property|spring-booking|loki|alloy"} == 0
+        expr: up{job=~"prometheus|alertmanager|node_exporter|cadvisor|postgres_exporter|spring-auth|spring-chat|spring-property|spring-booking"} == 0
         for: 2m
         labels:
           severity: critical

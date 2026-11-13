@@ -62,11 +62,3 @@ scrape_configs:
         labels:
           service: booking
 
-  # Logging pipeline health.
-  - job_name: loki
-    static_configs:
-      - targets: [loki:3100]
-
-  - job_name: alloy
-    static_configs:
-      - targets: [alloy:12345]

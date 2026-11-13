@@ -7,7 +7,8 @@ import { useLiveResource } from '../hooks/useLiveResource'
 import { useSlidingIndicator } from '../hooks/useSlidingIndicator'
 import { useI18n } from '../i18n'
 import {
-  GRAFANA_EXPLORE_LOGS,
+  KIBANA_DISCOVER,
+  KIBANA_LOGS_DASHBOARD,
   STATUS_PAGE_URL,
   approveProperty,
   declineProperty,
@@ -25,8 +26,9 @@ import { showToast } from '../services/toastService'
 import { formatDate, formatMoney, getPricePerNight, getPropertyImages } from '../utils/property'
 import { formatRating, toRating } from '../utils/rating'
 import '../App.css'
+import AdminUsersPanel from '../components/AdminUsersPanel'
 
-type AdminTab = 'queue' | 'listings' | 'bookings' | 'operations'
+type AdminTab = 'queue' | 'listings' | 'bookings' | 'users' | 'operations'
 type ListingFilter = 'all' | 'PENDING_REVIEW' | 'PUBLISHED' | 'REJECTED' | 'DRAFT'
 type BookingFilter = 'all' | 'PENDING_HOST' | 'CONFIRMED' | 'CANCELLED' | 'DECLINED'
 
@@ -42,7 +44,6 @@ const QUICK_REASONS = ['admin.reasonPhotos', 'admin.reasonAddress', 'admin.reaso
 const DASHBOARDS: Array<{ uid: string; icon: IconName; titleKey: string; bodyKey: string }> = [
   { uid: 'ft-business', icon: 'layers', titleKey: 'admin.opsBusiness', bodyKey: 'admin.opsBusinessBody' },
   { uid: 'ft-app-services', icon: 'monitor', titleKey: 'admin.opsServices', bodyKey: 'admin.opsServicesBody' },
-  { uid: 'ft-logs', icon: 'chat', titleKey: 'admin.opsLogs', bodyKey: 'admin.opsLogsBody' },
   { uid: 'ft-alerts', icon: 'alert', titleKey: 'admin.opsAlerts', bodyKey: 'admin.opsAlertsBody' },
   { uid: 'ft-infrastructure', icon: 'navigation', titleKey: 'admin.opsInfra', bodyKey: 'admin.opsInfraBody' },
   { uid: 'ft-containers', icon: 'photos', titleKey: 'admin.opsContainers', bodyKey: 'admin.opsContainersBody' },
@@ -213,6 +214,8 @@ function ReviewCard({
 
 function AdminDashboard({ user, savedCount, onNavigate, onLogout }: AdminDashboardProps) {
   const { t, language } = useI18n()
+  // Moderators review listings only; bookings, users and operations are for admins.
+  const isAdmin = user?.role === 'ADMIN'
   const [tab, setTab] = useState<AdminTab>('queue')
   const [listingFilter, setListingFilter] = useState<ListingFilter>('all')
   const [bookingFilter, setBookingFilter] = useState<BookingFilter>('all')
@@ -225,8 +228,11 @@ function AdminDashboard({ user, savedCount, onNavigate, onLogout }: AdminDashboa
   const [statusError, setStatusError] = useState('')
   const tabsRef = useSlidingIndicator<HTMLDivElement>(tab)
 
-  const listings = useLiveResource(() => listAllProperties(), { intervalMs: 30_000 })
-  const bookings = useLiveResource(() => listAllBookings(), { intervalMs: 30_000 })
+  const listings = useLiveResource(() => listAllProperties(), { intervalMs: 30_000, liveEvents: ['property.'] })
+  const bookings = useLiveResource(
+    () => (isAdmin ? listAllBookings() : Promise.resolve([])),
+    { intervalMs: isAdmin ? 30_000 : 0, liveEvents: isAdmin ? ['booking.'] : [] },
+  )
   const properties = useMemo(() => listings.data ?? [], [listings.data])
   const reservations = useMemo(() => bookings.data ?? [], [bookings.data])
   const propertyById = useMemo(
@@ -333,8 +339,13 @@ function AdminDashboard({ user, savedCount, onNavigate, onLogout }: AdminDashboa
   const tabs: Array<{ key: AdminTab; label: string; count?: number }> = [
     { key: 'queue', label: t('admin.tabQueue'), count: queue.length },
     { key: 'listings', label: t('admin.tabListings'), count: properties.length },
-    { key: 'bookings', label: t('admin.tabBookings'), count: reservations.length },
-    { key: 'operations', label: t('admin.tabOperations') },
+    ...(isAdmin
+      ? ([
+          { key: 'bookings', label: t('admin.tabBookings'), count: reservations.length },
+          { key: 'users', label: t('admin.tabUsers') },
+          { key: 'operations', label: t('admin.tabOperations') },
+        ] as Array<{ key: AdminTab; label: string; count?: number }>)
+      : []),
   ]
 
   const statusGroups = useMemo(() => {
@@ -350,13 +361,15 @@ function AdminDashboard({ user, savedCount, onNavigate, onLogout }: AdminDashboa
       <section className="profile-content admin-content">
         <div className="profile-heading">
           <div>
-            <p className="explore-eyebrow">{t('admin.eyebrow')}</p>
-            <h1>{t('admin.title')}</h1>
-            <p className="explore-intro">{t('admin.intro')}</p>
+            <p className="explore-eyebrow">{isAdmin ? t('admin.eyebrow') : t('nav.moderation')}</p>
+            <h1>{isAdmin ? t('admin.title') : t('admin.moderatorTitle')}</h1>
+            <p className="explore-intro">{isAdmin ? t('admin.intro') : t('admin.moderatorIntro')}</p>
           </div>
-          <a className="host-button admin-grafana-button" href={grafanaDashboard('ft-business')} target="_blank" rel="noreferrer">
-            <Icon name="monitor" size={16} /> {t('admin.openGrafana')}
-          </a>
+          {isAdmin && (
+            <a className="host-button admin-grafana-button" href={grafanaDashboard('ft-business')} target="_blank" rel="noreferrer">
+              <Icon name="monitor" size={16} /> {t('admin.openGrafana')}
+            </a>
+          )}
         </div>
 
         <div className="stat-row admin-stats">
@@ -375,25 +388,29 @@ function AdminDashboard({ user, savedCount, onNavigate, onLogout }: AdminDashboa
             <strong>{live}</strong>
             <span>{t('admin.statLive')}</span>
           </button>
-          <button type="button" className="stat-card admin-stat" onClick={() => setTab('bookings')}>
-            <strong>{reservations.length}</strong>
-            <span>{t('admin.statBookings')}</span>
-          </button>
-          <button
-            type="button"
-            className="stat-card admin-stat"
-            onClick={() => {
-              setTab('bookings')
-              setBookingFilter('PENDING_HOST')
-            }}
-          >
-            <strong>{waitingHosts}</strong>
-            <span>{t('admin.statWaitingHosts')}</span>
-          </button>
-          <div className="stat-card admin-stat">
-            <strong>{formatMoney(bookedValue)}</strong>
-            <span>{t('admin.statValue')}</span>
-          </div>
+          {isAdmin && (
+            <>
+              <button type="button" className="stat-card admin-stat" onClick={() => setTab('bookings')}>
+                <strong>{reservations.length}</strong>
+                <span>{t('admin.statBookings')}</span>
+              </button>
+              <button
+                type="button"
+                className="stat-card admin-stat"
+                onClick={() => {
+                  setTab('bookings')
+                  setBookingFilter('PENDING_HOST')
+                }}
+              >
+                <strong>{waitingHosts}</strong>
+                <span>{t('admin.statWaitingHosts')}</span>
+              </button>
+              <div className="stat-card admin-stat">
+                <strong>{formatMoney(bookedValue)}</strong>
+                <span>{t('admin.statValue')}</span>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="admin-toolbar">
@@ -618,7 +635,7 @@ function AdminDashboard({ user, savedCount, onNavigate, onLogout }: AdminDashboa
           </div>
         )}
 
-        {tab === 'bookings' && (
+        {tab === 'bookings' && isAdmin && (
           <div className="admin-panel" key="bookings">
             <div className="admin-filters">
               {(['all', 'PENDING_HOST', 'CONFIRMED', 'CANCELLED', 'DECLINED'] as BookingFilter[]).map((value) => (
@@ -661,7 +678,7 @@ function AdminDashboard({ user, savedCount, onNavigate, onLogout }: AdminDashboa
                         <td>{names[String(booking.guestId)] ?? '—'}</td>
                         <td>{property ? names[String(property.ownerId)] ?? '—' : '—'}</td>
                         <td className="num">
-                          {formatDate(booking.checkIn)} → {formatDate(booking.checkOut)}
+                          {formatDate(booking.checkIn)} {t('common.rangeArrow')} {formatDate(booking.checkOut)}
                           <small className="admin-sub">{t('common.nights', { count: nightsOf(booking) })}</small>
                         </td>
                         <td className="num">{booking.guestCount ?? 1}</td>
@@ -684,7 +701,9 @@ function AdminDashboard({ user, savedCount, onNavigate, onLogout }: AdminDashboa
           </div>
         )}
 
-        {tab === 'operations' && (
+        {tab === 'users' && isAdmin && user && <AdminUsersPanel currentUserId={String(user.id)} />}
+
+        {tab === 'operations' && isAdmin && (
           <div className="admin-panel" key="operations">
             <div className={`ops-banner ${status?.overall ?? 'checking'}`}>
               <span className="ops-banner-dot" aria-hidden="true" />
@@ -754,7 +773,15 @@ function AdminDashboard({ user, savedCount, onNavigate, onLogout }: AdminDashboa
                   <Icon name="chevronRight" size={16} className="ops-link-arrow" />
                 </a>
               ))}
-              <a className="ops-link" href={GRAFANA_EXPLORE_LOGS} target="_blank" rel="noreferrer">
+              <a className="ops-link" href={KIBANA_LOGS_DASHBOARD} target="_blank" rel="noreferrer">
+                <span className="ops-link-icon"><Icon name="chat" size={18} /></span>
+                <span className="ops-link-copy">
+                  <strong>{t('admin.opsLogs')}</strong>
+                  <small>{t('admin.opsLogsBody')}</small>
+                </span>
+                <Icon name="chevronRight" size={16} className="ops-link-arrow" />
+              </a>
+              <a className="ops-link" href={KIBANA_DISCOVER} target="_blank" rel="noreferrer">
                 <span className="ops-link-icon"><Icon name="search" size={18} /></span>
                 <span className="ops-link-copy">
                   <strong>{t('admin.opsExplore')}</strong>

@@ -28,6 +28,8 @@ chat:
   jwt-issuer: ${AUTH_JWT_ISSUER:booking-auth}
   ticket-ttl-seconds: ${CHAT_WS_TICKET_TTL_SECONDS:60}
   auth-grpc-target: ${AUTH_GRPC_TARGET:auth:9091}
+  internal-events-secret: ${INTERNAL_EVENTS_SECRET:dev-internal-events-secret}
+  auth-service-base-url: ${AUTH_SERVICE_BASE_URL:http://localhost:8081}
 
 management:
   server:

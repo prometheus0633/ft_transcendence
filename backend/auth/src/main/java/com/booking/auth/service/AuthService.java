@@ -111,6 +111,22 @@ public class AuthService {
     }
 
     /** Result bundle: the API response plus the raw refresh token for the cookie. */
+    private LiveEventPublisher liveEvents;
+
+    /** Optional: unit tests build the service without the real-time gateway. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setLiveEvents(LiveEventPublisher liveEvents) {
+        this.liveEvents = liveEvents;
+    }
+
+    private void announceRegistration(User user, String method) {
+        if (liveEvents == null) return;
+        liveEvents.publish("user.registered", java.util.Map.of(
+                "userId", user.getId(), "name", user.getDisplayName(),
+                "role", user.getRole().name(), "method", method),
+                java.util.List.of(user.getId()), java.util.List.of("ADMIN"));
+    }
+
     public record AuthResult(AuthResponse response, String refreshToken) {
     }
 
@@ -123,7 +139,9 @@ public class AuthService {
                     User created = new User(normalizeEmail(email),
                             name == null || name.isBlank() ? email : name.trim(),
                             passwordEncoder.encode(tokenHasher.generateToken()), com.booking.auth.entity.Role.CLIENT);
-                    return userRepository.save(created);
+                    User saved = userRepository.save(created);
+                    announceRegistration(saved, "google");
+                    return saved;
                 }));
         if (user.getGoogleSubject() == null) user.setGoogleSubject(subject);
         if (picture != null && !picture.isBlank()) user.setAvatarUrl(picture);
@@ -158,6 +176,7 @@ public class AuthService {
                 request.role()
         );
         user = userRepository.save(user);
+        announceRegistration(user, "email");
         return issueTokens(user);
     }
 
