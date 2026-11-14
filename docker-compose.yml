@@ -289,6 +289,14 @@ services:
   cadvisor:
     image: ghcr.io/google/cadvisor:v0.60.6
     container_name: cadvisor_container
+    # Collect only what the dashboards use (cpu, memory, network, diskIO).
+    # The default "disk" collector walks every container's filesystem with du,
+    # which on a busy host takes minutes, pins cAdvisor at its memory limit and
+    # makes /metrics time out for Prometheus.
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=30s
+      - --enable_metrics=cpu,memory,network,diskIO
     restart: unless-stopped
     read_only: true
     security_opt:
@@ -451,6 +459,7 @@ services:
       BACKUP_DIR: /backups
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
       BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+      BACKUP_RETRY_SECONDS: ${BACKUP_RETRY_SECONDS:-300}
       # uid:gid that owns ./backups on the host (see `.env.example`). Empty
       # means "inherit the mount owner", which is wrong if Docker created the
       # directory itself.
