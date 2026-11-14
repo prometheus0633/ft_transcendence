@@ -18,6 +18,8 @@ BACKUP_DIR=${BACKUP_DIR:-/backups}
 STATE_DIR="$BACKUP_DIR/state"
 RETENTION_DAYS=${BACKUP_RETENTION_DAYS:-7}
 INTERVAL=${BACKUP_INTERVAL_SECONDS:-86400}
+# After a failed cycle, try again this soon instead of waiting a whole INTERVAL.
+RETRY_INTERVAL=${BACKUP_RETRY_SECONDS:-300}
 PGHOST=${PGHOST:-postgres}
 PGPORT=${PGPORT:-5432}
 PGDATABASE=${PGDATABASE:?PGDATABASE must be set}
@@ -91,6 +93,17 @@ run_backup() {
     now_iso > "$STATE_DIR/last_attempt"
     log "starting backup $id (database=$PGDATABASE)"
 
+    # Postgres can report healthy over its local socket a moment before it
+    # accepts TCP connections (e.g. right after a host reboot). Give it a minute.
+    waited=0
+    until pg_isready -q -t 5; do
+        if [ "$waited" -ge 60 ]; then
+            break
+        fi
+        sleep 5
+        waited=$((waited + 5))
+    done
+
     if ! pg_dump -Fc --no-owner --no-privileges -f "$dir/postgres.dump"; then
         rm -rf "$dir"
         record_failure "pg_dump failed for database $PGDATABASE"
@@ -137,7 +150,7 @@ run_backup() {
         rmdir "$dir/alertmanager" 2>/dev/null || true
     fi
 
-    ( cd "$dir" && sha256sum ./* > SHA256SUMS )
+    ( cd "$dir" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS )
     write_manifest "$dir"
     # This sidecar runs as root (it must read the Grafana volume), so the
     # artifacts must be handed back to the host user or they cannot be pruned
@@ -165,15 +178,23 @@ run_backup() {
 
 scheduler_loop() {
     log "scheduler every ${INTERVAL}s, retention ${RETENTION_DAYS}d, dir ${BACKUP_DIR}"
+    # last_error is removed on success, so its presence means the previous
+    # cycle failed: retry now rather than honour a far-off next_run.
+    if [ -f "$STATE_DIR/last_error" ]; then
+        log "previous cycle failed; retrying now"
+        rm -f "$STATE_DIR/next_run"
+    fi
     while true; do
         date -u +%s > /tmp/heartbeat
         now=$(date -u +%s)
         next=$(cat "$STATE_DIR/next_run" 2>/dev/null || echo 0)
         if [ "$now" -ge "$next" ]; then
-            if ! run_backup; then
-                log "backup cycle failed; will retry at the next interval"
+            if run_backup; then
+                echo $(( $(date -u +%s) + INTERVAL )) > "$STATE_DIR/next_run"
+            else
+                log "backup cycle failed; retrying in ${RETRY_INTERVAL}s"
+                echo $(( $(date -u +%s) + RETRY_INTERVAL )) > "$STATE_DIR/next_run"
             fi
-            echo $(( $(date -u +%s) + INTERVAL )) > "$STATE_DIR/next_run"
         fi
         sleep 30
     done
