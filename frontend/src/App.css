@@ -3944,6 +3944,10 @@ a:focus-visible,
   animation: toast-in .24s cubic-bezier(.2, .7, .2, 1) both;
 }
 
+:root[data-theme='dark'] .toast {
+  color: #000;
+}
+
 .toast-icon {
   width: 20px;
   height: 20px;
@@ -3980,8 +3984,16 @@ a:focus-visible,
   line-height: 1;
 }
 
+:root[data-theme='dark'] .toast-close {
+  color: rgba(0, 0, 0, .7);
+}
+
 .toast-close:hover {
   color: #fff;
+}
+
+:root[data-theme='dark'] .toast-close:hover {
+  color: #000;
 }
 
 .notification-badge {
