@@ -1,8 +1,8 @@
 name: CI
 
-# The one and only CI for this repository. It runs on every push (any branch,
-# any path) and on every pull request that targets main, so a merge is only
-# allowed once the full app has been tested.
+# The one and only CI for this repository. It runs only for main: on every
+# push to main and on every pull request that targets main (plus manual runs),
+# so other branches don't spend Actions minutes.
 #
 #   frontend - install, lint, typecheck + production build, Docker image
 #   backend  - per service: Maven tests, package, Docker image
@@ -13,6 +13,8 @@ name: CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
     branches:
       - main
