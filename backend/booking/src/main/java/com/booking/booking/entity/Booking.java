@@ -95,16 +95,10 @@ public class Booking {
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 
-    /**
-     * The host accepted the request. No payment is collected in this build, so
-     * the payment status deliberately stays untouched instead of pretending
-     * money changed hands.
-     */
     public void acceptByHost() {
         status = BookingStatus.CONFIRMED;
     }
 
-    /** The host turned the request down; the dates are freed by the caller. */
     public void declineByHost() {
         status = BookingStatus.DECLINED;
     }

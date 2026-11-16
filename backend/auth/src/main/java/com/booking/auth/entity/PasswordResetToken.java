@@ -10,10 +10,6 @@ import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
 
-/**
- * Single-use password reset token. Stored as a SHA-256 hash and invalidated
- * once {@code usedAt} is set.
- */
 @Entity
 @Table(name = "password_reset_tokens")
 public class PasswordResetToken {

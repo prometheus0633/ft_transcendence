@@ -30,19 +30,13 @@ const primaryNav: Array<{ section: ShellSection; icon: IconName; labelKey: strin
   { section: 'host', icon: 'home', labelKey: 'nav.host' },
 ]
 
-// One shell for every signed-in screen keeps the navigation, notifications and
-// account actions in the same place across the whole app.
 function AppShell({ active, user, savedCount, onNavigate, onLogout, children }: AppShellProps) {
   const { t } = useI18n()
   const displayName = getDisplayName(user)
   const initials = getInitials(user)
-  // The badge reads the app-wide chat session, so it keeps counting while the
-  // user is on Explore, bookings or the host dashboard.
   const { unreadTotal, hasDropped, connection } = useSyncExternalStore(subscribeToInbox, getChatInboxSnapshot)
-  // Live updates paused: shown only after a connection that worked dropped.
   const isReconnecting = hasDropped && connection !== 'open'
   const unreadLabel = unreadTotal > 99 ? '99+' : String(unreadTotal)
-  // Administrators get one extra entry for the platform dashboard.
   const navItems: typeof primaryNav =
     user?.role === 'ADMIN'
       ? [{ section: 'admin', icon: 'layers', labelKey: 'nav.admin' }, ...primaryNav]
@@ -59,8 +53,6 @@ function AppShell({ active, user, savedCount, onNavigate, onLogout, children }: 
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  // "/" jumps to the page's search box from anywhere, unless the user is
-  // already typing in a field.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return

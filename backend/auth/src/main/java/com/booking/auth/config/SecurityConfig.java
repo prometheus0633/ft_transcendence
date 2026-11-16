@@ -13,15 +13,6 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import com.booking.auth.security.GoogleAuthenticationSuccessHandler;
 import jakarta.servlet.DispatcherType;
 
-/**
- * Stateless security. Public endpoints: the auth entry points and the health
- * probe. Everything else requires a valid Bearer access token, verified by the
- * {@link JwtAuthenticationFilter}.
- *
- * CSRF is disabled because the API is token-based (no cookie-authenticated
- * state-changing requests); the refresh cookie is only read by the explicit
- * /auth/refresh and /auth/logout endpoints.
- */
 @Configuration
 public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -42,17 +33,12 @@ public class SecurityConfig {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(AbstractHttpConfigurer::disable)
-                // The HTTP session exists only to carry the Google OAuth handshake
-                // state. The authenticated user must never be stored in it:
-                // otherwise the JSESSIONID cookie alone signs a browser in,
-                // outlives logout and overrides the next user's access token.
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .securityContext(context -> context.securityContextRepository(
                         new org.springframework.security.web.context
                                 .RequestAttributeSecurityContextRepository()))
                 .authorizeHttpRequests(auth -> auth
-                        // Let error dispatches reach /error so real 4xx/5xx statuses survive.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.POST,
@@ -69,11 +55,8 @@ public class SecurityConfig {
                                 "/oauth2/**",
                                 "/login/oauth2/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
-                        // Served only on the unpublished management port (9001) for Prometheus.
                         .requestMatchers("/actuator/prometheus").permitAll()
-                        // Service-to-service lookup; authenticated by X-Service-Secret in the controller.
                         .requestMatchers(HttpMethod.GET, "/internal/users/ids").permitAll()
-                        // User administration is for administrators only (moderators excluded).
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint))

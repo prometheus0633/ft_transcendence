@@ -1,6 +1,3 @@
-// Property photos are stored inline in the property service as data URLs, so
-// they are downscaled in the browser before upload. Large camera photos used to
-// produce multi-megabyte request bodies that the gateway rejected.
 import { translate } from '../i18n'
 
 const MAX_EDGE = 1600

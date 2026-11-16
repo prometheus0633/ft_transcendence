@@ -13,10 +13,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/**
- * A date range sold to a guest. Blocks are owned by the booking service and are
- * never merged into or removed by host availability edits.
- */
 @Entity
 @Table(name = "property_booking_blocks")
 public class PropertyBookingBlock {

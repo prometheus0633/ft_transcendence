@@ -79,7 +79,6 @@ function messageOf(error: unknown, fallback: string) {
   return error instanceof ApiError ? error.message : fallback
 }
 
-/** Shared checks for the create and edit forms; returns the first problem. */
 function validateDetails(details: DetailsForm, t: Translate) {
   if (!details.title.trim() || !details.address.trim()) {
     return t('host.titleAddressRequired')
@@ -99,7 +98,6 @@ function validateDetails(details: DetailsForm, t: Translate) {
   return ''
 }
 
-/** Status pill tone and label for a listing, including the admin review states. */
 function listingStatus(status: string | undefined) {
   switch (status) {
     case 'PUBLISHED':
@@ -127,8 +125,6 @@ function HostDashboard({
     liveEvents: ['property.'],
     fallbackError: t('host.loadFailed'),
   })
-  // Pushed over the WebSocket the moment a guest books or cancels; the
-  // interval is only a fallback while the socket is down.
   const reservationsResource = useLiveResource(listHostBookings, {
     intervalMs: 30_000,
     liveEvents: ['booking.'],
@@ -139,18 +135,14 @@ function HostDashboard({
   const [error, setError] = useState('')
   const [isBusy, setIsBusy] = useState(false)
   const [isConfirmingRemoval, setIsConfirmingRemoval] = useState(false)
-  // Reservation requests waiting for an accept/decline decision.
   const [decidingId, setDecidingId] = useState<string | null>(null)
   const [decisionError, setDecisionError] = useState('')
 
-  // Manage panel.
   const [isEditing, setIsEditing] = useState(false)
   const [editForm, setEditForm] = useState<DetailsForm>(emptyDetails)
   const [rangeFrom, setRangeFrom] = useState('')
   const [rangeTo, setRangeTo] = useState('')
 
-  // "Add a property" form. Its dates are separate from the manage panel so a
-  // half-typed range never leaks from one into the other.
   const [form, setForm] = useState<DetailsForm>(emptyDetails)
   const [photos, setPhotos] = useState<PhotoDraft[]>([])
   const [photoError, setPhotoError] = useState('')
@@ -192,7 +184,6 @@ function HostDashboard({
 
   const publishedCount = properties.filter((property) => property.status === 'PUBLISHED').length
 
-  // Announce reservations that arrive while the dashboard is open.
   const knownReservationIds = useRef<Set<string> | null>(null)
   useEffect(() => {
     if (reservationsResource.data === null) return
@@ -332,8 +323,6 @@ function HostDashboard({
         availability: [{ availableFrom: newFrom, availableTo: newTo }],
       })
 
-      // The listing exists from here on. If publishing fails it stays a draft
-      // rather than the whole save being reported as lost.
       let finalProperty = created
       let publishFailure = ''
       if (publishOnSave) {

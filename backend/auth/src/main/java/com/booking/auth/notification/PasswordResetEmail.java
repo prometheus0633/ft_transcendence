@@ -1,9 +1,5 @@
 package com.booking.auth.notification;
 
-/**
- * Single source of truth for the recovery email body, so every delivery
- * provider sends byte-identical content.
- */
 final class PasswordResetEmail {
     static final String SUBJECT = "Reset your booking password";
 

@@ -22,7 +22,6 @@
     </properties>
 
     <dependencies>
-        <!-- Ships every log line as JSON to Logstash (ELK). -->
         <dependency>
             <groupId>net.logstash.logback</groupId>
             <artifactId>logstash-logback-encoder</artifactId>
@@ -65,7 +64,6 @@
             <artifactId>spring-boot-starter-data-jpa</artifactId>
         </dependency>
 
-        <!-- JSON Web Tokens for stateless access tokens. -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-api</artifactId>
@@ -84,7 +82,6 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- Versioned schema migrations (version managed by the Spring Boot BOM). -->
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-core</artifactId>

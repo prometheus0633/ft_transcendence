@@ -65,9 +65,6 @@ function PropertyPage({
   const hasChosenDatesRef = useRef(false)
   const today = todayInputValue()
 
-  // `preselectDates` starts the form inside the first open window so guests do
-  // not begin with dates the service would reject. Background refreshes leave
-  // whatever the guest has picked alone.
   function applyStay(stay: Property, preselectDates: boolean) {
     setProperty(stay)
     setLoadError('')
@@ -88,8 +85,6 @@ function PropertyPage({
 
   function applyFailure(requestError: unknown, isFirstLoad: boolean) {
     const isGone = requestError instanceof ApiError && requestError.status === 404
-    // A background refresh that fails keeps the stay on screen, unless the
-    // host unpublished it in the meantime.
     if (isFirstLoad || isGone) {
       setProperty(null)
       setLoadError(isGone ? t('property.unpublished') : t('property.loadFailed'))
@@ -128,8 +123,6 @@ function PropertyPage({
     }
   }, [propertyId])
 
-  // Availability changes when someone else books: the server pushes
-  // availability.changed for this stay, and the interval is a fallback.
   const refreshCalendar = () => {
     if (!isBooking && !isLoading) void reload(!hasChosenDatesRef.current && !notice)
   }
@@ -211,14 +204,12 @@ function PropertyPage({
       })
       showToast(t('property.requestSentToast'), 'success')
       setNotice(t('property.requestSentNotice', { summary }))
-      // Re-read the listing so the calendar shows the dates just booked.
       hasChosenDatesRef.current = false
       void reload(true)
     } catch (requestError) {
       setError(
         requestError instanceof ApiError ? requestError.message : t('property.bookingFailed'),
       )
-      // The dates may have just been taken; refresh what is still open.
       void reload(false)
     } finally {
       setIsBooking(false)

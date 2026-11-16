@@ -36,7 +36,6 @@ property:
 
 management:
   server:
-    # Container-internal listener for health and metrics. Do not publish it.
     port: ${MANAGEMENT_PORT:9001}
   endpoints:
     web:

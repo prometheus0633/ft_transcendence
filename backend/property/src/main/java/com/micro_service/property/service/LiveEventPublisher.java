@@ -19,14 +19,6 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.client.RestClient;
 
-/**
- * Pushes listing changes to the real-time gateway (chat service), which
- * forwards them over WebSocket to the host, admins and, when the public
- * catalogue changes, every connected user. Events are
- * sent only after the transaction commits, on a small background pool with
- * short timeouts: a slow or absent gateway never delays or fails a booking
- * (clients also re-sync on reconnect).
- */
 @Component
 public class LiveEventPublisher {
     private static final Logger log = LoggerFactory.getLogger(LiveEventPublisher.class);
@@ -54,13 +46,6 @@ public class LiveEventPublisher {
 
     private static final List<String> MODERATION = List.of("ADMIN", "MODERATOR");
 
-    /**
-     * property.created / updated / deleted / submitted / approved / rejected /
-     * unpublished / image_added / image_removed / availability_added /
-     * availability_removed. The owner always gets it; moderators and admins
-     * when it concerns moderation; every connected client (live refresh only,
-     * not stored) when the public catalogue changed.
-     */
     public void propertyEvent(String action, com.micro_service.property.entity.Property property,
                               boolean moderation, boolean catalogueChanged) {
         Map<String, Object> data = new LinkedHashMap<>();
@@ -72,7 +57,6 @@ public class LiveEventPublisher {
                 moderation ? MODERATION : List.of(), catalogueChanged);
     }
 
-    /** review.created: the host and the guest who wrote it; the rating changed for everyone. */
     public void reviewPosted(com.micro_service.property.entity.Property property, UUID guestId, int rating) {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("propertyId", property.getId());

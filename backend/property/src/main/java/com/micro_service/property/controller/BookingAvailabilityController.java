@@ -19,10 +19,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * Service-to-service endpoints. Every call must carry the shared service secret;
- * these routes are never exposed through the public gateway.
- */
 @RestController
 @RequestMapping("/internal/properties")
 public class BookingAvailabilityController {

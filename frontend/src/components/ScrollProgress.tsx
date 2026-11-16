@@ -1,10 +1,5 @@
 import { useEffect, useRef } from 'react'
 
-/**
- * A hairline at the very top of the window that fills as the page scrolls.
- * It is decorative, so it is hidden from assistive technology and never
- * intercepts clicks.
- */
 function ScrollProgress() {
   const barRef = useRef<HTMLSpanElement>(null)
 

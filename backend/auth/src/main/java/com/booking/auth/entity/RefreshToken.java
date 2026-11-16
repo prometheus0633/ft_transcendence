@@ -10,11 +10,6 @@ import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
 
-/**
- * A rotating refresh token. The raw token value is only ever sent to the
- * client in an httpOnly cookie; the database stores a SHA-256 hash so a leak
- * of this table cannot be used to mint access tokens.
- */
 @Entity
 @Table(name = "refresh_tokens")
 public class RefreshToken {

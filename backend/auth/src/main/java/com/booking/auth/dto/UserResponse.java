@@ -5,7 +5,6 @@ import com.booking.auth.entity.User;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Public user projection. Never includes the password hash. */
 public record UserResponse(
         UUID id,
         String email,

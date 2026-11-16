@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Platform-wide reservation list for administrators (ADMIN role, see SecurityConfig). */
 @RestController
 @RequestMapping("/api/admin/bookings")
 public class AdminBookingController {

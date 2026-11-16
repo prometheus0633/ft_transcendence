@@ -1,7 +1,6 @@
 import { useI18n } from '../i18n'
 import Icon from './Icon'
 
-/** Shared previous / page x of y / next control. */
 function Pagination({
   page,
   totalPages,

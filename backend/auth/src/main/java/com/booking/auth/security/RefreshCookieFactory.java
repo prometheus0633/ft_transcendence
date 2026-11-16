@@ -5,10 +5,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
 
-/**
- * Builds the httpOnly refresh cookie. The token is never exposed to JS; the
- * browser replays it only to the auth service's cookie-path.
- */
 @Component
 public class RefreshCookieFactory {
     private final AuthProperties properties;
@@ -21,7 +17,6 @@ public class RefreshCookieFactory {
         return baseCookie(rawToken, properties.refreshTtlSeconds()).toString();
     }
 
-    /** A max-age-0 cookie used to clear the refresh token on logout. */
     public String clear() {
         return baseCookie("", 0).toString();
     }

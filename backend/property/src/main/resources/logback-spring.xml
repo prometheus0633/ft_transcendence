@@ -1,10 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--
-  Console output (`docker logs`) plus a JSON copy of
-  every event sent over TCP to Logstash, which indexes it in Elasticsearch
-  (app-logs-YYYY.MM.dd). The TCP appender is asynchronous: if Logstash is down
-  events are dropped from its buffer and it reconnects, the service never blocks.
--->
 <configuration>
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
     <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>

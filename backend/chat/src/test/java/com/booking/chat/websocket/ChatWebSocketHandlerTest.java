@@ -95,11 +95,8 @@ class ChatWebSocketHandlerTest {
         String payload = "{\"type\":\"message\",\"conversationId\":\"" + conversationId + "\",\"body\":\"Hello\",\"clientMessageId\":\"client-123\"}";
         handler.handleTextMessage(sessionSender, new TextMessage(payload));
 
-        // Sender receives message & ack
         verify(sessionSender, atLeastOnce()).sendMessage(any(TextMessage.class));
-        // Recipient receives message
         verify(sessionRecipient).sendMessage(any(TextMessage.class));
-        // Stranger MUST NOT receive any message!
         verify(sessionStranger, never()).sendMessage(any(TextMessage.class));
     }
 
@@ -131,7 +128,6 @@ class ChatWebSocketHandlerTest {
         handler.afterConnectionEstablished(sessionSender);
         assertThat(framesSentTo(sessionRecipient))
                 .anyMatch(f -> f.contains("\"type\":\"presence\"") && f.contains(senderId.toString()) && f.contains("\"online\":true"));
-        // The newcomer is told the recipient is already online.
         assertThat(framesSentTo(sessionSender))
                 .anyMatch(f -> f.contains("presence-snapshot") && f.contains(recipientId.toString()));
         assertThat(handler.isOnline(senderId)).isTrue();
@@ -152,7 +148,7 @@ class ChatWebSocketHandlerTest {
 
         String typing = "{\"type\":\"typing\",\"conversationId\":\"" + conversationId + "\"}";
         handler.handleTextMessage(sessionSender, new TextMessage(typing));
-        handler.handleTextMessage(sessionSender, new TextMessage(typing)); // within 1s: dropped
+        handler.handleTextMessage(sessionSender, new TextMessage(typing));
 
         assertThat(framesSentTo(sessionRecipient).stream().filter(f -> f.contains("\"typing\""))).hasSize(1);
         assertThat(framesSentTo(sessionSender)).noneMatch(f -> f.contains("\"typing\""));

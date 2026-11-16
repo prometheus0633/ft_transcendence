@@ -19,17 +19,13 @@ export type ChatInboxState = {
   conversations: Conversation[]
   unreadTotal: number
   connection: ChatConnection
-  /** True after the socket dropped once: the UI shows "reconnecting". */
   hasDropped: boolean
-  /** Chat peers that currently have at least one open tab. */
   onlineUserIds: string[]
-  /** Conversations whose other participant is typing right now. */
   typingConversationIds: string[]
   isLoading: boolean
   error: string
 }
 
-/** A domain event pushed by the backend (booking.*, property.*, availability.changed). */
 export type LiveEvent = { event: string; data: Record<string, unknown> }
 
 const initialState: ChatInboxState = {
@@ -57,14 +53,10 @@ let hasConnectedOnce = false
 const reconnectListeners = new Set<() => void>()
 const liveEventListeners = new Set<(event: LiveEvent) => void>()
 
-// Reconnect with exponential backoff (1s, 2s, 4s ... 30s) plus jitter, so a
-// restarted server is not hit by every tab at the same instant.
 const BACKOFF_BASE_MS = 1000
 const BACKOFF_MAX_MS = 30_000
 let reconnectAttempt = 0
 
-// Heartbeat: a ping every 25s; no frame for 10s after it means the connection
-// is dead (sleeping laptop, dropped Wi-Fi) even if the browser has not noticed.
 const HEARTBEAT_INTERVAL_MS = 25_000
 const HEARTBEAT_TIMEOUT_MS = 10_000
 let heartbeatTimer: ReturnType<typeof setInterval> | null = null
@@ -115,7 +107,6 @@ function scheduleReconnect(forGeneration: number) {
   )
 }
 
-/** Skips the backoff wait, e.g. when the network comes back. */
 function reconnectNow() {
   if (!isStarted || state.connection === 'open' || state.connection === 'connecting') return
   if (reconnectTimer) clearTimeout(reconnectTimer)
@@ -123,10 +114,6 @@ function reconnectNow() {
   void connectSocket(generation)
 }
 
-/**
- * Closing a socket that is still CONNECTING makes the browser log a warning
- * ("closed before the connection is established"); let it open, then close it.
- */
 function closeQuietly(target: WebSocket) {
   target.onmessage = null
   target.onclose = null
@@ -156,7 +143,6 @@ function startHeartbeat(target: WebSocket) {
   }, HEARTBEAT_INTERVAL_MS)
 }
 
-/** Any frame proves the connection is alive. */
 function markAlive() {
   if (heartbeatDeadline) clearTimeout(heartbeatDeadline)
   heartbeatDeadline = null
@@ -217,7 +203,6 @@ function handleFrame(payload: {
     case 'notification':
       if (payload.notification) {
         receiveNotification(payload.notification)
-        // Already looking at that conversation: nothing new to flag.
         if (
           payload.notification.type === 'message.created' &&
           String(payload.notification.data.conversationId) === activeConversationId
@@ -236,7 +221,6 @@ function handleFrame(payload: {
       if (payload.conversationId) showTyping(String(payload.conversationId))
       break
     default:
-      // pong and ack only prove liveness.
       break
   }
 }
@@ -257,10 +241,7 @@ async function connectSocket(forGeneration: number) {
       hasConnectedOnce = true
       reconnectAttempt = 0
       startHeartbeat(next)
-      // Presence is re-sent by the server for the new connection.
       publish({ connection: 'open', hasDropped: false, onlineUserIds: [] })
-      // Frames sent while the socket was down are gone; reload the inbox so
-      // the list and badges catch up, and let open threads reload too.
       if (isReconnect) {
         void refreshInbox()
         void refreshNotifications()
@@ -306,14 +287,10 @@ function handleIncoming(message: ChatMessage) {
   const isOpen = message.conversationId === activeConversationId
 
   if (!isMine && isOpen) {
-    // The thread is on screen, so the message is read. Persist that, otherwise
-    // the unread badge comes back after the next reload.
     void markConversationRead(message.conversationId).catch(() => undefined)
   }
 
   if (!known) {
-    // A conversation started elsewhere while this tab was open. Pull the list
-    // so it shows up, then the badge counts its unread message.
     void refreshInbox()
   } else {
     setConversation(message.conversationId, (conversation) => ({
@@ -327,13 +304,11 @@ function handleIncoming(message: ChatMessage) {
   notifyMessage(message)
 }
 
-/** Loads the inbox without touching the socket; safe to call any time. */
 export async function refreshInbox() {
   const forGeneration = generation
   try {
     const page = await listConversations()
     if (forGeneration !== generation) return
-    // The open thread is being read, whatever the server counted meanwhile.
     const openId = activeConversationId
     const hasUnreadOpen = page.items.some((item) => item.id === openId && item.unreadCount > 0)
     applyConversations(
@@ -352,10 +327,6 @@ export async function refreshInbox() {
   }
 }
 
-/**
- * Starts the single app-wide chat session. Idempotent for the same user so
- * page navigation never reconnects the socket.
- */
 export function ensureChatSession(userId: string) {
   if (isStarted && sessionUserId === userId) return
 
@@ -399,13 +370,11 @@ export function setActiveConversation(conversationId: string | null) {
   }
 }
 
-/** Hides the unread count immediately, then persists it. */
 export function markConversationReadInStore(conversationId: string) {
   setConversation(conversationId, (conversation) => ({ ...conversation, unreadCount: 0 }))
   void markConversationRead(conversationId).catch(() => undefined)
 }
 
-/** Keeps the list in sync with a message sent from this tab. */
 export function recordSentMessage(message: ChatMessage) {
   if (
     !state.conversations.some((conversation) => conversation.id === message.conversationId)
@@ -439,7 +408,6 @@ export function subscribeToMessages(listener: (message: ChatMessage) => void) {
   }
 }
 
-/** Runs after the socket reconnects, so an open thread can reload what it missed. */
 export function subscribeToReconnect(listener: () => void) {
   reconnectListeners.add(listener)
   return () => {
@@ -447,7 +415,6 @@ export function subscribeToReconnect(listener: () => void) {
   }
 }
 
-/** Domain events (bookings, listings) pushed over the socket. */
 export function subscribeToLiveEvents(listener: (event: LiveEvent) => void) {
   liveEventListeners.add(listener)
   return () => {
@@ -455,7 +422,6 @@ export function subscribeToLiveEvents(listener: (event: LiveEvent) => void) {
   }
 }
 
-/** Tells the other participant we are typing; throttled, never stored. */
 export function sendTyping(conversationId: string) {
   if (!socket || socket.readyState !== WebSocket.OPEN) return
   const now = Date.now()
@@ -464,8 +430,6 @@ export function sendTyping(conversationId: string) {
   socket.send(JSON.stringify({ type: 'typing', conversationId }))
 }
 
-// The browser knows before the heartbeat does: reconnect as soon as the
-// network or the tab comes back instead of waiting for the backoff timer.
 if (typeof window !== 'undefined') {
   window.addEventListener('online', reconnectNow)
   document.addEventListener('visibilitychange', () => {

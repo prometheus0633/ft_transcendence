@@ -1,6 +1,4 @@
 #!/bin/sh
-# One-shot import of the saved Kibana data view and dashboards
-# ("Application logs", "Errors"). Run by the kibana_import compose service.
 set -e
 KB=http://kibana:5601/kibana
 until curl -s -u "elastic:${ELASTIC_PASSWORD}" "$KB/api/status" | grep -q '"level":"available"'; do

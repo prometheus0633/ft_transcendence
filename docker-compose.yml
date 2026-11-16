@@ -1,6 +1,4 @@
 services:
-  # Public TLS gateway. Terminates HTTPS and routes to the backend services on
-  # the internal network.
   nginx:
     build:
       context: infrastructure/nginx
@@ -10,7 +8,6 @@ services:
     ports:
       - "4430:4430"
     healthcheck:
-      # curl is installed in infrastructure/nginx/Dockerfile for this probe.
       test: ["CMD", "curl", "-kfsS", "-o", "/dev/null", "https://127.0.0.1:4430/healthz"]
       interval: 30s
       timeout: 5s
@@ -28,7 +25,6 @@ services:
     networks:
       - main_network
 
-  # Authentication & identity service (Spring Boot, port 8081).
   auth:
     build:
       context: ./backend/auth
@@ -43,11 +39,8 @@ services:
       DB_NAME: ${POSTGRES_DB}
       DB_USER: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
-      # Dev-only secret. Override via a real secret in any deployment.
       AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET to a real 32-byte secret}
       AUTH_ENV: ${AUTH_ENV:-production}
-      # Behind the TLS gateway the browser sees https, so scope the refresh
-      # cookie to the gateway path and keep it insecure only for local http.
       AUTH_REFRESH_COOKIE_SECURE: ${AUTH_REFRESH_COOKIE_SECURE}
       AUTH_SMTP_ENABLED: ${AUTH_SMTP_ENABLED:-true}
       AUTH_SMTP_FROM: ${AUTH_SMTP_FROM:?Set AUTH_SMTP_FROM}
@@ -62,13 +55,10 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET}
       GOOGLE_REFRESH_TOKEN: ${GOOGLE_REFRESH_TOKEN:?Set GOOGLE_REFRESH_TOKEN}
       MANAGEMENT_PORT: 9001
-      # Account notifications go through the chat real-time gateway.
       LIVE_EVENTS_BASE_URL: http://chat:8083
-      # GDPR export/erasure fans out to the other services' internal endpoints.
       BOOKING_SERVICE_BASE_URL: http://booking:8082
       PROPERTY_SERVICE_BASE_URL: http://property:8080/api
       INTERNAL_EVENTS_SECRET: ${INTERNAL_EVENTS_SECRET:-dev-internal-events-secret}
-      # Platform administrator, created or updated at startup.
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ADMIN_NAME: ${ADMIN_NAME:-Platform admin}
@@ -84,7 +74,6 @@ services:
     networks:
       - main_network
 
-  # Real-time chat service (Spring Boot, port 8083).
   chat:
     build:
       context: ./backend/chat
@@ -104,9 +93,7 @@ services:
       AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-booking-auth}
       CHAT_WS_TICKET_TTL_SECONDS: ${CHAT_WS_TICKET_TTL_SECONDS:-60}
       AUTH_GRPC_TARGET: auth:9091
-      # Shared with booking/property, which push live events to /internal/events.
       INTERNAL_EVENTS_SECRET: ${INTERNAL_EVENTS_SECRET:-dev-internal-events-secret}
-      # Resolves "all admins/moderators" for role-wide notifications.
       AUTH_SERVICE_BASE_URL: http://auth:8081
       MANAGEMENT_PORT: 9001
     depends_on:
@@ -123,7 +110,6 @@ services:
     networks:
       - main_network
 
-  # Property and availability service (Spring Boot, port 8080).
   property:
     build:
       context: ./backend/property
@@ -139,15 +125,11 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET to a real 32-byte secret}
       AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-booking-auth}
-      # Override this development fallback with a strong secret in production.
       PROPERTY_SERVICE_SECRET: ${PROPERTY_SERVICE_SECRET:-dev-property-service-secret}
-      # Reviews check the guest's booking and fetch their display name.
       BOOKING_SERVICE_BASE_URL: http://booking:8082
       AUTH_SERVICE_BASE_URL: http://auth:8081
-      # Live listing updates are pushed through the chat WebSocket gateway.
       LIVE_EVENTS_BASE_URL: http://chat:8083
       INTERNAL_EVENTS_SECRET: ${INTERNAL_EVENTS_SECRET:-dev-internal-events-secret}
-      # Health and Prometheus metrics, container-internal only.
       MANAGEMENT_PORT: 9001
     depends_on:
       postgres:
@@ -175,11 +157,9 @@ services:
       AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET to a real 32-byte secret}
       AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-booking-auth}
       PROPERTY_SERVICE_BASE_URL: http://property:8080/api
-      # Live booking updates are pushed through the chat WebSocket gateway.
       LIVE_EVENTS_BASE_URL: http://chat:8083
       INTERNAL_EVENTS_SECRET: ${INTERNAL_EVENTS_SECRET:-dev-internal-events-secret}
       PROPERTY_SERVICE_SECRET: ${PROPERTY_SERVICE_SECRET:-dev-property-service-secret}
-      # Health and Prometheus metrics, container-internal only.
       MANAGEMENT_PORT: 9001
     depends_on:
       postgres:
@@ -264,9 +244,6 @@ services:
     networks:
       - main_network
 
-  # Internal webhook receiver for Alertmanager notifications. It only logs
-  # delivered alerts so the delivery path can be verified without external
-  # credentials. Not published and not routed by nginx.
   alert_sink:
     build:
       context: ./infrastructure/monitoring/alert-sink
@@ -292,10 +269,6 @@ services:
   cadvisor:
     image: ghcr.io/google/cadvisor:v0.60.6
     container_name: cadvisor_container
-    # Collect only what the dashboards use (cpu, memory, network, diskIO).
-    # The default "disk" collector walks every container's filesystem with du,
-    # which on a busy host takes minutes, pins cAdvisor at its memory limit and
-    # makes /metrics time out for Prometheus.
     command:
       - --docker_only=true
       - --housekeeping_interval=30s
@@ -364,8 +337,6 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      # No dedicated health endpoint; scraping /metrics proves the exporter
-      # itself answers and that it can still reach the database.
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9187/metrics"]
       interval: 30s
       timeout: 10s
@@ -406,9 +377,6 @@ services:
 
 
 
-  # Operations status page: one read-only page that aggregates the health of
-  # the gateway, Spring services, database, monitoring stack and the backup
-  # freshness marker. Served only through the TLS gateway at /status/.
   status_page:
     build:
       context: ./infrastructure/status-page
@@ -421,11 +389,7 @@ services:
     mem_limit: 64m
     cpus: 0.25
     volumes:
-      # Read-only: the page only stat()s the backup markers.
       - ./backups:/backups:ro
-    # When a container is gone its DNS name does not resolve, and the default
-    # resolver retries make each probe wait ~10s. One short attempt keeps the
-    # page responsive exactly when something is down.
     dns_opt:
       - "timeout:1"
       - "attempts:1"
@@ -438,10 +402,6 @@ services:
     networks:
       - main_network
 
-  # Scheduled backup sidecar: PostgreSQL dump + Grafana SQLite copy +
-  # Alertmanager state, checksummed manifest, retention pruning.
-  # Restore:
-  #   docker compose run --rm --entrypoint restore.sh backup /backups/latest --yes
   backup:
     build:
       context: ./infrastructure/backup
@@ -463,9 +423,6 @@ services:
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
       BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
       BACKUP_RETRY_SECONDS: ${BACKUP_RETRY_SECONDS:-300}
-      # uid:gid that owns ./backups on the host (see `.env.example`). Empty
-      # means "inherit the mount owner", which is wrong if Docker created the
-      # directory itself.
       BACKUP_OWNER: ${BACKUP_OWNER:-}
       GIT_COMMIT: ${GIT_COMMIT:-unknown}
     volumes:
@@ -478,7 +435,6 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      # The scheduler touches /tmp/heartbeat every 30s.
       test: ["CMD-SHELL", "now=$$(date +%s); beat=$$(cat /tmp/heartbeat 2>/dev/null || echo 0); test $$((now - beat)) -lt 300"]
       interval: 60s
       timeout: 5s
@@ -487,12 +443,6 @@ services:
     networks:
       - main_network
 
-  # --- ELK log management ------------------------------------------------
-  # Spring services -> (TCP JSON) Logstash -> Elasticsearch -> Kibana.
-  # Only Kibana is reachable from outside, through the TLS gateway at
-  # https://localhost:4430/kibana/ (login: elastic / ELASTIC_PASSWORD).
-  # Elasticsearch and Logstash are not published; both require credentials.
-  # Named volumes start root-owned; Elasticsearch runs as uid 1000.
   es_volume_init:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.19.5
     container_name: es_volume_init_container
@@ -512,13 +462,10 @@ services:
       cluster.name: transcendence-logs
       ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?Set ELASTIC_PASSWORD}
       xpack.security.enabled: "true"
-      # Internal-only traffic on main_network; HTTPS is terminated by nginx.
       xpack.security.http.ssl.enabled: "false"
       xpack.security.transport.ssl.enabled: "false"
       xpack.ml.enabled: "false"
       path.repo: /usr/share/elasticsearch/snapshots
-      # Single-node dev cluster: do not flip indices read-only when the
-      # host disk is nearly full (common on school machines).
       cluster.routing.allocation.disk.threshold_enabled: "false"
       ES_JAVA_OPTS: -Xms512m -Xmx512m
     volumes:
@@ -541,7 +488,6 @@ services:
     networks:
       - main_network
 
-  # One-shot bootstrap: service accounts, retention (ILM) and archiving (SLM).
   elk_setup:
     image: curlimages/curl:8.11.1
     container_name: elk_setup_container
@@ -604,7 +550,6 @@ services:
     mem_limit: 1g
     cpus: 1.0
     healthcheck:
-      # 200 or 401 both mean Kibana is up and serving (401 = login required).
       test: ["CMD-SHELL", "curl -s -o /dev/null -w '%{http_code}' http://localhost:5601/kibana/api/status | grep -qE '^(200|401)$$'"]
       interval: 15s
       timeout: 10s
@@ -616,7 +561,6 @@ services:
     networks:
       - main_network
 
-  # One-shot import of the saved data view and dashboards.
   kibana_import:
     image: curlimages/curl:8.11.1
     container_name: kibana_import_container

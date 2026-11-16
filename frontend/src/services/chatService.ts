@@ -72,7 +72,6 @@ export function markConversationRead(conversationId: string) {
   })
 }
 
-/** Display names and avatars for chat peers; never email addresses. */
 export function getProfiles(ids: string[]) {
   const unique = Array.from(new Set(ids.filter(Boolean))).slice(0, 60)
   if (unique.length === 0) {
@@ -85,10 +84,6 @@ export function getProfiles(ids: string[]) {
 
 type WsTicket = { ticket: string; expiresIn: number }
 
-/**
- * Builds the WebSocket URL for the chat socket. The ticket is single-use and
- * short lived; the server closes unauthenticated upgrades.
- */
 export async function connectChatSocket() {
   const { ticket } = await apiRequest<WsTicket>('/chat/ws-ticket', {
     method: 'POST',

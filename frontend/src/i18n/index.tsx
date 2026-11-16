@@ -17,8 +17,6 @@ export type Translate = (key: string, vars?: Record<string, string | number>) =>
 
 export const LANGUAGES: Language[] = ['en', 'fr', 'ar']
 
-// `ar-MA` keeps Western digits (as used in Morocco) while Arabic month names
-// and currency wording still come from the Arabic locale data.
 const LOCALES: Record<Language, string> = { en: 'en', fr: 'fr', ar: 'ar-MA' }
 const DICTIONARIES: Record<Language, Messages> = { en, fr, ar }
 const STORAGE_KEY = 'rent_language'
@@ -45,8 +43,6 @@ function applyDocumentLanguage(language: Language) {
   root.dir = language === 'ar' ? 'rtl' : 'ltr'
 }
 
-// The current language also lives outside React so plain modules (date and
-// money formatting, API error messages) can follow it too.
 let activeLanguage: Language = readStoredLanguage()
 applyDocumentLanguage(activeLanguage)
 
@@ -54,7 +50,6 @@ export function getLanguage(): Language {
   return activeLanguage
 }
 
-/** BCP 47 tag for Intl formatters, so dates and prices match the language. */
 export function getLocale(): string {
   return LOCALES[activeLanguage]
 }
@@ -83,8 +78,6 @@ function resolve(
     return interpolate(node, vars)
   }
 
-  // A plural group: pick the form for `count`, falling back through the
-  // language's own `other` form and finally the English one.
   const group = node as Record<string, string>
   const count = vars?.count
   const category =
@@ -108,12 +101,10 @@ function interpolate(message: string, vars?: Record<string, string | number>) {
   })
 }
 
-/** Translate outside React (service modules, utility formatters). */
 export function translate(key: string, vars?: Record<string, string | number>) {
   return resolve(activeLanguage, key, vars)
 }
 
-/** Translate a booking status; unknown statuses are shown as the server sent them. */
 export function bookingStatusText(status: string) {
   const key = `bookingStatus.${status}`
   const label = translate(key)

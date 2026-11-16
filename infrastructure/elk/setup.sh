@@ -1,6 +1,4 @@
 #!/bin/sh
-# One-shot Elasticsearch bootstrap (run by the elk_setup compose service).
-# Every call is idempotent, so it is safe on every `docker compose up`.
 set -e
 ES=http://elasticsearch:9200
 RETENTION="${ELK_LOG_RETENTION:-7d}"
@@ -19,18 +17,14 @@ call() {   # method, path, JSON body
   esac
 }
 
-# Kibana's internal account gets its password
 call POST /_security/user/kibana_system/_password "{\"password\":\"${KIBANA_PASSWORD}\"}"
 
-# A limited account for Logstash: it may only write to app-logs-*
 call PUT /_security/role/logstash_writer '{"cluster":["monitor"],"indices":[{"names":["app-logs-*"],"privileges":["create_index","create","index","write"]}]}'
 call PUT /_security/user/logstash_writer "{\"password\":\"${LOGSTASH_WRITER_PASSWORD}\",\"roles\":[\"logstash_writer\"]}"
 
-# Retention: delete log indices after $RETENTION
 call PUT /_ilm/policy/app-logs-policy "{\"policy\":{\"phases\":{\"hot\":{\"actions\":{}},\"delete\":{\"min_age\":\"${RETENTION}\",\"actions\":{\"delete\":{}}}}}}"
 call PUT /_index_template/app-logs '{"index_patterns":["app-logs-*"],"template":{"settings":{"index.lifecycle.name":"app-logs-policy","number_of_replicas":0}}}'
 
-# Archive: a snapshot repository and a daily snapshot kept for $SNAPSHOT_RETENTION
 call PUT /_snapshot/local_archive '{"type":"fs","settings":{"location":"/usr/share/elasticsearch/snapshots"}}'
 call PUT /_slm/policy/daily-snapshots "{\"schedule\":\"0 30 1 * * ?\",\"name\":\"<daily-{now/d}>\",\"repository\":\"local_archive\",\"config\":{\"indices\":[\"app-logs-*\"],\"include_global_state\":false},\"retention\":{\"expire_after\":\"${SNAPSHOT_RETENTION}\",\"min_count\":1,\"max_count\":30}}"
 

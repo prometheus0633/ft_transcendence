@@ -13,11 +13,6 @@ import java.util.UUID;
 import javax.crypto.SecretKey;
 import org.springframework.stereotype.Component;
 
-/**
- * Issues and verifies stateless HS256 access tokens. The subject is the user
- * id; role and email travel as custom claims so downstream services can
- * authorize without a database round-trip.
- */
 @Component
 public class JwtService {
     private final AuthProperties properties;
@@ -42,11 +37,6 @@ public class JwtService {
                 .compact();
     }
 
-    /**
-     * Parses and verifies a token, returning the authenticated principal.
-     *
-     * @throws JwtException if the signature, structure, or expiry is invalid
-     */
     public AuthenticatedUser parse(String token) {
         Claims claims = Jwts.parser()
                 .verifyWith(key)

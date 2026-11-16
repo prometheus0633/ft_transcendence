@@ -40,7 +40,6 @@ public class Notification {
         this.createdAt = Instant.now();
     }
 
-    /** A newer event of the same group replaces the content and bumps it to the top. */
     public void refresh(String data) {
         this.data = data;
         this.createdAt = Instant.now();

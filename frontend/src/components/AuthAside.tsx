@@ -10,7 +10,6 @@ function track(event: PointerEvent<HTMLElement>) {
   event.currentTarget.style.setProperty('--hero-y', ((event.clientY - rect.top) / rect.height - 0.5).toFixed(3))
 }
 
-/** The brand panel beside every sign-in form; collapses on narrow screens. */
 function AuthAside() {
   const { t } = useI18n()
 
@@ -33,7 +32,6 @@ function AuthAside() {
         <p className="auth-aside-body">{t('auth.asideBody')}</p>
       </div>
 
-      {/* A purely decorative sketch of the product, drawn with placeholders. */}
       <div className="auth-preview" aria-hidden="true">
         <div className="auth-preview-card back">
           <span className="auth-preview-photo" />

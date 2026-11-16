@@ -1,7 +1,5 @@
 import type { SVGProps } from 'react'
 
-// One hand-drawn stroke set for the whole app, so every screen uses the same
-// line weight instead of mixing unicode glyphs from different fonts.
 const paths = {
   search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.5 15.5 20 20',
   calendar: 'M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4',
@@ -35,7 +33,6 @@ export type IconName = keyof typeof paths
 
 type IconProps = SVGProps<SVGSVGElement> & { name: IconName; size?: number }
 
-// Icons that point "forward" or "back" are mirrored in right-to-left layouts.
 const DIRECTIONAL: ReadonlySet<IconName> = new Set<IconName>(['chevronRight', 'chevronLeft'])
 
 function Icon({ name, size = 18, className, ...rest }: IconProps) {
@@ -62,7 +59,6 @@ function Icon({ name, size = 18, className, ...rest }: IconProps) {
   )
 }
 
-/** The brand mark: an open doorway inside a rounded tile. */
 export function LogoMark({ size = 30 }: { size?: number }) {
   return (
     <svg className="logo-mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">

@@ -18,11 +18,9 @@ import {
 type PropertyCardProps = {
   property: Property
   saved: boolean
-  /** Position in the grid; staggers the entrance animation. */
   index?: number
   onOpen: () => void
   onToggleSave: () => void
-  /** Nearest street / neighbourhood, when the map lookup found one. */
   place?: PlaceState
 }
 
@@ -35,7 +33,6 @@ function PropertyCard({ property, saved, index = 0, onOpen, onToggleSave, place 
   const revealRef = useReveal<HTMLElement>()
   const currentPhoto = Math.min(photoIndex, Math.max(0, images.length - 1))
 
-  // One element, two hooks: the reveal observer and the pointer effects.
   const setCardRef = (node: HTMLElement | null) => {
     fxRef.current = node
     revealRef.current = node
@@ -84,7 +81,6 @@ function PropertyCard({ property, saved, index = 0, onOpen, onToggleSave, place 
           >
             {(images.length > 0 ? images : ['']).map((src, photo) => (
               <span className="card-photo" key={`${src}-${photo}`} aria-hidden={photo !== currentPhoto}>
-                {/* Only the visible photo and its neighbours load eagerly. */}
                 {Math.abs(photo - currentPhoto) <= 1 ? (
                   <PropertyImage src={src} alt={photo === currentPhoto ? property.title : ''} />
                 ) : null}
@@ -134,7 +130,6 @@ function PropertyCard({ property, saved, index = 0, onOpen, onToggleSave, place 
           aria-pressed={saved}
           onClick={onToggleSave}
         >
-          {/* Re-keying replays the pop animation each time the state flips. */}
           <span className="save-button-heart" key={saved ? 'saved' : 'unsaved'}>
             <Icon name="heart" size={18} fill={saved ? 'currentColor' : 'none'} />
           </span>
@@ -175,7 +170,6 @@ function PropertyCard({ property, saved, index = 0, onOpen, onToggleSave, place 
   )
 }
 
-/** Placeholder shown while the catalog loads, so the layout does not jump. */
 export function PropertyCardSkeleton() {
   return (
     <div className="experience-card skeleton-card" aria-hidden="true">

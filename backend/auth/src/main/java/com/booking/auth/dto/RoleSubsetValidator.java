@@ -15,7 +15,6 @@ public class RoleSubsetValidator implements ConstraintValidator<RoleSubset, Role
 
     @Override
     public boolean isValid(Role value, ConstraintValidatorContext context) {
-        // null is handled separately by @NotNull.
         return value == null || Arrays.asList(allowed).contains(value);
     }
 }

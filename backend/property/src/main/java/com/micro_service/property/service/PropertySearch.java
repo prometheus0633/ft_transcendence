@@ -15,11 +15,6 @@ import java.util.Locale;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
-/**
- * Catalogue search, evaluated by the database: free text, price range, guest
- * count, stay dates (open for the whole stay and not already booked, the same
- * rules the booking flow enforces) or "available on a day", plus sorting.
- */
 public record PropertySearch(String q, BigDecimal minPrice, BigDecimal maxPrice, Integer guests,
                              LocalDate checkIn, LocalDate checkOut, LocalDate availableOn, String sort) {
 
@@ -49,7 +44,6 @@ public record PropertySearch(String q, BigDecimal minPrice, BigDecimal maxPrice,
                 to = availableOn.plusDays(1);
             }
             if (from != null && to != null && to.isAfter(from)) {
-                // An open range covers the whole stay ...
                 Subquery<Integer> open = query.subquery(Integer.class);
                 Root<PropertyAvailability> range = open.from(PropertyAvailability.class);
                 open.select(cb.literal(1)).where(
@@ -57,7 +51,6 @@ public record PropertySearch(String q, BigDecimal minPrice, BigDecimal maxPrice,
                         cb.lessThanOrEqualTo(range.get("availableFrom"), from),
                         cb.greaterThanOrEqualTo(range.get("availableTo"), to));
                 where.add(cb.exists(open));
-                // ... and no booking holds any of its nights.
                 Subquery<Integer> taken = query.subquery(Integer.class);
                 Root<PropertyBookingBlock> block = taken.from(PropertyBookingBlock.class);
                 taken.select(cb.literal(1)).where(

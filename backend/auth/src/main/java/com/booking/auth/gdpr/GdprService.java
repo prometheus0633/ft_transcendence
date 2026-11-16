@@ -21,18 +21,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * GDPR rights for the signed-in user:
- * <ul>
- *   <li><b>Access / portability</b> — {@link #export}: everything every
- *       service holds about the user, as one readable JSON document;</li>
- *   <li><b>Erasure</b> — {@link #requestDeletion} emails a single-use link,
- *       {@link #confirmDeletion} erases the data in every service and then
- *       the account itself;</li>
- *   <li><b>Confirmation emails</b> for the export, the deletion request and
- *       the completed deletion.</li>
- * </ul>
- */
 @Service
 public class GdprService {
     private static final Logger log = LoggerFactory.getLogger(GdprService.class);
@@ -104,7 +92,6 @@ public class GdprService {
             mailer.sendDeletionLink(user.getEmail(), user.getDisplayName(), raw, LINK_MINUTES);
         } catch (RuntimeException ex) {
             log.warn("gdpr_deletion_mail_failed userId={} reason={}", userId, ex.getMessage());
-            // Rolls the token back too: no link exists that the user never received.
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "We could not send the confirmation email. Please try again in a few minutes.");
         }
@@ -126,20 +113,16 @@ public class GdprService {
         }
         User user = users.findById(token.getUserId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.GONE, "This account no longer exists."));
-        // Checked again: things may have changed since the email was sent.
         ensureDeletable(user);
 
         UUID userId = user.getId();
         String email = user.getEmail();
         String name = user.getDisplayName();
-        // Bookings first (it frees dates in the property service), then listings,
-        // then chat, and only then the account. Each step is idempotent, so a
-        // failure part-way can simply be retried with the same link.
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.putAll(services.erase(Target.BOOKING, userId));
         summary.putAll(services.erase(Target.PROPERTY, userId));
         summary.putAll(services.erase(Target.CHAT, userId));
-        users.delete(user); // refresh, reset and deletion tokens cascade
+        users.delete(user);
         log.info("gdpr_account_erased userId={} summary={}", userId, summary);
 
         Map<String, Object> data = new LinkedHashMap<>();
@@ -167,7 +150,6 @@ public class GdprService {
         return users.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
     }
 
-    /** j•••@gmail.com — enough to recognise the address without exposing it. */
     static String mask(String email) {
         int at = email.indexOf('@');
         if (at <= 1) return "•••" + email.substring(Math.max(at, 0));

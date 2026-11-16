@@ -107,7 +107,6 @@ public class ChatService {
         return messages.countByConversationIdAndSenderIdNot(conversationId, user);
     }
 
-    /** Everyone this user has a conversation with: who sees their online status. */
     @Transactional(readOnly = true)
     public java.util.Set<UUID> peersOf(UUID user) {
         java.util.Set<UUID> peers = new java.util.HashSet<>();

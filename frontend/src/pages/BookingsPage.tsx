@@ -58,7 +58,6 @@ function BookingsPage({
     liveEvents: ['booking.'],
     fallbackError: t('bookings.loadFailed'),
   })
-  // Titles and photos are a nicety; the list still works if the catalog fails.
   const propertiesResource = useLiveResource(() => listProperties(), { liveEvents: ['property.approved', 'property.rejected', 'property.unpublished'] })
   const [tab, setTab] = useState<BookingTab>('all')
   const [error, setError] = useState('')
@@ -111,7 +110,6 @@ function BookingsPage({
       bookingsResource.mutate((current) =>
         current.map((item) => (item.id === booking.id ? { ...item, ...updated } : item)),
       )
-      // The bell entry comes from the server (booking.cancelled).
       showToast(t('bookings.cancelledToast'), 'success')
     } catch (requestError) {
       setError(

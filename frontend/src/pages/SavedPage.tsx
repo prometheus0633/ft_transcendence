@@ -36,7 +36,6 @@ function SavedPage({
     () => properties.filter((property) => savedIds.includes(String(property.id))),
     [properties, savedIds],
   )
-  // Saved ids whose stay was unpublished or removed since it was saved.
   const unavailableCount = isLoading || error ? 0 : savedIds.length - savedProperties.length
 
   return (

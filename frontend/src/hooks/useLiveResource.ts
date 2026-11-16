@@ -5,11 +5,6 @@ import { subscribeToInbox, getChatInboxSnapshot, subscribeToLiveEvents, type Liv
 
 const MIN_REFRESH_GAP_MS = 5000
 
-/**
- * Re-runs `refresh` while the tab is visible: on an interval, when the window
- * regains focus and when the tab becomes visible again. This keeps lists
- * (stays, bookings, reservations) current without a manual reload.
- */
 export function useAutoRefresh(refresh: () => void, intervalMs = 0) {
   const refreshRef = useRef(refresh)
 
@@ -46,20 +41,12 @@ type ResourceState<T> = {
 }
 
 type LiveResourceOptions = {
-  /** Background refresh period in milliseconds; 0 refreshes on focus only. */
   intervalMs?: number
   fallbackError?: string
-  /**
-   * WebSocket events that make this resource stale, by prefix ('booking.')
-   * or full name ('availability.changed'). A matching event reloads at once;
-   * the interval stays as a fallback while the socket is down.
-   */
   liveEvents?: string[]
-  /** Extra filter on the event payload, e.g. only this property's events. */
   liveFilter?: (event: LiveEvent) => boolean
 }
 
-/** Reloads on matching live events, and once after the socket reconnects. */
 export function useLiveEvents(
   names: string[] | undefined,
   onEvent: () => void,
@@ -77,7 +64,6 @@ export function useLiveEvents(
     if (!key) return
     const wanted = key.split('|')
     let timer: ReturnType<typeof setTimeout> | null = null
-    // Bursts (accept + availability) collapse into one reload.
     const schedule = () => {
       if (timer) clearTimeout(timer)
       timer = setTimeout(() => onEventRef.current(), 150)
@@ -88,7 +74,6 @@ export function useLiveEvents(
       )
       if (matches && (!filterRef.current || filterRef.current(event))) schedule()
     })
-    // Events sent while disconnected are lost: catch up when the socket is back.
     let wasDropped = getChatInboxSnapshot().hasDropped
     const offInbox = subscribeToInbox(() => {
       const { hasDropped, connection } = getChatInboxSnapshot()
@@ -103,11 +88,6 @@ export function useLiveEvents(
   }, [key])
 }
 
-/**
- * Loads a resource, keeps it fresh in the background and exposes `mutate` for
- * optimistic local updates. A failed background refresh keeps the data that is
- * already on screen instead of replacing it with an error.
- */
 export function useLiveResource<T>(loader: () => Promise<T>, options: LiveResourceOptions = {}) {
   const { intervalMs = 0, fallbackError = translate('errors.loadFailed'), liveEvents, liveFilter } = options
   const [state, setState] = useState<ResourceState<T>>({ data: null, error: '', isLoading: true })
@@ -133,7 +113,6 @@ export function useLiveResource<T>(loader: () => Promise<T>, options: LiveResour
       const message = error instanceof ApiError ? error.message : fallbackRef.current
       setState((current) => ({
         data: current.data,
-        // Stale data stays usable; only a first load surfaces the error.
         error: current.data === null ? message : '',
         isLoading: false,
       }))

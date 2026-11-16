@@ -4,7 +4,6 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Single-use, short-lived handoff from the OAuth callback to the browser. */
 @Entity
 @Table(name = "auth_exchange_codes")
 public class AuthExchangeCode {

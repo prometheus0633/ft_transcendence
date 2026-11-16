@@ -1,7 +1,3 @@
-// Every user-facing string in the app lives here (and in fr.ts / ar.ts).
-// Values may be a string or a plural group keyed by Intl.PluralRules
-// categories: `{ one, other }` in English/French, plus `zero`, `two`, `few`
-// and `many` for Arabic. Callers interpolate with `{{name}}` placeholders.
 const catalog = {
   common: {
     rangeArrow: '→',
@@ -24,7 +20,6 @@ const catalog = {
     guests: { one: '{{count}} guest', other: '{{count}} guests' },
     nights: { one: '{{count}} night', other: '{{count}} nights' },
     photos: { one: '{{count}} photo', other: '{{count}} photos' },
-    // Bare units for places that render the number separately.
     guestWord: { one: 'guest', other: 'guests' },
     nightWord: { one: 'night', other: 'nights' },
     photoWord: { one: 'photo', other: 'photos' },
@@ -799,18 +794,12 @@ const catalog = {
   },
 } as const
 
-/**
- * Type guard for the French and Arabic catalogues: every key English has must
- * exist, while plural groups may add the categories that language needs
- * (Arabic uses zero/two/few/many).
- */
 export type SameShape<T> = {
   [K in keyof T]: T[K] extends string
     ? string
     : { [P in keyof T[K]]: T[K][P] extends string ? string : { [form: string]: string } }
 }
 
-/** Every catalogue has exactly this shape, with plain string values. */
 export type Messages = SameShape<typeof catalog>
 
 export const en: Messages = catalog

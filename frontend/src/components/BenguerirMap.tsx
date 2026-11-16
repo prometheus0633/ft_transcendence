@@ -40,8 +40,6 @@ function BenguerirMap({ properties, onOpenProperty }: BenguerirMapProps) {
   useEffect(() => {
     if (!containerRef.current) return
     const map = createBaseMap(containerRef.current, { scrollWheelZoom: false })
-    // Wheel zoom only after the user has engaged with the map, so scrolling
-    // the page never gets trapped.
     map.on('click focus', () => map.scrollWheelZoom.enable())
     map.on('mouseout', () => map.scrollWheelZoom.disable())
     mapRef.current = map
@@ -62,7 +60,6 @@ function BenguerirMap({ properties, onOpenProperty }: BenguerirMapProps) {
     [properties, places],
   )
 
-  // Price pins, rebuilt when the set of located stays changes.
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
@@ -116,7 +113,6 @@ function BenguerirMap({ properties, onOpenProperty }: BenguerirMapProps) {
       markers.set(id, marker)
     }
 
-    // Frame the pins once per distinct set, not on every hover.
     const key = [...wanted].sort().join(',')
     if (key && key !== fittedRef.current) {
       fittedRef.current = key
@@ -137,7 +133,6 @@ function BenguerirMap({ properties, onOpenProperty }: BenguerirMapProps) {
     const marker = markersRef.current.get(id)
     const map = mapRef.current
     if (!marker || !map) return
-    // Open once the flight ends so Leaflet can pan the card fully into view.
     map.once('moveend', () => marker.openPopup())
     map.flyTo(marker.getLatLng(), Math.max(map.getZoom(), 16), { duration: 0.6 })
   }

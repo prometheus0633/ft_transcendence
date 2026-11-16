@@ -1,49 +1,39 @@
-# Environment files
 .env
 .env.*
 !.env.example
 
-# Node / package managers
 node_modules/
 **/node_modules/
 
-# Next.js / build output
 .next/
 **/.next/
 dist/
 **/dist/
 coverage/
 
-# Java / Maven build output
 target/
 **/target/
 *.class
 
-# Database and Grafana backups written by the backup container (real data)
 backups/*
 !backups/.gitkeep
 
-# Editors and local tool state
 .idea/
 .vscode/
 *.iml
 .freebuff/
 .claude/
 
-# Temporary dev helpers
 frontend/public/__*
 
-# Logs
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# OS files
 .DS_Store
 **/.DS_Store
 
 
 tests
-# Personal study material
 revision/

@@ -18,11 +18,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Reviews belong to a listing. Reading them is public, like the listing itself;
- * writing one requires the guest's session because the review is checked
- * against their own finished booking.
- */
 @RestController
 @RequestMapping("/properties/{propertyId}/reviews")
 public class ReviewController {

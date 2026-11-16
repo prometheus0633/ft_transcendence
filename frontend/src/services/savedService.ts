@@ -1,5 +1,3 @@
-// Saved stays are a per-user, browser-local shortlist: the property service
-// has no favourites endpoint, so nothing here is sent to the backend.
 const STORAGE_PREFIX = 'rent_saved_'
 export const SAVED_UPDATED_EVENT = 'rent-saved-updated'
 

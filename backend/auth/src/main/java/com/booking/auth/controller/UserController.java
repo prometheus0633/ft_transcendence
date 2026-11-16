@@ -19,10 +19,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.booking.auth.service.UserService;
 
-/**
- * Current-user endpoints. The principal is resolved from the verified access
- * token, so there is no path/body user id to tamper with.
- */
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
@@ -37,10 +33,6 @@ public class UserController {
         return userService.getById(principal.id());
     }
 
-    /**
-     * Look up display names for chat peers and listing hosts. Any signed-in
-     * user may call it; only public fields are returned.
-     */
     @GetMapping("/profiles")
     public List<PublicProfile> profiles(@RequestParam("ids") List<UUID> ids,
                                         @AuthenticationPrincipal AuthenticatedUser principal) {

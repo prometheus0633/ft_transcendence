@@ -22,10 +22,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.servlet.view.RedirectView;
 import jakarta.servlet.http.HttpServletRequest;
 
-/**
- * Authentication endpoints. The access token travels in the JSON body; the
- * refresh token is set/cleared as an httpOnly cookie and never exposed to JS.
- */
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -63,9 +59,6 @@ public class AuthController {
     @PostMapping("/refresh")
     public ResponseEntity<RefreshResponse> refresh(
             @CookieValue(name = "${auth.cookie-name}", required = false) String refreshToken) {
-        // No cookie at all is not an error: the visitor simply has no session
-        // to restore. Answering 204 keeps the browser console clean on every
-        // logged-out page load. An invalid or expired cookie still gets 401.
         if (refreshToken == null || refreshToken.isBlank()) {
             return ResponseEntity.noContent().build();
         }
@@ -89,7 +82,6 @@ public class AuthController {
                                          HttpServletRequest httpRequest) {
         rateLimiter.check("recovery", httpRequest.getRemoteAddr());
         authService.requestPasswordRecovery(request);
-        // 202: accepted regardless of whether the email exists (no enumeration).
         return ResponseEntity.accepted().build();
     }
 

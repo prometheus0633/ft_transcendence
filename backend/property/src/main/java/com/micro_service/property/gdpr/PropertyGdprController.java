@@ -20,14 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * GDPR export and erasure of listing data, called by the auth service only
- * (not routed by nginx; requires the shared X-Service-Secret).
- *
- * <p>Erasure takes every listing the user owns off the platform and
- * anonymises the reviews they wrote: the star rating keeps counting towards
- * the listing's average, the name and comment are removed.
- */
 @RestController
 @RequestMapping("/internal/gdpr/users/{userId}")
 public class PropertyGdprController {
@@ -101,7 +93,6 @@ public class PropertyGdprController {
         row.put("pricePerNight", p.getPricePerNight());
         row.put("maxGuests", p.getMaxGuests());
         row.put("status", p.getStatus().name());
-        // Photos are counted, not embedded: they are megabytes of image data.
         row.put("photos", p.getImages().size());
         row.put("openDates", p.getAvailability().stream()
                 .map(a -> a.getAvailableFrom() + " to " + a.getAvailableTo()).toList());

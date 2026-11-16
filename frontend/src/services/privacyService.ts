@@ -1,6 +1,5 @@
 import { apiRequest } from '../api/client'
 
-/** Everything Rent Right holds about the signed-in user, from every service. */
 export type DataExport = Record<string, unknown> & {
   exportedAt: string
   account: Record<string, unknown>
@@ -12,12 +11,10 @@ export function exportMyData() {
   return apiRequest<DataExport>('/users/me/export')
 }
 
-/** Emails a single-use confirmation link; nothing is deleted yet. */
 export function requestAccountDeletion() {
   return apiRequest<DeletionRequested>('/users/me/deletion-request', { method: 'POST' })
 }
 
-/** The link from the email. Works signed out: the token is the proof. */
 export function confirmAccountDeletion(token: string) {
   return apiRequest<{ deleted: boolean }>('/auth/account-deletion/confirm', {
     method: 'POST',
@@ -35,7 +32,6 @@ function saveFile(name: string, type: string, content: string) {
   document.body.appendChild(link)
   link.click()
   link.remove()
-  // Give the browser a moment to start the download before revoking.
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
@@ -43,7 +39,6 @@ function fileDate(data: DataExport) {
   return String(data.exportedAt ?? new Date().toISOString()).slice(0, 10)
 }
 
-/** Machine-readable copy (portability): pretty-printed JSON. */
 export function downloadJson(data: DataExport) {
   saveFile(`rentright-data-${fileDate(data)}.json`, 'application/json', JSON.stringify(data, null, 2))
 }
@@ -72,7 +67,6 @@ function table(rows: Record<string, unknown>[]) {
     .join('')}</tbody></table></div>`
 }
 
-/** Human-readable copy: a self-contained page that opens in any browser. */
 export function downloadReadable(data: DataExport, title: string) {
   const sections = Object.entries(data)
     .filter(([key]) => !['about', 'exportedAt', 'account'].includes(key))
@@ -96,7 +90,6 @@ th,td{text-align:left;padding:7px 10px;border-bottom:1px solid #eee;vertical-ali
   saveFile(`rentright-data-${fileDate(data)}.html`, 'text/html', html)
 }
 
-/** How many records of each kind an export holds, for the on-screen summary. */
 export function summarise(data: DataExport) {
   return Object.entries(data)
     .filter(([, value]) => Array.isArray(value))

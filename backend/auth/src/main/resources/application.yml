@@ -8,7 +8,6 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      # Flyway owns the schema; Hibernate only validates the mapping against it.
       ddl-auto: validate
     properties:
       hibernate:
@@ -54,8 +53,6 @@ server:
   port: ${PORT:8081}
   forward-headers-strategy: framework
 
-# Auth/JWT configuration. The secret MUST be provided via the environment in
-# any non-local deployment; the fallback below is for local development only.
 auth:
   environment: ${AUTH_ENV:local}
   issuer: ${AUTH_JWT_ISSUER:booking-auth}
@@ -65,7 +62,6 @@ auth:
   cookie-name: ${AUTH_REFRESH_COOKIE_NAME:refresh_token}
   cookie-secure: ${AUTH_REFRESH_COOKIE_SECURE:false}
   cookie-path: ${AUTH_REFRESH_COOKIE_PATH:/api/v1/auth}
-  # Platform administrator, created at startup (see AdminAccountSeeder).
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
@@ -101,13 +97,10 @@ management:
     mail:
       enabled: false
 
-# Real-time gateway (chat service): account notifications.
 live-events:
   base-url: ${LIVE_EVENTS_BASE_URL:http://localhost:8083}
   secret: ${INTERNAL_EVENTS_SECRET:dev-internal-events-secret}
 
-# GDPR: the other services' internal export/erase endpoints, and the page the
-# deletion email links to.
 gdpr:
   booking-url: ${BOOKING_SERVICE_BASE_URL:http://localhost:8082}
   property-url: ${PROPERTY_SERVICE_BASE_URL:http://localhost:8080/api}

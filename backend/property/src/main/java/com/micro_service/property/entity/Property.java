@@ -46,7 +46,6 @@ public class Property {
     @Column(nullable = false, length = 20)
     private PropertyStatus status = PropertyStatus.DRAFT;
 
-    /** Why an admin declined or took down the listing; shown to the host. */
     @Column(name = "moderation_note", length = 500)
     private String moderationNote;
 
@@ -72,8 +71,6 @@ public class Property {
             fetch = FetchType.LAZY)
     private final Set<PropertyBookingBlock> bookingBlocks = new LinkedHashSet<>();
 
-    // Kept in step with property_reviews on every new review, so listing lists
-    // can show a score without touching the reviews table.
     @Column(name = "rating_average", precision = 3, scale = 2)
     private BigDecimal ratingAverage;
 
@@ -147,14 +144,12 @@ public class Property {
     public UUID getModeratedBy() { return moderatedBy; }
     public Instant getSubmittedAt() { return submittedAt; }
 
-    /** The host asks for (re)publication; any earlier decision is cleared. */
     public void submitForReview() {
         this.status = PropertyStatus.PENDING_REVIEW;
         this.submittedAt = Instant.now();
         this.moderationNote = null;
     }
 
-    /** An admin's decision: PUBLISHED, or REJECTED with a note for the host. */
     public void moderate(PropertyStatus decision, UUID adminId, String note) {
         this.status = decision;
         this.moderatedBy = adminId;

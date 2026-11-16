@@ -10,10 +10,6 @@ import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
 
-/**
- * Single-use account deletion confirmation (GDPR). Stored as a SHA-256 hash and invalidated
- * once {@code usedAt} is set.
- */
 @Entity
 @Table(name = "account_deletion_tokens")
 public class AccountDeletionToken {

@@ -6,8 +6,6 @@ COMPOSE = docker compose
 
 all: up
 
-# First run on a fresh clone: create .env from the template so compose can
-# start. Edit .env afterwards to set real secrets (Google OAuth, SMTP, admin).
 .env:
 	cp .env.example .env
 	@echo "Created .env from .env.example - edit it to set real secrets."
@@ -34,7 +32,6 @@ logs:
 ps:
 	$(COMPOSE) ps
 
-# Take a backup now instead of waiting for the daily cycle.
 backup:
 	$(COMPOSE) run --rm backup --once
 

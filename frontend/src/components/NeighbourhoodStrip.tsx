@@ -12,11 +12,6 @@ type NeighbourhoodStripProps = {
   onPick: (area: string | null) => void
 }
 
-/**
- * "Explore by neighbourhood": one tile per area the map lookup found, with the
- * number of stays and the lowest nightly price there. Picking one filters the
- * feed; picking it again clears the filter.
- */
 function NeighbourhoodStrip({ properties, places, active, onPick }: NeighbourhoodStripProps) {
   const { t } = useI18n()
 

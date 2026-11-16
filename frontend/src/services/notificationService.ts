@@ -2,12 +2,6 @@ import { apiRequest } from '../api/client'
 import { formatDate } from '../utils/property'
 import { translate } from '../i18n'
 
-/**
- * Server-backed notification centre. Every create/update/delete on the
- * platform (listings, bookings, reviews, conversations, messages, accounts)
- * is stored by the backend for the people it concerns and pushed over the
- * WebSocket; this store keeps the latest page in memory for the bell.
- */
 export type Notification = {
   id: string
   type: string
@@ -56,7 +50,6 @@ export function getNotificationSnapshot() {
   return state
 }
 
-/** Loads the first page; also used to catch up after the socket reconnects. */
 export async function refreshNotifications() {
   if (!currentUserId) return
   const forGeneration = generation
@@ -73,7 +66,6 @@ export async function refreshNotifications() {
   }
 }
 
-/** Starts (or stops, with null) the notification centre for the signed-in user. */
 export function setNotificationUser(userId: string | number | null | undefined) {
   const next = userId === null || userId === undefined ? null : String(userId)
   if (next === currentUserId) return
@@ -84,7 +76,6 @@ export function setNotificationUser(userId: string | number | null | undefined) 
   if (next) void refreshNotifications()
 }
 
-/** A notification pushed over the WebSocket. Grouped ones replace their older copy. */
 export function receiveNotification(notification: Notification) {
   if (!currentUserId) return
   const existing = state.items.find((item) => item.id === notification.id)
@@ -136,7 +127,6 @@ export async function clearNotifications() {
   )
 }
 
-/** Reading a conversation reads its "new messages" notification too. */
 export function markConversationNotificationsRead(conversationId: string) {
   state.items
     .filter((item) => !item.read && item.type === 'message.created' && String(item.data.conversationId) === conversationId)
@@ -147,7 +137,6 @@ function text(value: unknown) {
   return value === null || value === undefined ? '' : String(value)
 }
 
-/** Human text for a notification, in the reader's language. */
 export function describeNotification(notification: Notification) {
   const { data } = notification
   const role = text(data.role)
@@ -166,7 +155,6 @@ export function describeNotification(notification: Notification) {
   return message === key ? translate('notify.generic') : message
 }
 
-/** Where a notification leads when clicked. */
 export function notificationTarget(notification: Notification, role?: string | null) {
   const { type, data } = notification
   if (type.startsWith('message.') || type.startsWith('conversation.')) {

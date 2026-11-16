@@ -39,8 +39,6 @@ function SignupPage({ onBackToLogin, onSignup }: SignupPageProps) {
         password: String(password),
         role: formData.get('role') === 'OWNER' ? 'OWNER' : 'CLIENT',
       })
-      // Registration already returns a session, so go straight into the app
-      // instead of asking for the same credentials again.
       onSignup(response.user)
     } catch (error) {
       setSignupError(error instanceof ApiError ? error.message : t('auth.signUpFailed'))

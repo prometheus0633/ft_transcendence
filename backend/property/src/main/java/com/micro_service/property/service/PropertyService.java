@@ -54,7 +54,6 @@ public class PropertyService {
         this.reviewRepository = reviewRepository;
         this.bookingStayClient = bookingStayClient;
         this.userDirectoryClient = userDirectoryClient;
-        // Business metrics for the Grafana "Rent Right — Business" dashboard.
         this.submissions = Counter.builder("rentright_property_submissions")
                 .description("Listings submitted for admin review").register(meters);
         this.approvals = Counter.builder("rentright_property_moderation")
@@ -85,7 +84,6 @@ public class PropertyService {
         return property;
     }
 
-    /** Internal lookup used by the booking service; any status is visible. */
     @Transactional(readOnly = true)
     public Property getForService(UUID id) {
         return find(id);
@@ -97,7 +95,6 @@ public class PropertyService {
                 PropertyStatus.SUSPENDED);
     }
 
-    /** Ids of the listings a host still manages, for the booking service. */
     @Transactional(readOnly = true)
     public List<UUID> ownedPropertyIds(UUID ownerId) {
         return repository.findIdsByOwnerId(ownerId, PropertyStatus.SUSPENDED);
@@ -163,7 +160,6 @@ public class PropertyService {
                 || property.getStatus() == PropertyStatus.PENDING_REVIEW) {
             return property;
         }
-        // Hosts no longer publish directly: an admin approves or declines.
         property.submitForReview();
         submissions.increment();
         log.info("property_submitted propertyId={} ownerId={}", id, ownerId);
@@ -176,15 +172,11 @@ public class PropertyService {
         return property.getStatus() == PropertyStatus.PUBLISHED;
     }
 
-    // ---- Administration -------------------------------------------------
-
-    /** Server-side catalogue search with filters, sorting and pagination. */
     @Transactional(readOnly = true)
     public PropertyResponses.SearchPage search(PropertySearch search, int page, int size) {
         int safeSize = Math.max(1, Math.min(size, 48));
         var result = repository.findAll(search.toSpecification(),
                 org.springframework.data.domain.PageRequest.of(Math.max(page, 0), safeSize, search.toSort()));
-        // Mapped inside the transaction: photos and calendars load lazily.
         return new PropertyResponses.SearchPage(
                 result.getContent().stream().map(PropertyResponses.PropertyView::from).toList(),
                 result.getTotalElements(), result.getNumber(), result.getSize(), result.getTotalPages());
@@ -197,7 +189,6 @@ public class PropertyService {
                 : repository.findByStatusOrderByCreatedAtDesc(status);
     }
 
-    /** Approves a submitted listing; it becomes visible and bookable. */
     @Transactional
     public Property approve(UUID adminId, UUID id) {
         Property property = find(id);
@@ -217,7 +208,6 @@ public class PropertyService {
         return approved;
     }
 
-    /** Declines a submission, or takes a live listing down, with a reason for the host. */
     @Transactional
     public Property decline(UUID adminId, UUID id, String reason) {
         Property property = find(id);
@@ -279,11 +269,6 @@ public class PropertyService {
         return saved;
     }
 
-    /**
-     * Holds the requested dates for a booking. Sold dates live in their own
-     * collection, so host availability edits can never reopen a booked night.
-     * The call is idempotent for the same booking id.
-     */
     @Transactional
     public Property reserveAvailability(UUID id, PropertyRequests.Reservation request) {
         Property property = repository.findForUpdate(id)
@@ -331,7 +316,6 @@ public class PropertyService {
         return repository.save(property);
     }
 
-    /** Frees the dates of a cancelled booking. Idempotent. */
     @Transactional
     public void releaseAvailability(UUID id, UUID bookingId) {
         Property property = repository.findForUpdate(id)
@@ -344,10 +328,6 @@ public class PropertyService {
         }
     }
 
-    /**
-     * Posts a review. A review is only accepted for the guest's own booking of
-     * this listing, once the stay is over and the host had confirmed it.
-     */
     @Transactional
     public PropertyResponses.ReviewResult addReview(UUID guestId, String authorization,
             UUID propertyId, PropertyRequests.Review request) {
@@ -411,8 +391,6 @@ public class PropertyService {
     }
 
     private void addImage(Property property, PropertyRequests.Image request) {
-        // Append after the highest existing position; size() would collide with
-        // a surviving photo once an earlier one has been removed.
         int order = request.displayOrder() == null
                 ? property.getImages().stream().mapToInt(PropertyImage::getDisplayOrder).max()
                         .orElse(-1) + 1
@@ -424,11 +402,6 @@ public class PropertyService {
         property.addImage(new PropertyImage(property, request.imageUrl(), order));
     }
 
-    /**
-     * Whether the requested stay fits inside the open ranges. Adjacent ranges
-     * count as contiguous, so [from, to) is covered even when the host opened
-     * the window in several steps.
-     */
     private boolean isOpenFor(java.util.Collection<PropertyAvailability> ranges,
                               LocalDate from, LocalDate to) {
         LocalDate cursor = from;

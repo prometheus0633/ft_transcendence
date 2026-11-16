@@ -28,7 +28,6 @@ import {
 import '../App.css'
 
 type Filter = 'all' | 'budget' | 'family' | 'today'
-// Leaflet only downloads when someone opens the map view.
 const BenguerirMap = lazy(() => import('../components/BenguerirMap'))
 
 type ExploreView = 'list' | 'map'
@@ -42,7 +41,6 @@ const SERVER_SORT: Record<SortOrder, SearchSort> = {
   guests: 'guests',
 }
 
-/** A whole, non-negative number from a text input, or undefined when empty/invalid. */
 function parseAmount(value: string) {
   if (!value.trim()) return undefined
   const parsed = Number(value)
@@ -90,8 +88,6 @@ function ClientExplore({
   onLogout,
 }: ClientExploreProps) {
   const { t } = useI18n()
-  // The catalog refreshes in the background, so a stay published or booked
-  // by someone else appears without reloading the page.
   const {
     data,
     error,
@@ -99,7 +95,6 @@ function ClientExplore({
     reload,
   } = useLiveResource(() => listProperties({ fresh: true }), {
     intervalMs: 60_000,
-    // Approved or withdrawn stays appear/disappear for everyone without a reload.
     liveEvents: ['property.approved', 'property.rejected', 'property.unpublished'],
     fallbackError: t('explore.loadFailed'),
   })
@@ -120,12 +115,10 @@ function ClientExplore({
   const [page, setPage] = useState(0)
   const [serverQuery, setServerQuery] = useState('')
   const today = todayInputValue()
-  // Typing stays responsive while a long list re-filters.
   const deferredSearch = useDeferredValue(search)
   const filterRowRef = useSlidingIndicator<HTMLDivElement>(`${activeFilter}-${t('explore.filterAll')}`)
   const viewSwitchRef = useSlidingIndicator<HTMLDivElement>(`${exploreView}-${isLoading}`)
 
-  // The hero sparkle drifts after the pointer, a small sign the page is alive.
   function handleHeroMove(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerType !== 'mouse') return
     const rect = event.currentTarget.getBoundingClientRect()
@@ -138,7 +131,6 @@ function ClientExplore({
   const places = usePlaces(properties)
   const [areaFilter, setAreaFilter] = useState<string | null>(null)
 
-  // "Budget friendly" follows the catalog: the cheaper half of what is listed.
   const budgetLimit = useMemo(() => medianPrice(properties), [properties])
 
   const minPrice = parseAmount(minPriceInput)
@@ -188,7 +180,6 @@ function ClientExplore({
     } else if (sortOrder === 'price-high') {
       sorted.sort((a, b) => getPricePerNight(b) - getPricePerNight(a))
     } else if (sortOrder === 'rating') {
-      // Unrated stays go last; ties prefer the stay with more reviews.
       sorted.sort(
         (a, b) =>
           (toRating(b.ratingAverage) ?? 0) - (toRating(a.ratingAverage) ?? 0) ||
@@ -211,12 +202,8 @@ function ClientExplore({
     maxPrice !== undefined ||
     minGuests !== undefined
 
-  // --- Server-side search for the list view -------------------------------
-  // Neighbourhoods come from client-side geocoding, so picking one (and the
-  // map, which shows everything at once) filters the loaded catalogue instead.
   const isServerSearch = exploreView === 'list' && !areaFilter
 
-  // Typing waits for a pause before asking the server.
   useEffect(() => {
     const timer = window.setTimeout(() => setServerQuery(search.trim()), 300)
     return () => window.clearTimeout(timer)
@@ -239,8 +226,6 @@ function ClientExplore({
   }
   const filterKey = JSON.stringify(searchParams)
 
-  // Any new filter starts again from the first page (reset during render,
-  // React's recommended pattern for state derived from changing inputs).
   const [pageFilterKey, setPageFilterKey] = useState(filterKey)
   if (pageFilterKey !== filterKey) {
     setPageFilterKey(filterKey)
@@ -255,7 +240,6 @@ function ClientExplore({
     },
   )
   const reloadSearch = searchResource.reload
-  // The resource loads once on mount; afterwards, reload when the query changes.
   const searchQueryKey = `${filterKey}|${page}|${isServerSearch}`
   const loadedSearchKey = useRef(searchQueryKey)
   useEffect(() => {

@@ -21,14 +21,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex) {
         Map<String, String> fieldErrors = new HashMap<>();
         for (var error : ex.getBindingResult().getFieldErrors()) {
-            // Keep the first message per field for a stable response.
             fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage());
         }
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ApiError("VALIDATION_FAILED", "Validation failed", fieldErrors));
     }
 
-    /** Client mistakes (bad JSON, bad parameter types) are 400s, not server errors. */
     @ExceptionHandler({
             org.springframework.http.converter.HttpMessageNotReadableException.class,
             org.springframework.beans.TypeMismatchException.class,
@@ -50,7 +48,6 @@ public class GlobalExceptionHandler {
                 .body(new ApiError("NOT_FOUND", "Endpoint not found"));
     }
 
-    /** Business rule violations raised with an explicit status (409 conflict, 404, ...). */
     @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
     public ResponseEntity<ApiError> handleStatus(org.springframework.web.server.ResponseStatusException ex) {
         HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());

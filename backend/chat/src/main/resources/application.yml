@@ -33,7 +33,6 @@ chat:
 
 management:
   server:
-    # Dedicated container-internal listener. Do not publish this port from Compose.
     port: ${MANAGEMENT_PORT:9001}
   endpoints:
     web:

@@ -4,7 +4,6 @@ import jakarta.annotation.PostConstruct;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
-/** Rejects the development JWT secret outside an explicitly local profile. */
 @Component
 public class AuthConfigurationValidator {
     private static final String INSECURE_SECRET = "dev-only-insecure-secret-change-me-32bytes-min";

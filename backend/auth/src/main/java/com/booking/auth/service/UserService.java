@@ -16,7 +16,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Profile and credential management for the currently authenticated user. */
 @Service
 public class UserService {
     private final UserRepository userRepository;
@@ -38,10 +37,6 @@ public class UserService {
         return UserResponse.from(require(id));
     }
 
-    /**
-     * Display names and avatars for a set of user ids, so screens like chat can
-     * show who they are talking to without exposing email addresses.
-     */
     @Transactional(readOnly = true)
     public List<PublicProfile> profiles(List<UUID> ids) {
         if (ids == null || ids.isEmpty()) {
@@ -82,7 +77,6 @@ public class UserService {
     }
 
     private User require(UUID id) {
-        // A valid token whose subject no longer exists is treated as unauthenticated.
         return userRepository.findById(id).orElseThrow(InvalidCredentialsException::new);
     }
 }

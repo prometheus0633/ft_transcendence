@@ -7,10 +7,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.stereotype.Component;
 
-/**
- * Small local guard for unauthenticated endpoints. A distributed deployment
- * should enforce the same limits at the gateway as well.
- */
 @Component
 public class AuthRateLimiter {
     private static final Duration WINDOW = Duration.ofMinutes(1);

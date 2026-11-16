@@ -18,9 +18,6 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
-/**
- * Talks to the property service, which owns the catalog and the calendar.
- */
 @Service
 public class PropertyAvailabilityClient {
 
@@ -61,7 +58,6 @@ public class PropertyAvailabilityClient {
         }
     }
 
-    /** Ids of the listings owned by a host, used for their reservations feed. */
     public List<UUID> ownedPropertyIds(UUID ownerId) {
         try {
             List<UUID> ids = client.get()
@@ -102,10 +98,6 @@ public class PropertyAvailabilityClient {
         }
     }
 
-    /**
-     * Frees the dates of a cancelled booking. Safe to call more than once; a
-     * property that no longer exists has nothing left to release.
-     */
     public void release(UUID propertyId, UUID bookingId) {
         try {
             client.delete()
@@ -143,7 +135,6 @@ public class PropertyAvailabilityClient {
                     return text;
                 }
             } catch (Exception ignored) {
-                // Fall back to the generic message below.
             }
         }
         return fallback;
@@ -152,7 +143,6 @@ public class PropertyAvailabilityClient {
     private record ReservationRequest(UUID bookingId, LocalDate availableFrom, LocalDate availableTo) {
     }
 
-    /** Minimal view of a property owned by the property service. */
     public record PropertySnapshot(UUID id, UUID ownerId, String title,
                                    BigDecimal pricePerNight, int maxGuests, String status) {
     }

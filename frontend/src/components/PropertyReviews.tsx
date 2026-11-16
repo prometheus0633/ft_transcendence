@@ -8,7 +8,6 @@ import { formatDate, todayInputValue } from '../utils/property'
 import { formatRating } from '../utils/rating'
 import { StarPicker, Stars } from './Rating'
 
-/** Set by "Leave a review" on the bookings page so this section opens focused. */
 export const REVIEW_FOCUS_KEY = 'rent_review_focus'
 
 const COMMENT_LIMIT = 2000
@@ -27,7 +26,6 @@ function initialsOf(name: string) {
   return ((parts[0]?.[0] ?? '?') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase()
 }
 
-/** A booking can be reviewed once the host confirmed it and the stay is over. */
 function isReviewable(booking: Booking, propertyId: string, today: string) {
   return (
     String(booking.propertyId) === propertyId &&
@@ -129,7 +127,6 @@ function PropertyReviews({ propertyId, userId, isOwnListing }: PropertyReviewsPr
     ? bookingId
     : String(openStays[0]?.id ?? '')
 
-  // Arriving from "Leave a review": bring the form into view once it exists.
   useEffect(() => {
     if (isLoading || openStays.length === 0) return
     let focus: string | null

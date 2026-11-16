@@ -3,9 +3,6 @@ import type { Property } from '../services/propertyService'
 
 export type AvailabilityRange = { startDate: string; endDate: string }
 
-// The property service returns images as `{ id, imageUrl, displayOrder }`, but
-// older rows can be plain URLs and failed saves have written empty values.
-// Normalising here keeps every screen consistent.
 type ImageLike = string | { imageUrl?: unknown; url?: unknown } | null | undefined
 
 function toImageUrl(image: ImageLike): string | null {
@@ -31,7 +28,6 @@ export function getPropertyImages(property: Pick<Property, 'images'> | null | un
 
 export type PropertyPhoto = { id: string | null; url: string }
 
-/** Photos with their server ids, for screens that manage individual photos. */
 export function getPropertyPhotos(
   property: Pick<Property, 'images'> | null | undefined,
 ): PropertyPhoto[] {

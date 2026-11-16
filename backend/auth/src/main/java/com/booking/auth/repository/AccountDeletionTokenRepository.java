@@ -12,7 +12,6 @@ import org.springframework.data.repository.query.Param;
 public interface AccountDeletionTokenRepository extends JpaRepository<AccountDeletionToken, UUID> {
     Optional<AccountDeletionToken> findByTokenHash(String tokenHash);
 
-    /** A new request supersedes any link sent earlier. */
     @Modifying
     @Query("UPDATE AccountDeletionToken t SET t.usedAt = :now WHERE t.userId = :userId AND t.usedAt IS NULL")
     void invalidateAllForUser(@Param("userId") UUID userId, @Param("now") Instant now);
