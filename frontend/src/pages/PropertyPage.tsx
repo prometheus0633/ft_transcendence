@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import AppShell, { type ShellSection } from '../components/AppShell'
 import PropertyImage from '../components/PropertyImage'
 import { ApiError } from '../api/client'
-import { useAutoRefresh } from '../hooks/useLiveResource'
+import { useAutoRefresh, useLiveEvents } from '../hooks/useLiveResource'
 import { useI18n } from '../i18n'
 import { createBooking } from '../services/bookingService'
 import { getProfiles } from '../services/chatService'
-import { addNotification } from '../services/notificationService'
 import { getProperty, type Property } from '../services/propertyService'
 import type { AuthUser } from '../services/authService'
 import { showToast } from '../services/toastService'
@@ -22,6 +21,12 @@ import {
   todayInputValue,
 } from '../utils/property'
 import '../App.css'
+import Icon from '../components/Icon'
+import PropertyReviews from '../components/PropertyReviews'
+import { Stars } from '../components/Rating'
+import { formatRating, toRating } from '../utils/rating'
+
+const PropertyLocation = lazy(() => import('../components/PropertyLocation'))
 
 type PropertyPageProps = {
   propertyId: string
@@ -123,10 +128,17 @@ function PropertyPage({
     }
   }, [propertyId])
 
-  // Availability changes when someone else books; keep the calendar current.
-  useAutoRefresh(() => {
+  // Availability changes when someone else books: the server pushes
+  // availability.changed for this stay, and the interval is a fallback.
+  const refreshCalendar = () => {
     if (!isBooking && !isLoading) void reload(!hasChosenDatesRef.current && !notice)
-  }, 30_000)
+  }
+  useAutoRefresh(refreshCalendar, 30_000)
+  useLiveEvents(
+    ['availability.changed', 'property.'],
+    refreshCalendar,
+    (event) => String(event.data.propertyId ?? '') === String(propertyId),
+  )
 
   const images = getPropertyImages(property)
   const imageIndex = images.length > 0 ? Math.min(selectedImage, images.length - 1) : 0
@@ -197,7 +209,6 @@ function PropertyPage({
         from: formatDate(checkIn),
         to: formatDate(checkOut),
       })
-      addNotification(t('property.requestSentNotification', { summary }))
       showToast(t('property.requestSentToast'), 'success')
       setNotice(t('property.requestSentNotice', { summary }))
       // Re-read the listing so the calendar shows the dates just booked.
@@ -276,7 +287,7 @@ function PropertyPage({
                     aria-label={t('property.previousPhoto')}
                     onClick={() => showImage(imageIndex - 1)}
                   >
-                    ‹
+                    <Icon name="chevronLeft" size={20} />
                   </button>
                   <button
                     className="property-photo-arrow property-photo-next"
@@ -284,7 +295,7 @@ function PropertyPage({
                     aria-label={t('property.nextPhoto')}
                     onClick={() => showImage(imageIndex + 1)}
                   >
-                    ›
+                    <Icon name="chevronRight" size={20} />
                   </button>
                   <span className="property-photo-counter" aria-live="polite">
                     {imageIndex + 1} / {images.length}
@@ -316,7 +327,20 @@ function PropertyPage({
               <div>
                 <p className="explore-eyebrow">{property.propertyType ?? t('card.entireStay')}</p>
                 <h1>{property.title}</h1>
-                <p className="property-location">⌖ {property.address}</p>
+                <div className="property-subline">
+                  <p className="property-location"><Icon name="pin" size={16} /> {property.address}</p>
+                  {(() => {
+                    const score = toRating(property.ratingAverage)
+                    const reviewCount = Number(property.reviewCount ?? 0)
+                    return score !== null && reviewCount > 0 ? (
+                      <a className="property-rating-link" href="#reviews">
+                        <Stars value={score} size={14} />
+                        <strong>{formatRating(score)}</strong>
+                        <span>{t('reviews.count', { count: reviewCount })}</span>
+                      </a>
+                    ) : null
+                  })()}
+                </div>
                 {(hostName || isOwnListing) && (
                   <p className="property-owner">
                     {isOwnListing
@@ -328,9 +352,9 @@ function PropertyPage({
                   {property.description || t('property.noDescription')}
                 </p>
                 <div className="property-features">
-                  <span>★ {t('card.upTo', { count: maxGuests })}</span>
-                  <span>⌂ {property.propertyType ?? t('card.entireStay')}</span>
-                  <span>✓ {t('property.instant')}</span>
+                  <span><Icon name="users" size={16} /> {t('card.upTo', { count: maxGuests })}</span>
+                  <span><Icon name="home" size={16} /> {property.propertyType ?? t('card.entireStay')}</span>
+                  <span><Icon name="key" size={16} /> {t('property.instant')}</span>
                 </div>
 
                 <section className="property-availability" aria-labelledby="stay-availability-title">
@@ -363,6 +387,16 @@ function PropertyPage({
                     </ul>
                   )}
                 </section>
+
+                <Suspense fallback={<div className="property-location-map" aria-busy="true" />}>
+                  <PropertyLocation property={property} />
+                </Suspense>
+
+                <PropertyReviews
+                  propertyId={String(property.id)}
+                  userId={user?.id !== undefined ? String(user.id) : null}
+                  isOwnListing={isOwnListing}
+                />
               </div>
 
               <aside className="property-booking-card">
@@ -433,6 +467,7 @@ function PropertyPage({
                         className={datesAreOpen ? 'date-status open' : 'date-status closed'}
                         role="status"
                       >
+                        {datesAreOpen && <Icon name="check" size={15} />}
                         {datesAreOpen ? t('property.datesAvailable') : t('property.datesClosed')}
                       </p>
                     )}
@@ -465,6 +500,7 @@ function PropertyPage({
                       aria-pressed={isSaved}
                       onClick={() => onToggleSaved(property.id)}
                     >
+                      <Icon name="heart" size={16} fill={isSaved ? 'currentColor' : 'none'} />
                       {isSaved ? t('property.savedLabel') : t('property.saveStay')}
                     </button>
                     {ownerId && (
@@ -473,7 +509,7 @@ function PropertyPage({
                         type="button"
                         onClick={() => onMessageHost(ownerId, String(property.id))}
                       >
-                        ✉ {t('common.messageHost')}
+                        <Icon name="chat" size={16} /> {t('common.messageHost')}
                       </button>
                     )}
                   </>

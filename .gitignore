@@ -14,12 +14,24 @@ dist/
 **/dist/
 coverage/
 
-# Maven build output (both services, not just auth)
+# Java / Maven build output
+target/
 **/target/
+*.class
 
-# Local backup bundles (data, not configuration)
+# Database and Grafana backups written by the backup container (real data)
 backups/*
 !backups/.gitkeep
+
+# Editors and local tool state
+.idea/
+.vscode/
+*.iml
+.freebuff/
+.claude/settings.local.json
+
+# Temporary dev helpers
+frontend/public/__*
 
 # Logs
 *.log
@@ -30,3 +42,8 @@ yarn-error.log*
 # OS files
 .DS_Store
 **/.DS_Store
+
+
+tests
+# Personal study material
+revision/

@@ -13,10 +13,11 @@ import {
 } from '../services/bookingService'
 import { listProperties } from '../services/propertyService'
 import type { AuthUser } from '../services/authService'
-import { addNotification } from '../services/notificationService'
 import { showToast } from '../services/toastService'
 import { formatDate, formatMoney, getPropertyCover, todayInputValue } from '../utils/property'
 import '../App.css'
+import Icon from '../components/Icon'
+import { REVIEW_FOCUS_KEY } from '../components/PropertyReviews'
 
 type BookingsPageProps = {
   user: AuthUser | null
@@ -54,10 +55,11 @@ function BookingsPage({
   const { t } = useI18n()
   const bookingsResource = useLiveResource(listBookings, {
     intervalMs: 60_000,
+    liveEvents: ['booking.'],
     fallbackError: t('bookings.loadFailed'),
   })
   // Titles and photos are a nicety; the list still works if the catalog fails.
-  const propertiesResource = useLiveResource(() => listProperties())
+  const propertiesResource = useLiveResource(() => listProperties(), { liveEvents: ['property.approved', 'property.rejected', 'property.unpublished'] })
   const [tab, setTab] = useState<BookingTab>('all')
   const [error, setError] = useState('')
   const [cancellingId, setCancellingId] = useState<string | null>(null)
@@ -109,12 +111,7 @@ function BookingsPage({
       bookingsResource.mutate((current) =>
         current.map((item) => (item.id === booking.id ? { ...item, ...updated } : item)),
       )
-      const title = propertiesById.get(String(booking.propertyId))?.title
-      addNotification(
-        title
-          ? t('bookings.cancelledNotice', { title })
-          : t('bookings.cancelledNoticePlain'),
-      )
+      // The bell entry comes from the server (booking.cancelled).
       showToast(t('bookings.cancelledToast'), 'success')
     } catch (requestError) {
       setError(
@@ -193,7 +190,7 @@ function BookingsPage({
           </div>
         ) : bookingsResource.error ? null : sortedBookings.length === 0 ? (
           <div className="empty-state">
-            <span aria-hidden="true">▣</span>
+            <span aria-hidden="true"><Icon name="key" size={26} /></span>
             <h3>{t('bookings.emptyTitle')}</h3>
             <p>{t('bookings.emptyBody')}</p>
             <button
@@ -266,7 +263,7 @@ function BookingsPage({
                         </div>
                         <div className="booking-meta">
                           <span>
-                            {formatDate(booking.checkIn)} → {formatDate(booking.checkOut)}
+                            {formatDate(booking.checkIn)} {t('common.rangeArrow')} {formatDate(booking.checkOut)}
                           </span>
                           <span>
                             {t('common.nights', { count: nights })} ·{' '}
@@ -292,7 +289,23 @@ function BookingsPage({
                                 onMessageHost(String(property.ownerId), String(property.id))
                               }
                             >
-                              ✉ {t('common.messageHost')}
+                              <Icon name="chat" size={15} /> {t('common.messageHost')}
+                            </button>
+                          )}
+                          {property && group === 'past' && booking.status === 'CONFIRMED' && !isOwnListing && (
+                            <button
+                              className="ghost-button review-cta"
+                              type="button"
+                              onClick={() => {
+                                try {
+                                  sessionStorage.setItem(REVIEW_FOCUS_KEY, String(property.id))
+                                } catch {
+                                  // Without storage the stay still opens; the form is on the page.
+                                }
+                                onOpenProperty(String(property.id))
+                              }}
+                            >
+                              <Icon name="star" size={15} /> {t('reviews.leave')}
                             </button>
                           )}
                           {canCancel &&

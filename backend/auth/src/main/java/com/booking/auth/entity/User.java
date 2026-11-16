@@ -89,6 +89,11 @@ public class User {
         return role;
     }
 
+    /** Only the startup admin seeder changes roles; users cannot choose ADMIN. */
+    public void promoteTo(Role role) {
+        this.role = role;
+    }
+
     public String getAvatarUrl() {
         return avatarUrl;
     }

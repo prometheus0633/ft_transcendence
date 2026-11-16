@@ -52,6 +52,11 @@ public class ChatService {
     }
 
     @Transactional(readOnly = true)
+    public boolean conversationExists(UUID user, UUID participant, UUID propertyId) {
+        return participant != null && conversations.findBetween(user, participant, propertyId).isPresent();
+    }
+
+    @Transactional(readOnly = true)
     public ChatDtos.Page<ChatDtos.Message> messages(UUID id, UUID user, int page, int size) {
         requireConversation(id, user);
         var result = messages.findByConversationIdOrderByCreatedAtDesc(id, PageRequest.of(page, Math.min(size, 100)));
@@ -100,6 +105,17 @@ public class ChatService {
                     conversationId, user, readOpt.get().getReadAt());
         }
         return messages.countByConversationIdAndSenderIdNot(conversationId, user);
+    }
+
+    /** Everyone this user has a conversation with: who sees their online status. */
+    @Transactional(readOnly = true)
+    public java.util.Set<UUID> peersOf(UUID user) {
+        java.util.Set<UUID> peers = new java.util.HashSet<>();
+        for (Conversation c : conversations.findForUser(user)) {
+            UUID other = peer(c, user);
+            if (other != null) peers.add(other);
+        }
+        return peers;
     }
 
     private UUID peer(Conversation c, UUID user) {

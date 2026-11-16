@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import Icon from '../components/Icon'
 import { LANGUAGES, useI18n, type Language } from './index'
 
 type LanguageSwitcherProps = {
@@ -16,7 +17,7 @@ function LanguageSwitcher({ className }: LanguageSwitcherProps) {
   return (
     <div className={classes}>
       <span className="language-switcher-icon" aria-hidden="true">
-        ◎
+        <Icon name="globe" size={15} />
       </span>
       <label className="sr-only" htmlFor={selectId}>
         {t('language.label')}

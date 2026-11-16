@@ -14,11 +14,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.socket.CloseStatus;
@@ -112,5 +115,84 @@ class ChatWebSocketHandlerTest {
         verify(sessionSender, never()).sendMessage(any());
         verify(sessionRecipient, never()).sendMessage(any());
     }
-}
 
+    private List<String> framesSentTo(WebSocketSession session) throws Exception {
+        ArgumentCaptor<TextMessage> captor = ArgumentCaptor.forClass(TextMessage.class);
+        verify(session, atLeast(0)).sendMessage(captor.capture());
+        return captor.getAllValues().stream().map(TextMessage::getPayload).toList();
+    }
+
+    @Test
+    void announcesPresenceToPeersOnFirstConnectAndLastDisconnect() throws Exception {
+        when(chat.peersOf(senderId)).thenReturn(Set.of(recipientId));
+        when(chat.peersOf(recipientId)).thenReturn(Set.of(senderId));
+        handler.afterConnectionEstablished(sessionRecipient);
+
+        handler.afterConnectionEstablished(sessionSender);
+        assertThat(framesSentTo(sessionRecipient))
+                .anyMatch(f -> f.contains("\"type\":\"presence\"") && f.contains(senderId.toString()) && f.contains("\"online\":true"));
+        // The newcomer is told the recipient is already online.
+        assertThat(framesSentTo(sessionSender))
+                .anyMatch(f -> f.contains("presence-snapshot") && f.contains(recipientId.toString()));
+        assertThat(handler.isOnline(senderId)).isTrue();
+
+        handler.afterConnectionClosed(sessionSender, CloseStatus.GOING_AWAY);
+        assertThat(handler.isOnline(senderId)).isFalse();
+        assertThat(framesSentTo(sessionRecipient))
+                .anyMatch(f -> f.contains("\"online\":false") && f.contains(senderId.toString()));
+        verify(sessionStranger, never()).sendMessage(any());
+    }
+
+    @Test
+    void relaysTypingToTheOtherParticipantOnlyAndThrottles() throws Exception {
+        when(chat.getConversation(conversationId)).thenReturn(conversation);
+        handler.afterConnectionEstablished(sessionSender);
+        handler.afterConnectionEstablished(sessionRecipient);
+        handler.afterConnectionEstablished(sessionStranger);
+
+        String typing = "{\"type\":\"typing\",\"conversationId\":\"" + conversationId + "\"}";
+        handler.handleTextMessage(sessionSender, new TextMessage(typing));
+        handler.handleTextMessage(sessionSender, new TextMessage(typing)); // within 1s: dropped
+
+        assertThat(framesSentTo(sessionRecipient).stream().filter(f -> f.contains("\"typing\""))).hasSize(1);
+        assertThat(framesSentTo(sessionSender)).noneMatch(f -> f.contains("\"typing\""));
+        verify(sessionStranger, never()).sendMessage(any());
+        verify(chat, never()).saveMessage(any(), any(), any(), any());
+    }
+
+    @Test
+    void answersPingWithPong() throws Exception {
+        handler.afterConnectionEstablished(sessionSender);
+        handler.handleTextMessage(sessionSender, new TextMessage("{\"type\":\"ping\"}"));
+        assertThat(framesSentTo(sessionSender)).contains("{\"type\":\"pong\"}");
+    }
+
+    @Test
+    void ignoresMalformedFramesWithoutClosing() throws Exception {
+        handler.afterConnectionEstablished(sessionSender);
+        handler.handleTextMessage(sessionSender, new TextMessage("not json"));
+        verify(sessionSender, never()).close(any());
+    }
+
+    @Test
+    void pushesEventsToTargetedUsersAndRolesOnly() throws Exception {
+        Map<String, Object> adminAttrs = new HashMap<>();
+        adminAttrs.put("user", new AuthenticatedUser(UUID.randomUUID(), "admin@example.com", "ADMIN"));
+        WebSocketSession admin = mock(WebSocketSession.class);
+        when(admin.getAttributes()).thenReturn(adminAttrs);
+        when(admin.isOpen()).thenReturn(true);
+        handler.afterConnectionEstablished(sessionSender);
+        handler.afterConnectionEstablished(sessionStranger);
+        handler.afterConnectionEstablished(admin);
+
+        int reached = handler.pushEvent("booking.accepted", Map.of("bookingId", "b1"),
+                List.of(senderId), List.of("ADMIN"), false);
+
+        assertThat(reached).isEqualTo(2);
+        assertThat(framesSentTo(sessionSender)).anyMatch(f -> f.contains("\"event\":\"booking.accepted\""));
+        assertThat(framesSentTo(admin)).anyMatch(f -> f.contains("booking.accepted"));
+        verify(sessionStranger, never()).sendMessage(any());
+
+        assertThat(handler.pushEvent("property.approved", Map.of(), List.of(), List.of(), true)).isEqualTo(3);
+    }
+}
