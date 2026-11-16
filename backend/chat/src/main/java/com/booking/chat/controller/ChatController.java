@@ -30,10 +30,28 @@ public class ChatController {
         return chat.conversations(currentUser.id(auth));
     }
 
+    private com.booking.chat.notification.NotificationService notifications;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setNotifications(com.booking.chat.notification.NotificationService notifications) {
+        this.notifications = notifications;
+    }
+
     @PostMapping("/conversations")
     public ChatDtos.Conversation createConversation(
             @RequestBody ChatDtos.CreateConversation request, Authentication auth) {
-        return chat.createConversation(currentUser.id(auth), request.participantId(), request.propertyId());
+        UUID userId = currentUser.id(auth);
+        boolean existed = chat.conversationExists(userId, request.participantId(), request.propertyId());
+        ChatDtos.Conversation created = chat.createConversation(userId, request.participantId(), request.propertyId());
+        if (!existed && notifications != null) {
+            java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
+            data.put("conversationId", created.id());
+            data.put("startedBy", userId);
+            if (created.propertyId() != null) data.put("propertyId", created.propertyId());
+            notifications.notify("conversation.created", data,
+                    java.util.List.of(request.participantId()), java.util.List.of(), null);
+        }
+        return created;
     }
 
     @GetMapping("/conversations/{id}/messages")

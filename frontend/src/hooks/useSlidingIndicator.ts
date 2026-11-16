@@ -36,7 +36,15 @@ export function useSlidingIndicator<T extends HTMLElement>(activeKey: unknown) {
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(container)
-    return () => observer.disconnect()
+    // Switching language flips the text direction and changes label widths
+    // without resizing the container, so re-measure on those changes too.
+    for (const child of Array.from(container.children)) observer.observe(child)
+    const directionObserver = new MutationObserver(() => requestAnimationFrame(measure))
+    directionObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['dir', 'lang'] })
+    return () => {
+      observer.disconnect()
+      directionObserver.disconnect()
+    }
   }, [activeKey])
 
   return ref

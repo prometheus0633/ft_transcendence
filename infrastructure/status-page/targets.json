@@ -30,14 +30,36 @@
           "description": "Spring Boot Actuator health, including the database check",
           "type": "http",
           "url": "http://auth:9001/actuator/health",
-          "body_contains": ["\"status\":\"UP\""]
+          "body_contains": [
+            "\"status\":\"UP\""
+          ]
         },
         {
           "name": "Chat service",
           "description": "Spring Boot Actuator health, including the database check",
           "type": "http",
           "url": "http://chat:9001/actuator/health",
-          "body_contains": ["\"status\":\"UP\""]
+          "body_contains": [
+            "\"status\":\"UP\""
+          ]
+        },
+        {
+          "name": "Property service",
+          "description": "Spring Boot Actuator health, including the database check",
+          "type": "http",
+          "url": "http://property:9001/actuator/health",
+          "body_contains": [
+            "\"status\":\"UP\""
+          ]
+        },
+        {
+          "name": "Booking service",
+          "description": "Spring Boot Actuator health, including the database check",
+          "type": "http",
+          "url": "http://booking:9001/actuator/health",
+          "body_contains": [
+            "\"status\":\"UP\""
+          ]
         }
       ]
     },
@@ -68,7 +90,37 @@
           "description": "Grafana HTTP API and its own database",
           "type": "http",
           "url": "http://grafana:3000/api/health",
-          "body_contains": ["\"database\": \"ok\""]
+          "body_contains": [
+            "\"database\": \"ok\""
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Log management (ELK)",
+      "checks": [
+        {
+          "name": "Elasticsearch",
+          "description": "Log store and index (credentials required, port not published)",
+          "type": "tcp",
+          "host": "elasticsearch",
+          "port": 9200
+        },
+        {
+          "name": "Logstash",
+          "description": "Log pipeline API; services ship JSON logs to TCP 5000",
+          "type": "http",
+          "url": "http://logstash:9600/",
+          "body_contains": [
+            "\"status\":\"green\""
+          ]
+        },
+        {
+          "name": "Kibana",
+          "description": "Log dashboards at https://localhost:4430/kibana/",
+          "type": "tcp",
+          "host": "kibana",
+          "port": 5601
         }
       ]
     },

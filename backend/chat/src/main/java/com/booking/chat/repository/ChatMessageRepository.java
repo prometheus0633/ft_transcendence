@@ -13,4 +13,10 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, UUID> 
     Optional<ChatMessage> findTopByConversationIdOrderByCreatedAtDesc(UUID conversationId);
     long countByConversationIdAndSenderIdNotAndCreatedAtAfter(UUID conversationId, UUID senderId, Instant after);
     long countByConversationIdAndSenderIdNot(UUID conversationId, UUID senderId);
+
+    java.util.List<ChatMessage> findBySenderIdOrderByCreatedAtAsc(UUID senderId);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query("delete from ChatMessage m where m.senderId = :senderId")
+    int deleteBySender(UUID senderId);
 }

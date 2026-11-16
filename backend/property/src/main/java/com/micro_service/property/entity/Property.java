@@ -46,6 +46,19 @@ public class Property {
     @Column(nullable = false, length = 20)
     private PropertyStatus status = PropertyStatus.DRAFT;
 
+    /** Why an admin declined or took down the listing; shown to the host. */
+    @Column(name = "moderation_note", length = 500)
+    private String moderationNote;
+
+    @Column(name = "moderated_at")
+    private Instant moderatedAt;
+
+    @Column(name = "moderated_by")
+    private UUID moderatedBy;
+
+    @Column(name = "submitted_at")
+    private Instant submittedAt;
+
     @OneToMany(mappedBy = "property", cascade = CascadeType.ALL, orphanRemoval = true,
             fetch = FetchType.LAZY)
     @jakarta.persistence.OrderBy("displayOrder ASC")
@@ -128,6 +141,26 @@ public class Property {
     }
 
     public void setStatus(PropertyStatus status) { this.status = status; }
+
+    public String getModerationNote() { return moderationNote; }
+    public Instant getModeratedAt() { return moderatedAt; }
+    public UUID getModeratedBy() { return moderatedBy; }
+    public Instant getSubmittedAt() { return submittedAt; }
+
+    /** The host asks for (re)publication; any earlier decision is cleared. */
+    public void submitForReview() {
+        this.status = PropertyStatus.PENDING_REVIEW;
+        this.submittedAt = Instant.now();
+        this.moderationNote = null;
+    }
+
+    /** An admin's decision: PUBLISHED, or REJECTED with a note for the host. */
+    public void moderate(PropertyStatus decision, UUID adminId, String note) {
+        this.status = decision;
+        this.moderatedBy = adminId;
+        this.moderatedAt = Instant.now();
+        this.moderationNote = note;
+    }
 
     public void applyRating(BigDecimal average, int count) {
         this.ratingAverage = average;

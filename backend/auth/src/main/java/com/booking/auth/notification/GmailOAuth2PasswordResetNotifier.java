@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @ConditionalOnProperty(name = "auth.gmail.enabled", havingValue = "true")
-public class GmailOAuth2PasswordResetNotifier implements PasswordResetNotifier {
+public class GmailOAuth2PasswordResetNotifier implements PasswordResetNotifier, MailTransport {
     private static final String TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 
     private final GmailOAuthProperties oauth;
@@ -38,6 +38,11 @@ public class GmailOAuth2PasswordResetNotifier implements PasswordResetNotifier {
 
     @Override
     public void send(User user, String rawToken) {
+        send(user.getEmail(), PasswordResetEmail.SUBJECT, PasswordResetEmail.body(smtp.resetUrlBase(), rawToken));
+    }
+
+    @Override
+    public void send(String to, String subject, String body) {
         String accessToken = accessToken();
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost("smtp.gmail.com");
@@ -50,22 +55,14 @@ public class GmailOAuth2PasswordResetNotifier implements PasswordResetNotifier {
 
         MimeMessage message = sender.createMimeMessage();
         try {
-            MimeMessageHelper helper = new MimeMessageHelper(
-                    message, StandardCharsets.UTF_8.name());
+            MimeMessageHelper helper = new MimeMessageHelper(message, StandardCharsets.UTF_8.name());
             helper.setFrom(smtp.from());
-            helper.setTo(user.getEmail());
-            helper.setSubject("Reset your booking password");
-            helper.setText("""
-                    We received a request to reset your booking password.
-
-                    Use this link within one hour:
-                    %s?token=%s
-
-                    If you did not request this, you can ignore this email.
-                    """.formatted(smtp.resetUrlBase(), rawToken));
+            helper.setTo(to);
+            helper.setSubject(subject);
+            helper.setText(body);
             sender.send(message);
         } catch (MessagingException ex) {
-            throw new IllegalStateException("Unable to compose password reset email", ex);
+            throw new IllegalStateException("Unable to compose email", ex);
         }
     }
 

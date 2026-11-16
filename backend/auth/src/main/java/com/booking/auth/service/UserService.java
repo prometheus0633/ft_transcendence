@@ -23,8 +23,11 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenRepository refreshTokenRepository;
 
+    private final LiveEventPublisher liveEvents;
+
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                       RefreshTokenRepository refreshTokenRepository) {
+                       RefreshTokenRepository refreshTokenRepository, LiveEventPublisher liveEvents) {
+        this.liveEvents = liveEvents;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.refreshTokenRepository = refreshTokenRepository;
@@ -61,6 +64,8 @@ public class UserService {
         if (request.avatarUrl() != null) {
             user.setAvatarUrl(request.avatarUrl().isBlank() ? null : request.avatarUrl().trim());
         }
+        liveEvents.publish("user.updated", java.util.Map.of("userId", id, "name", user.getDisplayName()),
+                java.util.List.of(id), java.util.List.of());
         return UserResponse.from(user);
     }
 
@@ -72,6 +77,8 @@ public class UserService {
         }
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         refreshTokenRepository.revokeAllForUser(id, Instant.now());
+        liveEvents.publish("user.password_changed", java.util.Map.of("userId", id),
+                java.util.List.of(id), java.util.List.of());
     }
 
     private User require(UUID id) {

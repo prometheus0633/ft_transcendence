@@ -6,11 +6,13 @@ import type { ShellSection } from './components/AppShell'
 import ToastViewport from './components/ToastViewport'
 import BookingsPage from './pages/BookingsPage'
 import ClientExplore from './pages/ClientExplore'
+import AdminDashboard from './pages/AdminDashboard'
 import HostDashboard from './pages/HostDashboard'
 import MessagesPage from './pages/MessagesPage'
 import ProfilePage from './pages/ProfilePage'
 import PropertyPage from './pages/PropertyPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
+import ConfirmDeletionPage from './pages/ConfirmDeletionPage'
 import SavedPage from './pages/SavedPage'
 import ForgotPasswordPage from './pages/forgot_password.tsx'
 import LoginPage from './pages/loging.tsx'
@@ -25,8 +27,10 @@ import {
 import { createConversation } from './services/chatService'
 import { ensureChatSession, stopChatSession } from './services/chatInbox'
 import { setNotificationUser } from './services/notificationService'
+import { NAVIGATE_EVENT } from './components/NotificationBell'
 import { SAVED_UPDATED_EVENT, readSavedIds, toggleSavedId } from './services/savedService'
 import { clearToasts, showToast } from './services/toastService'
+import { LogoMark } from './components/Icon'
 
 type View =
   | { name: 'explore' }
@@ -34,6 +38,7 @@ type View =
   | { name: 'saved' }
   | { name: 'profile' }
   | { name: 'host' }
+  | { name: 'admin' }
   | { name: 'messages'; conversationId?: string }
   | { name: 'property'; propertyId: string }
 
@@ -46,10 +51,12 @@ const sectionPaths: Record<ShellSection, string> = {
   messages: '/messages',
   profile: '/profile',
   host: '/host',
+  admin: '/admin',
 }
 
 const GOOGLE_CALLBACK_PATH = '/auth/callback'
 const RESET_PASSWORD_PATH = '/reset-password'
+const CONFIRM_DELETION_PATH = '/confirm-deletion'
 const authPaths = ['/register', '/forgot-password', GOOGLE_CALLBACK_PATH]
 
 function readRoute(): Route {
@@ -69,6 +76,8 @@ function viewFromPath(pathname: string): View {
       return { name: 'profile' }
     case 'host':
       return { name: 'host' }
+    case 'admin':
+      return { name: 'admin' }
     case 'messages':
       return { name: 'messages', conversationId: detail || undefined }
     case 'stays':
@@ -90,7 +99,8 @@ function App() {
     () =>
       !getAccessToken() &&
       window.location.pathname !== GOOGLE_CALLBACK_PATH &&
-      window.location.pathname !== RESET_PASSWORD_PATH,
+      window.location.pathname !== RESET_PASSWORD_PATH &&
+      window.location.pathname !== CONFIRM_DELETION_PATH,
   )
   const [googleAuthError, setGoogleAuthError] = useState('')
   const [messagesError, setMessagesError] = useState('')
@@ -127,6 +137,16 @@ function App() {
     window.scrollTo({ top: 0 })
   }, [])
 
+  // Notifications (and other components outside the page tree) ask to navigate.
+  useEffect(() => {
+    const handleNavigate = (event: Event) => {
+      const path = (event as CustomEvent<string>).detail
+      if (typeof path === 'string' && path.startsWith('/')) go(path)
+    }
+    window.addEventListener(NAVIGATE_EVENT, handleNavigate)
+    return () => window.removeEventListener(NAVIGATE_EVENT, handleNavigate)
+  }, [go])
+
   useEffect(() => {
     const handlePopState = () => {
       inAppNavigations.current = Math.max(0, inAppNavigations.current - 1)
@@ -153,7 +173,7 @@ function App() {
     }
 
     const { pathname } = window.location
-    if (pathname === GOOGLE_CALLBACK_PATH || pathname === RESET_PASSWORD_PATH) {
+    if (pathname === GOOGLE_CALLBACK_PATH || pathname === RESET_PASSWORD_PATH || pathname === CONFIRM_DELETION_PATH) {
       return
     }
 
@@ -357,11 +377,22 @@ function App() {
       )
     }
 
+    if (route.pathname === CONFIRM_DELETION_PATH) {
+      return (
+        <ConfirmDeletionPage
+          token={new URLSearchParams(route.search).get('token') ?? ''}
+          // The account no longer exists: drop the local session too.
+          onDeleted={() => void handleLogout()}
+          onCancel={() => go('/', { replace: true })}
+        />
+      )
+    }
+
     if (isRestoring || (isGoogleCallback && !isAuthenticated)) {
       return (
         <main className="app-splash" aria-busy="true">
           <div className="brand-mark app-splash-mark" aria-hidden="true">
-            ✦
+            <LogoMark size={48} />
           </div>
           <p>{t('app.splash')}</p>
         </main>
@@ -447,6 +478,19 @@ function App() {
             onMessageGuest={(guestId, propertyId) => {
               void openMessages(guestId, propertyId)
             }}
+          />
+        )
+      case 'admin':
+        // Administrators and moderators get the dashboard (moderators see only
+        // listing moderation); anyone else lands on Explore.
+        return user?.role === 'ADMIN' || user?.role === 'MODERATOR' ? (
+          <AdminDashboard {...shell} savedCount={savedIds.length} />
+        ) : (
+          <ClientExplore
+            {...shell}
+            savedIds={savedIds}
+            onToggleSaved={handleToggleSaved}
+            onOpenProperty={openProperty}
           />
         )
       default:

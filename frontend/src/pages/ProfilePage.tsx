@@ -9,7 +9,9 @@ import { listProperties } from '../services/propertyService'
 import { showToast } from '../services/toastService'
 import { formatDate } from '../utils/property'
 import { getDisplayName, getInitials } from '../utils/user'
+import PrivacyDataCard from '../components/PrivacyDataCard'
 import '../App.css'
+import Icon from '../components/Icon'
 
 type ProfilePageProps = {
   user: AuthUser | null
@@ -22,7 +24,7 @@ type ProfilePageProps = {
 function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: ProfilePageProps) {
   const { t } = useI18n()
   // The account page still works without booking history.
-  const bookingsResource = useLiveResource(listBookings)
+  const bookingsResource = useLiveResource(listBookings, { liveEvents: ['booking.'] })
   const propertiesResource = useLiveResource(() => listProperties())
   const displayName = getDisplayName(user)
 
@@ -201,7 +203,7 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
             </div>
             <div className="profile-contact-note">
               <span className="profile-contact-icon" aria-hidden="true">
-                ✉
+                <Icon name="chat" size={16} />
               </span>
               <div>
                 <strong>{t('profile.talkTitle')}</strong>
@@ -287,6 +289,8 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
           )}
         </section>
 
+        <PrivacyDataCard />
+
         <section className="hosting-card" aria-labelledby="hosting-title">
           <div>
             <p className="explore-eyebrow">{t('profile.hosting')}</p>
@@ -337,7 +341,7 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
                           : t('common.stayUnpublished'))}
                     </strong>
                     <span>
-                      {formatDate(booking.checkIn)} → {formatDate(booking.checkOut)}
+                      {formatDate(booking.checkIn)} {t('common.rangeArrow')} {formatDate(booking.checkOut)}
                     </span>
                   </div>
                   <span
@@ -364,7 +368,7 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
         </section>
 
         <button className="logout-button profile-logout" type="button" onClick={onLogout}>
-          <span aria-hidden="true">↪</span> {t('nav.logout')}
+          <Icon name="logout" size={17} /> {t('nav.logout')}
         </button>
       </section>
     </AppShell>

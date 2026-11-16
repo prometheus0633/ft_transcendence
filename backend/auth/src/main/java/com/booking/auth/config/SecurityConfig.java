@@ -62,12 +62,19 @@ public class SecurityConfig {
                                 "/api/auth/logout",
                                 "/api/auth/recovery",
                                 "/api/auth/reset-password",
+                                "/api/auth/account-deletion/confirm",
                                 "/api/auth/google/**").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/auth/google/authorize",
                                 "/oauth2/**",
                                 "/login/oauth2/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                        // Served only on the unpublished management port (9001) for Prometheus.
+                        .requestMatchers("/actuator/prometheus").permitAll()
+                        // Service-to-service lookup; authenticated by X-Service-Secret in the controller.
+                        .requestMatchers(HttpMethod.GET, "/internal/users/ids").permitAll()
+                        // User administration is for administrators only (moderators excluded).
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint))
                 .oauth2Login(oauth -> oauth.successHandler(googleSuccessHandler))

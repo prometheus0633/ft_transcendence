@@ -22,24 +22,53 @@ import com.micro_service.property.entity.PropertyStatus;
 import com.micro_service.property.repository.PropertyRepository;
 import com.micro_service.property.repository.PropertyReviewRepository;
 import com.micro_service.property.service.BookingStayClient.StayView;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 public class PropertyService {
     private static final String FALLBACK_GUEST_NAME = "Guest";
+    private static final Logger log = LoggerFactory.getLogger(PropertyService.class);
 
     private final PropertyRepository repository;
     private final PropertyReviewRepository reviewRepository;
     private final BookingStayClient bookingStayClient;
     private final UserDirectoryClient userDirectoryClient;
+    private final Counter submissions;
+    private final Counter approvals;
+    private final Counter rejections;
+    private final Counter reviewsPosted;
+    private final LiveEventPublisher liveEvents;
 
     public PropertyService(PropertyRepository repository,
             PropertyReviewRepository reviewRepository,
             BookingStayClient bookingStayClient,
-            UserDirectoryClient userDirectoryClient) {
+            UserDirectoryClient userDirectoryClient,
+            MeterRegistry meters,
+            LiveEventPublisher liveEvents) {
         this.repository = repository;
+        this.liveEvents = liveEvents;
         this.reviewRepository = reviewRepository;
         this.bookingStayClient = bookingStayClient;
         this.userDirectoryClient = userDirectoryClient;
+        // Business metrics for the Grafana "Rent Right — Business" dashboard.
+        this.submissions = Counter.builder("rentright_property_submissions")
+                .description("Listings submitted for admin review").register(meters);
+        this.approvals = Counter.builder("rentright_property_moderation")
+                .tag("decision", "approved").description("Admin moderation decisions").register(meters);
+        this.rejections = Counter.builder("rentright_property_moderation")
+                .tag("decision", "rejected").description("Admin moderation decisions").register(meters);
+        this.reviewsPosted = Counter.builder("rentright_reviews_posted")
+                .description("Guest reviews posted").register(meters);
+        for (PropertyStatus status : PropertyStatus.values()) {
+            Gauge.builder("rentright_properties", repository, repo -> repo.countByStatus(status))
+                    .tag("status", status.name())
+                    .description("Listings by status")
+                    .register(meters);
+        }
     }
 
     @Transactional(readOnly = true)
@@ -86,7 +115,9 @@ public class PropertyService {
         if (request.availability() != null) {
             request.availability().forEach(range -> addAvailabilityRange(property, range));
         }
-        return repository.save(property);
+        Property saved = repository.save(property);
+        liveEvents.propertyEvent("created", saved, false, false);
+        return saved;
     }
 
     @Transactional
@@ -94,14 +125,18 @@ public class PropertyService {
         Property property = owned(id, ownerId);
         property.update(trimmed(request.title()), trimmed(request.description()),
                 trimmed(request.address()), request.pricePerNight(), request.maxGuests());
-        return repository.save(property);
+        Property saved = repository.save(property);
+        liveEvents.propertyEvent("updated", saved, false, isLive(saved));
+        return saved;
     }
 
     @Transactional
     public void archive(UUID ownerId, UUID id) {
         Property property = owned(id, ownerId);
+        boolean wasLive = isLive(property);
         property.setStatus(PropertyStatus.SUSPENDED);
         repository.save(property);
+        liveEvents.propertyEvent("deleted", property, true, wasLive);
     }
 
     @Transactional
@@ -117,15 +152,96 @@ public class PropertyService {
                         "Open at least one date range before publishing this property");
             }
         }
-        property.setStatus(publish ? PropertyStatus.PUBLISHED : PropertyStatus.DRAFT);
-        return repository.save(property);
+        if (!publish) {
+            property.setStatus(PropertyStatus.DRAFT);
+            log.info("property_unpublished propertyId={} ownerId={}", id, ownerId);
+            Property saved = repository.save(property);
+            liveEvents.propertyEvent("unpublished", saved, false, true);
+            return saved;
+        }
+        if (property.getStatus() == PropertyStatus.PUBLISHED
+                || property.getStatus() == PropertyStatus.PENDING_REVIEW) {
+            return property;
+        }
+        // Hosts no longer publish directly: an admin approves or declines.
+        property.submitForReview();
+        submissions.increment();
+        log.info("property_submitted propertyId={} ownerId={}", id, ownerId);
+        Property submitted = repository.save(property);
+        liveEvents.propertyEvent("submitted", submitted, true, false);
+        return submitted;
+    }
+
+    private static boolean isLive(Property property) {
+        return property.getStatus() == PropertyStatus.PUBLISHED;
+    }
+
+    // ---- Administration -------------------------------------------------
+
+    /** Server-side catalogue search with filters, sorting and pagination. */
+    @Transactional(readOnly = true)
+    public PropertyResponses.SearchPage search(PropertySearch search, int page, int size) {
+        int safeSize = Math.max(1, Math.min(size, 48));
+        var result = repository.findAll(search.toSpecification(),
+                org.springframework.data.domain.PageRequest.of(Math.max(page, 0), safeSize, search.toSort()));
+        // Mapped inside the transaction: photos and calendars load lazily.
+        return new PropertyResponses.SearchPage(
+                result.getContent().stream().map(PropertyResponses.PropertyView::from).toList(),
+                result.getTotalElements(), result.getNumber(), result.getSize(), result.getTotalPages());
+    }
+
+    @Transactional(readOnly = true)
+    public List<Property> allForAdmin(PropertyStatus status) {
+        return status == null
+                ? repository.findAllByStatusNotOrderByCreatedAtDesc(PropertyStatus.SUSPENDED)
+                : repository.findByStatusOrderByCreatedAtDesc(status);
+    }
+
+    /** Approves a submitted listing; it becomes visible and bookable. */
+    @Transactional
+    public Property approve(UUID adminId, UUID id) {
+        Property property = find(id);
+        if (property.getStatus() != PropertyStatus.PENDING_REVIEW) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only listings waiting for review can be approved");
+        }
+        if (property.getImages().isEmpty() || property.getAvailability().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This listing lost its photos or dates since it was submitted");
+        }
+        property.moderate(PropertyStatus.PUBLISHED, adminId, null);
+        approvals.increment();
+        log.info("property_approved propertyId={} adminId={}", id, adminId);
+        Property approved = repository.save(property);
+        liveEvents.propertyEvent("approved", approved, true, true);
+        return approved;
+    }
+
+    /** Declines a submission, or takes a live listing down, with a reason for the host. */
+    @Transactional
+    public Property decline(UUID adminId, UUID id, String reason) {
+        Property property = find(id);
+        if (property.getStatus() != PropertyStatus.PENDING_REVIEW
+                && property.getStatus() != PropertyStatus.PUBLISHED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only submitted or live listings can be declined");
+        }
+        boolean wasLive = property.getStatus() == PropertyStatus.PUBLISHED;
+        property.moderate(PropertyStatus.REJECTED, adminId, trimmed(reason));
+        rejections.increment();
+        log.info("property_rejected propertyId={} adminId={} wasLive={}", id, adminId, wasLive);
+        Property rejected = repository.save(property);
+        liveEvents.propertyEvent("rejected", rejected, true, wasLive);
+        return rejected;
     }
 
     @Transactional
     public Property addImage(UUID ownerId, UUID id, PropertyRequests.Image request) {
         Property property = owned(id, ownerId);
         addImage(property, request);
-        return repository.save(property);
+        Property saved = repository.save(property);
+        liveEvents.propertyEvent("image_added", saved, false, isLive(saved));
+        return saved;
     }
 
     @Transactional
@@ -135,14 +251,18 @@ public class PropertyService {
         if (!removed) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Image not found");
         }
-        return repository.save(property);
+        Property saved = repository.save(property);
+        liveEvents.propertyEvent("image_removed", saved, false, isLive(saved));
+        return saved;
     }
 
     @Transactional
     public Property addAvailability(UUID ownerId, UUID id, PropertyRequests.Availability request) {
         Property property = owned(id, ownerId);
         addAvailabilityRange(property, request);
-        return repository.save(property);
+        Property saved = repository.save(property);
+        liveEvents.propertyEvent("availability_added", saved, false, isLive(saved));
+        return saved;
     }
 
     @Transactional
@@ -154,7 +274,9 @@ public class PropertyService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,
                     "Availability range not found");
         }
-        return repository.save(property);
+        Property saved = repository.save(property);
+        liveEvents.propertyEvent("availability_removed", saved, false, isLive(saved));
+        return saved;
     }
 
     /**
@@ -259,7 +381,10 @@ public class PropertyService {
                 request.rating(), trimmedComment(request.comment())));
 
         property.applyRating(averageOf(propertyId), (int) reviewRepository.countByPropertyId(propertyId));
+        reviewsPosted.increment();
+        log.info("review_posted propertyId={} rating={}", propertyId, request.rating());
         repository.save(property);
+        liveEvents.reviewPosted(property, guestId, request.rating());
 
         return new PropertyResponses.ReviewResult(PropertyResponses.Review.from(review),
                 property.getRatingAverage(), property.getReviewCount());

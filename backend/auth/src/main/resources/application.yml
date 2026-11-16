@@ -65,6 +65,11 @@ auth:
   cookie-name: ${AUTH_REFRESH_COOKIE_NAME:refresh_token}
   cookie-secure: ${AUTH_REFRESH_COOKIE_SECURE:false}
   cookie-path: ${AUTH_REFRESH_COOKIE_PATH:/api/v1/auth}
+  # Platform administrator, created at startup (see AdminAccountSeeder).
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+    name: ${ADMIN_NAME:Platform admin}
   smtp:
     enabled: ${AUTH_SMTP_ENABLED:false}
     from: ${AUTH_SMTP_FROM:no-reply@example.com}
@@ -81,7 +86,13 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: auth
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   endpoint:
     health:
       probes:
@@ -89,3 +100,16 @@ management:
   health:
     mail:
       enabled: false
+
+# Real-time gateway (chat service): account notifications.
+live-events:
+  base-url: ${LIVE_EVENTS_BASE_URL:http://localhost:8083}
+  secret: ${INTERNAL_EVENTS_SECRET:dev-internal-events-secret}
+
+# GDPR: the other services' internal export/erase endpoints, and the page the
+# deletion email links to.
+gdpr:
+  booking-url: ${BOOKING_SERVICE_BASE_URL:http://localhost:8082}
+  property-url: ${PROPERTY_SERVICE_BASE_URL:http://localhost:8080/api}
+  chat-url: ${LIVE_EVENTS_BASE_URL:http://localhost:8083}
+  deletion-confirm-url: ${AUTH_ACCOUNT_DELETION_URL:https://localhost:4430/confirm-deletion}

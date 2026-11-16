@@ -1,6 +1,0 @@
-/home/diablo/Desktop/work/backend/chat/src/test/java/com/booking/chat/controller/ChatControllerTest.java
-/home/diablo/Desktop/work/backend/chat/src/test/java/com/booking/chat/security/JwtAuthenticationFilterTest.java
-/home/diablo/Desktop/work/backend/chat/src/test/java/com/booking/chat/service/ChatServiceTest.java
-/home/diablo/Desktop/work/backend/chat/src/test/java/com/booking/chat/service/WsTicketServiceTest.java
-/home/diablo/Desktop/work/backend/chat/src/test/java/com/booking/chat/websocket/ChatWebSocketHandlerTest.java
-/home/diablo/Desktop/work/backend/chat/src/test/java/com/booking/chat/websocket/TicketHandshakeInterceptorTest.java

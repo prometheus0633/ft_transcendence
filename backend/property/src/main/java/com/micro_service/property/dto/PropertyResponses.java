@@ -37,7 +37,8 @@ public final class PropertyResponses {
                                PropertyStatus status, List<Image> images,
                                List<Availability> availability,
                                Instant createdAt, Instant updatedAt,
-                               BigDecimal ratingAverage, int reviewCount) {
+                               BigDecimal ratingAverage, int reviewCount,
+                               String moderationNote, Instant submittedAt, Instant moderatedAt) {
         public static PropertyView from(Property property) {
             return new PropertyView(property.getId(), property.getOwnerId(), property.getTitle(),
                     property.getDescription(), property.getAddress(), property.getPricePerNight(),
@@ -50,7 +51,9 @@ public final class PropertyResponses {
                             .toList(),
                     openRanges(property),
                     property.getCreatedAt(), property.getUpdatedAt(),
-                    property.getRatingAverage(), property.getReviewCount());
+                    property.getRatingAverage(), property.getReviewCount(),
+                    property.getModerationNote(), property.getSubmittedAt(),
+                    property.getModeratedAt());
         }
 
         /**
@@ -88,5 +91,8 @@ public final class PropertyResponses {
             open.sort(Comparator.comparing(Availability::availableFrom));
             return open;
         }
+    }
+
+    public record SearchPage(List<PropertyView> items, long total, int page, int size, int totalPages) {
     }
 }

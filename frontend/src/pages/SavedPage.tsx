@@ -6,6 +6,7 @@ import { useI18n } from '../i18n'
 import { listProperties } from '../services/propertyService'
 import type { AuthUser } from '../services/authService'
 import '../App.css'
+import Icon from '../components/Icon'
 
 type SavedPageProps = {
   user: AuthUser | null
@@ -27,6 +28,7 @@ function SavedPage({
   const { t } = useI18n()
   const { data, error, isLoading, reload } = useLiveResource(() => listProperties(), {
     fallbackError: t('saved.loadFailed'),
+    liveEvents: ['property.approved', 'property.rejected', 'property.unpublished'],
   })
   const properties = useMemo(() => data ?? [], [data])
 
@@ -84,7 +86,7 @@ function SavedPage({
           </div>
         ) : savedProperties.length === 0 ? (
           <div className="empty-state saved-empty">
-            <span aria-hidden="true">♡</span>
+            <span aria-hidden="true"><Icon name="heart" size={26} /></span>
             <h3>{t('saved.emptyTitle')}</h3>
             <p>{t('saved.emptyBody')}</p>
             <button

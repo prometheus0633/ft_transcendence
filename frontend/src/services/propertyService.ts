@@ -22,6 +22,13 @@ export type Property = {
   status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' | string
   images?: unknown[]
   availability?: unknown[]
+  /** Average guest score (1–5), null until the first review. */
+  ratingAverage?: number | string | null
+  reviewCount?: number
+  /** Admin's reason when a listing was declined or taken down. */
+  moderationNote?: string | null
+  submittedAt?: string | null
+  moderatedAt?: string | null
   createdAt?: string
   updatedAt?: string
   [key: string]: unknown
@@ -144,4 +151,39 @@ export function publishProperty(id: string | number) {
 
 export function unpublishProperty(id: string | number) {
   return changingCatalog(apiRequest<Property>(`/properties/${id}/unpublish`, { method: 'POST' }))
+}
+
+// ---- Advanced search (server-side filters, sorting, pagination) ----------
+
+export type SearchSort = 'newest' | 'price_asc' | 'price_desc' | 'rating' | 'guests'
+
+export type PropertySearchParams = {
+  q?: string
+  minPrice?: number
+  maxPrice?: number
+  guests?: number
+  checkIn?: string
+  checkOut?: string
+  availableOn?: string
+  sort: SearchSort
+  page: number
+  size: number
+}
+
+export type PropertySearchPage = {
+  items: Property[]
+  total: number
+  page: number
+  size: number
+  totalPages: number
+}
+
+export function searchProperties(params: PropertySearchParams) {
+  const query = new URLSearchParams()
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') query.set(key, String(value))
+  })
+  return apiRequest<PropertySearchPage>(`/properties/search?${query.toString()}`, {
+    redirectOnUnauthorized: false,
+  })
 }

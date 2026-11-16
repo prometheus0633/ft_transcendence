@@ -5,6 +5,9 @@ import LanguageSwitcher from '../i18n/LanguageSwitcher'
 import { useI18n } from '../i18n'
 import { getGoogleAuthorizationUrl, register, type AuthUser } from '../services/authService'
 import '../App.css'
+import AuthAside from '../components/AuthAside'
+import ThemeToggle from '../components/ThemeToggle'
+import { LogoMark } from '../components/Icon'
 
 type SignupPageProps = {
   onBackToLogin: () => void
@@ -48,10 +51,14 @@ function SignupPage({ onBackToLogin, onSignup }: SignupPageProps) {
 
   return (
     <main className="login-page">
-      <LanguageSwitcher className="language-switcher-auth" />
+      <div className="auth-controls">
+        <ThemeToggle variant="compact" />
+        <LanguageSwitcher />
+      </div>
+      <AuthAside />
       <section className="login-card" aria-labelledby="signup-title">
         <div className="brand-mark" aria-hidden="true">
-          ✦
+          <LogoMark size={40} />
         </div>
 
         <p className="eyebrow">{t('auth.getStarted')}</p>
