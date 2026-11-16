@@ -25,13 +25,30 @@ auth:
     issuer: ${AUTH_JWT_ISSUER:booking-auth}
     secret: ${AUTH_JWT_SECRET:dev-only-insecure-secret-change-me-32bytes-min}
 
+live-events:
+  base-url: ${LIVE_EVENTS_BASE_URL:http://localhost:8083}
+  secret: ${INTERNAL_EVENTS_SECRET:dev-internal-events-secret}
+
 property:
   service:
     base-url: ${PROPERTY_SERVICE_BASE_URL:http://localhost:8080/api}
     secret: ${PROPERTY_SERVICE_SECRET:dev-property-service-secret}
 
 management:
+  server:
+    # Container-internal listener for health and metrics. Do not publish it.
+    port: ${MANAGEMENT_PORT:9001}
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: booking
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

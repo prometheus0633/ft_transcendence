@@ -1,11 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { getLocale, useI18n } from '../i18n'
 import {
-  NOTIFICATIONS_UPDATED_EVENT,
-  readNotifications,
-  saveNotifications,
+  clearNotifications,
+  deleteNotification,
+  describeNotification,
+  getNotificationSnapshot,
+  markAllNotificationsRead,
+  markNotificationRead,
+  notificationTarget,
+  subscribeToNotifications,
   type Notification,
 } from '../services/notificationService'
+
+/** Asks the app router to open a path (handled in App.tsx). */
+export const NAVIGATE_EVENT = 'rent-navigate'
 
 function formatNotificationDate(value: string) {
   const date = new Date(value)
@@ -22,21 +30,14 @@ function NotificationIcon() {
   )
 }
 
-function NotificationBell() {
+function NotificationBell({ role }: { role?: string | null }) {
   const { t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
-  const [notifications, setNotifications] = useState<Notification[]>(readNotifications)
-  const unreadCount = notifications.filter((notification) => !notification.read).length
+  const { items, unreadCount, isLoading, error } = useSyncExternalStore(
+    subscribeToNotifications,
+    getNotificationSnapshot,
+  )
   const containerRef = useRef<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    function refreshNotifications() {
-      setNotifications(readNotifications())
-    }
-
-    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, refreshNotifications)
-    return () => window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, refreshNotifications)
-  }, [])
 
   // Close the panel on an outside click or Escape, like any other popover.
   useEffect(() => {
@@ -57,18 +58,13 @@ function NotificationBell() {
     }
   }, [isOpen])
 
-  function markAllAsRead() {
-    const updatedNotifications = notifications.map((notification) => ({
-      ...notification,
-      read: true,
-    }))
-    setNotifications(updatedNotifications)
-    saveNotifications(updatedNotifications)
-  }
-
-  function clearAll() {
-    setNotifications([])
-    saveNotifications([])
+  function open(notification: Notification) {
+    void markNotificationRead(notification.id)
+    const target = notificationTarget(notification, role)
+    if (target) {
+      setIsOpen(false)
+      window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: target }))
+    }
   }
 
   return (
@@ -82,7 +78,7 @@ function NotificationBell() {
             : t('notifications.aria')
         }
         aria-expanded={isOpen}
-        onClick={() => setIsOpen((open) => !open)}
+        onClick={() => setIsOpen((current) => !current)}
       >
         <NotificationIcon />
         {unreadCount > 0 && (
@@ -95,24 +91,42 @@ function NotificationBell() {
         <section className="notification-panel" aria-label={t('notifications.title')}>
           <div className="notification-panel-header">
             <strong>{t('notifications.title')}</strong>
-            {unreadCount > 0 ? (
-              <button className="notification-read-button" type="button" onClick={markAllAsRead}>
-                {t('notifications.markAllRead')}
-              </button>
-            ) : notifications.length > 0 ? (
-              <button className="notification-read-button" type="button" onClick={clearAll}>
-                {t('notifications.clearAll')}
-              </button>
-            ) : null}
+            <span className="notification-panel-actions">
+              {unreadCount > 0 && (
+                <button className="notification-read-button" type="button" onClick={() => void markAllNotificationsRead()}>
+                  {t('notifications.markAllRead')}
+                </button>
+              )}
+              {items.length > 0 && (
+                <button className="notification-read-button" type="button" onClick={() => void clearNotifications()}>
+                  {t('notifications.clearAll')}
+                </button>
+              )}
+            </span>
           </div>
-          {notifications.length === 0 ? (
+          {error ? (
+            <p className="notification-empty" role="alert">{error}</p>
+          ) : isLoading ? (
+            <p className="notification-empty">{t('common.loading')}</p>
+          ) : items.length === 0 ? (
             <p className="notification-empty">{t('notifications.empty')}</p>
           ) : (
             <ul className="notification-list">
-              {notifications.map((notification) => (
-                <li className={notification.read ? '' : 'unread'} key={notification.id}>
-                  <span>{notification.message}</span>
-                  <small>{formatNotificationDate(notification.createdAt)}</small>
+              {items.map((notification) => (
+                <li className={notification.read ? 'notification-item' : 'notification-item unread'} key={notification.id}>
+                  <button className="notification-open" type="button" onClick={() => open(notification)}>
+                    <span>{describeNotification(notification)}</span>
+                    <small>{formatNotificationDate(notification.createdAt)}</small>
+                  </button>
+                  <button
+                    className="notification-delete"
+                    type="button"
+                    aria-label={t('notify.delete')}
+                    title={t('notify.delete')}
+                    onClick={() => void deleteNotification(notification.id)}
+                  >
+                    ×
+                  </button>
                 </li>
               ))}
             </ul>

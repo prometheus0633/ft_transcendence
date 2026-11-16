@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../api/client'
 import { translate } from '../i18n'
+import { subscribeToInbox, getChatInboxSnapshot, subscribeToLiveEvents, type LiveEvent } from '../services/chatInbox'
 
 const MIN_REFRESH_GAP_MS = 5000
 
@@ -48,6 +49,58 @@ type LiveResourceOptions = {
   /** Background refresh period in milliseconds; 0 refreshes on focus only. */
   intervalMs?: number
   fallbackError?: string
+  /**
+   * WebSocket events that make this resource stale, by prefix ('booking.')
+   * or full name ('availability.changed'). A matching event reloads at once;
+   * the interval stays as a fallback while the socket is down.
+   */
+  liveEvents?: string[]
+  /** Extra filter on the event payload, e.g. only this property's events. */
+  liveFilter?: (event: LiveEvent) => boolean
+}
+
+/** Reloads on matching live events, and once after the socket reconnects. */
+export function useLiveEvents(
+  names: string[] | undefined,
+  onEvent: () => void,
+  filter?: (event: LiveEvent) => boolean,
+) {
+  const onEventRef = useRef(onEvent)
+  const filterRef = useRef(filter)
+  useEffect(() => {
+    onEventRef.current = onEvent
+    filterRef.current = filter
+  })
+  const key = (names ?? []).join('|')
+
+  useEffect(() => {
+    if (!key) return
+    const wanted = key.split('|')
+    let timer: ReturnType<typeof setTimeout> | null = null
+    // Bursts (accept + availability) collapse into one reload.
+    const schedule = () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => onEventRef.current(), 150)
+    }
+    const offEvents = subscribeToLiveEvents((event) => {
+      const matches = wanted.some((name) =>
+        name.endsWith('.') ? event.event.startsWith(name) : event.event === name,
+      )
+      if (matches && (!filterRef.current || filterRef.current(event))) schedule()
+    })
+    // Events sent while disconnected are lost: catch up when the socket is back.
+    let wasDropped = getChatInboxSnapshot().hasDropped
+    const offInbox = subscribeToInbox(() => {
+      const { hasDropped, connection } = getChatInboxSnapshot()
+      if (wasDropped && !hasDropped && connection === 'open') schedule()
+      wasDropped = hasDropped
+    })
+    return () => {
+      if (timer) clearTimeout(timer)
+      offEvents()
+      offInbox()
+    }
+  }, [key])
 }
 
 /**
@@ -56,7 +109,7 @@ type LiveResourceOptions = {
  * already on screen instead of replacing it with an error.
  */
 export function useLiveResource<T>(loader: () => Promise<T>, options: LiveResourceOptions = {}) {
-  const { intervalMs = 0, fallbackError = translate('errors.loadFailed') } = options
+  const { intervalMs = 0, fallbackError = translate('errors.loadFailed'), liveEvents, liveFilter } = options
   const [state, setState] = useState<ResourceState<T>>({ data: null, error: '', isLoading: true })
   const loaderRef = useRef(loader)
   const fallbackRef = useRef(fallbackError)
@@ -96,6 +149,7 @@ export function useLiveResource<T>(loader: () => Promise<T>, options: LiveResour
   }, [reload])
 
   useAutoRefresh(() => void reload(), intervalMs)
+  useLiveEvents(liveEvents, () => void reload(), liveFilter)
 
   const mutate = useCallback((update: (current: T) => T) => {
     setState((current) =>

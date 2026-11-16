@@ -15,6 +15,7 @@ import {
   getChatInboxSnapshot,
   recordSentMessage,
   refreshInbox,
+  sendTyping,
   setActiveConversation,
   subscribeToInbox,
   subscribeToMessages,
@@ -22,6 +23,7 @@ import {
 } from '../services/chatInbox'
 import { listProperties } from '../services/propertyService'
 import '../App.css'
+import Icon from '../components/Icon'
 
 type MessagesPageProps = {
   user: AuthUser | null
@@ -282,6 +284,11 @@ function MessagesPage({
   const displayedError = sendError || startError || inbox.error
   const activePeerName = activeConversation ? nameFor(activeConversation.peerId) : ''
   const activePropertyTitle = activeConversation ? titleFor(activeConversation.propertyId) : ''
+  const isPeerOnline = (peerId: string | null | undefined) =>
+    Boolean(peerId) && inbox.onlineUserIds.includes(String(peerId))
+  const isPeerTyping = (conversationId: string) => inbox.typingConversationIds.includes(conversationId)
+  const activePeerOnline = activeConversation ? isPeerOnline(activeConversation.peerId) : false
+  const activePeerTyping = activeConversation ? isPeerTyping(activeConversation.id) : false
   const connectionLabel =
     inbox.connection === 'open'
       ? t('messages.live')
@@ -316,7 +323,7 @@ function MessagesPage({
           <p className="history-empty">{t('messages.loadingConversations')}</p>
         ) : orderedConversations.length === 0 ? (
           <div className="empty-state messages-empty">
-            <span aria-hidden="true">✉</span>
+            <span aria-hidden="true"><Icon name="chat" size={26} /></span>
             <h3>{t('messages.emptyTitle')}</h3>
             <p>{t('messages.emptyBody')}</p>
             <button
@@ -350,7 +357,12 @@ function MessagesPage({
                         onSelectConversation(conversation.id)
                       }}
                     >
-                      <span className="avatar conversation-avatar">{initialsFor(name)}</span>
+                      <span className="avatar conversation-avatar presence-host">
+                        {initialsFor(name)}
+                        {isPeerOnline(conversation.peerId) && (
+                          <span className="presence-dot" aria-label={t('live.online')} />
+                        )}
+                      </span>
                       <span className="conversation-copy">
                         <span className="conversation-top">
                           <strong>{name}</strong>
@@ -360,7 +372,11 @@ function MessagesPage({
                           <span className="conversation-context">{propertyTitle}</span>
                         )}
                         <span className="conversation-snippet">
-                          {conversation.lastMessage || t('messages.startConversation')}
+                          {isPeerTyping(conversation.id) ? (
+                            <em className="typing-text">{t('live.typing')}</em>
+                          ) : (
+                            conversation.lastMessage || t('messages.startConversation')
+                          )}
                         </span>
                       </span>
                       {conversation.unreadCount > 0 && (
@@ -377,7 +393,7 @@ function MessagesPage({
             <div className="conversation-panel">
               {!activeConversation ? (
                 <div className="conversation-placeholder">
-                  <span aria-hidden="true">✉</span>
+                  <span aria-hidden="true"><Icon name="chat" size={30} /></span>
                   <p>
                     {conversationId
                       ? t('messages.pickAnother')
@@ -387,18 +403,22 @@ function MessagesPage({
               ) : (
                 <>
                   <header className="conversation-header">
-                    <span className="avatar conversation-avatar conversation-avatar-large">
+                    <span className="avatar conversation-avatar conversation-avatar-large presence-host">
                       {initialsFor(activePeerName)}
+                      {activePeerOnline && <span className="presence-dot" aria-hidden="true" />}
                     </span>
                     <div className="conversation-header-copy">
                       <strong>{activePeerName}</strong>
+                      <small className={activePeerOnline ? 'presence-label online' : 'presence-label'} aria-live="polite">
+                        {activePeerTyping ? t('live.typing') : activePeerOnline ? t('live.online') : t('live.offline')}
+                      </small>
                       {activePropertyTitle && activeConversation.propertyId ? (
                         <button
                           className="inline-button conversation-property-link"
                           type="button"
                           onClick={() => onOpenProperty(String(activeConversation.propertyId))}
                         >
-                          {activePropertyTitle} →
+                          {activePropertyTitle} {t('common.rangeArrow')}
                         </button>
                       ) : (
                         <span>
@@ -453,6 +473,11 @@ function MessagesPage({
                         )
                       })
                     )}
+                    {activePeerTyping && (
+                      <div className="typing-indicator" aria-label={t('live.typingAria', { name: activePeerName })}>
+                        <span /><span /><span />
+                      </div>
+                    )}
                     <div ref={threadEndRef} />
                   </div>
 
@@ -474,7 +499,10 @@ function MessagesPage({
                       maxLength={MAX_MESSAGE_LENGTH}
                       placeholder={t('messages.placeholder')}
                       disabled={Boolean(thread.error) && !isThreadLoading}
-                      onChange={(event) => setDraft(event.target.value)}
+                      onChange={(event) => {
+                        setDraft(event.target.value)
+                        if (activeConversation && event.target.value.trim()) sendTyping(activeConversation.id)
+                      }}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                           event.preventDefault()

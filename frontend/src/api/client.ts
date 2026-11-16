@@ -130,18 +130,24 @@ function fallbackMessage(status: number) {
 
 let refreshInFlight: Promise<string | null> | null = null
 
-async function requestNewAccessToken(): Promise<string | null> {
+/** A new token, or null; `noSession` means the browser holds no refresh cookie. */
+type RefreshOutcome = { token: string | null; noSession: boolean }
+
+async function requestNewAccessToken(): Promise<RefreshOutcome> {
   try {
     // The refresh token lives in an httpOnly cookie scoped to the auth paths.
     const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
       method: 'POST',
       credentials: 'same-origin',
     })
-    if (!response.ok) return null
+    // 204: there is no refresh cookie at all, so nothing to restore.
+    if (response.status === 204) return { token: null, noSession: true }
+    if (!response.ok) return { token: null, noSession: false }
     const body = (await readResponseBody(response)) as { accessToken?: unknown } | null
-    return typeof body?.accessToken === 'string' && body.accessToken ? body.accessToken : null
+    const token = typeof body?.accessToken === 'string' && body.accessToken ? body.accessToken : null
+    return { token, noSession: false }
   } catch {
-    return null
+    return { token: null, noSession: false }
   }
 }
 
@@ -153,13 +159,14 @@ async function requestNewAccessToken(): Promise<string | null> {
 export function refreshAccessToken(): Promise<string | null> {
   if (!refreshInFlight) {
     refreshInFlight = (async () => {
-      let token = await requestNewAccessToken()
-      if (!token) {
+      let outcome = await requestNewAccessToken()
+      if (!outcome.token && !outcome.noSession) {
         // Another tab may have rotated the cookie a moment ago; its new token
         // is already in the cookie jar, so one retry settles the race.
         await new Promise((resolve) => setTimeout(resolve, 350))
-        token = await requestNewAccessToken()
+        outcome = await requestNewAccessToken()
       }
+      const { token } = outcome
       if (token) saveAccessToken(token)
       return token
     })().finally(() => {

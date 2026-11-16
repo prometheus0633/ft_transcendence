@@ -11,7 +11,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import jakarta.persistence.LockModeType;
 
-public interface PropertyRepository extends JpaRepository<Property, UUID> {
+public interface PropertyRepository extends JpaRepository<Property, UUID>,
+        org.springframework.data.jpa.repository.JpaSpecificationExecutor<Property> {
     @EntityGraph(attributePaths = {"images", "availability", "bookingBlocks"})
     List<Property> findByStatusOrderByCreatedAtDesc(PropertyStatus status);
 
@@ -22,6 +23,12 @@ public interface PropertyRepository extends JpaRepository<Property, UUID> {
 
     @EntityGraph(attributePaths = {"images", "availability", "bookingBlocks"})
     Optional<Property> findWithImagesById(UUID id);
+
+    // Admin overview: everything except listings their hosts removed.
+    @EntityGraph(attributePaths = {"images", "availability", "bookingBlocks"})
+    List<Property> findAllByStatusNotOrderByCreatedAtDesc(PropertyStatus status);
+
+    long countByStatus(PropertyStatus status);
 
     // Used by the booking service to answer "which listings does this host own?".
     @Query("select p.id from Property p where p.ownerId = :ownerId and p.status <> :status")
