@@ -8,8 +8,6 @@ name: CI
 #   backend  - per service: Maven tests, package, Docker image
 #   ci       - single gate job that goes red if any of the above failed, so
 #              branch protection only needs to require this one check.
-#
-# backend/notification is skipped: it has a pom and a Dockerfile but no source.
 
 on:
   push:
