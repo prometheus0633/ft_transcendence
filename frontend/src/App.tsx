@@ -12,6 +12,7 @@ import MessagesPage from './pages/MessagesPage'
 import ProfilePage from './pages/ProfilePage'
 import PropertyPage from './pages/PropertyPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
+import ConfirmDeletionPage from './pages/ConfirmDeletionPage'
 import SavedPage from './pages/SavedPage'
 import ForgotPasswordPage from './pages/forgot_password.tsx'
 import LoginPage from './pages/loging.tsx'
@@ -55,6 +56,7 @@ const sectionPaths: Record<ShellSection, string> = {
 
 const GOOGLE_CALLBACK_PATH = '/auth/callback'
 const RESET_PASSWORD_PATH = '/reset-password'
+const CONFIRM_DELETION_PATH = '/confirm-deletion'
 const authPaths = ['/register', '/forgot-password', GOOGLE_CALLBACK_PATH]
 
 function readRoute(): Route {
@@ -97,7 +99,8 @@ function App() {
     () =>
       !getAccessToken() &&
       window.location.pathname !== GOOGLE_CALLBACK_PATH &&
-      window.location.pathname !== RESET_PASSWORD_PATH,
+      window.location.pathname !== RESET_PASSWORD_PATH &&
+      window.location.pathname !== CONFIRM_DELETION_PATH,
   )
   const [googleAuthError, setGoogleAuthError] = useState('')
   const [messagesError, setMessagesError] = useState('')
@@ -170,7 +173,7 @@ function App() {
     }
 
     const { pathname } = window.location
-    if (pathname === GOOGLE_CALLBACK_PATH || pathname === RESET_PASSWORD_PATH) {
+    if (pathname === GOOGLE_CALLBACK_PATH || pathname === RESET_PASSWORD_PATH || pathname === CONFIRM_DELETION_PATH) {
       return
     }
 
@@ -370,6 +373,17 @@ function App() {
           token={new URLSearchParams(route.search).get('token') ?? ''}
           onDone={() => go('/', { replace: true })}
           onRequestNewLink={() => go('/forgot-password', { replace: true })}
+        />
+      )
+    }
+
+    if (route.pathname === CONFIRM_DELETION_PATH) {
+      return (
+        <ConfirmDeletionPage
+          token={new URLSearchParams(route.search).get('token') ?? ''}
+          // The account no longer exists: drop the local session too.
+          onDeleted={() => void handleLogout()}
+          onCancel={() => go('/', { replace: true })}
         />
       )
     }

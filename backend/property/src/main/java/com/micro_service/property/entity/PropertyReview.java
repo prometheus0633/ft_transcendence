@@ -56,6 +56,15 @@ public class PropertyReview {
         this.comment = comment;
     }
 
+    /**
+     * GDPR erasure: the rating keeps counting towards the listing's average,
+     * but nothing identifies the author any more.
+     */
+    public void anonymize(String placeholderName) {
+        this.guestName = placeholderName;
+        this.comment = null;
+    }
+
     @jakarta.persistence.PrePersist
     void onCreate() {
         createdAt = Instant.now();

@@ -105,3 +105,11 @@ management:
 live-events:
   base-url: ${LIVE_EVENTS_BASE_URL:http://localhost:8083}
   secret: ${INTERNAL_EVENTS_SECRET:dev-internal-events-secret}
+
+# GDPR: the other services' internal export/erase endpoints, and the page the
+# deletion email links to.
+gdpr:
+  booking-url: ${BOOKING_SERVICE_BASE_URL:http://localhost:8082}
+  property-url: ${PROPERTY_SERVICE_BASE_URL:http://localhost:8080/api}
+  chat-url: ${LIVE_EVENTS_BASE_URL:http://localhost:8083}
+  deletion-confirm-url: ${AUTH_ACCOUNT_DELETION_URL:https://localhost:4430/confirm-deletion}

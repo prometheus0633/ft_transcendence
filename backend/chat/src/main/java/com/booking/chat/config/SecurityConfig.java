@@ -33,6 +33,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/ws/chat", "/api/ws/chat").permitAll()
                         // Service-to-service events: authenticated by X-Service-Secret in the controller.
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/internal/events").permitAll()
+                        // GDPR export/erasure for the auth service; checked by X-Service-Secret.
+                        .requestMatchers("/internal/gdpr/**").permitAll()
                         .anyRequest().authenticated())
                 // Answer 401 (not the 403 default) so the SPA clears an expired
                 // session and returns the user to sign-in instead of showing

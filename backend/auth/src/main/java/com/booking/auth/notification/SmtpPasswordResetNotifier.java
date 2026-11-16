@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @ConditionalOnProperty(name = "auth.smtp.provider", havingValue = "smtp")
-public class SmtpPasswordResetNotifier implements PasswordResetNotifier {
+public class SmtpPasswordResetNotifier implements PasswordResetNotifier, MailTransport {
     private final JavaMailSender mailSender;
     private final SmtpProperties smtp;
 
@@ -29,11 +29,16 @@ public class SmtpPasswordResetNotifier implements PasswordResetNotifier {
 
     @Override
     public void send(User user, String rawToken) {
+        send(user.getEmail(), PasswordResetEmail.SUBJECT, PasswordResetEmail.body(smtp.resetUrlBase(), rawToken));
+    }
+
+    @Override
+    public void send(String to, String subject, String body) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(smtp.from());
-        message.setTo(user.getEmail());
-        message.setSubject(PasswordResetEmail.SUBJECT);
-        message.setText(PasswordResetEmail.body(smtp.resetUrlBase(), rawToken));
+        message.setTo(to);
+        message.setSubject(subject);
+        message.setText(body);
         mailSender.send(message);
     }
 }

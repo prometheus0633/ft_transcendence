@@ -26,13 +26,16 @@ public class InternalEventController {
 
     private final ChatWebSocketHandler sockets;
     private final com.booking.chat.notification.NotificationService notifications;
+    private final com.booking.chat.notification.AuthDirectoryClient directory;
     private final byte[] secret;
 
     public InternalEventController(ChatWebSocketHandler sockets,
                                    com.booking.chat.notification.NotificationService notifications,
+                                   com.booking.chat.notification.AuthDirectoryClient directory,
                                    @Value("${chat.internal-events-secret}") String secret) {
         this.sockets = sockets;
         this.notifications = notifications;
+        this.directory = directory;
         this.secret = secret.getBytes(StandardCharsets.UTF_8);
     }
 
@@ -48,6 +51,8 @@ public class InternalEventController {
         if (body == null || body.event() == null || !body.event().matches("[a-z]+\\.[a-z_]+")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "event must look like 'booking.created'");
         }
+        // Who holds which role may have just changed: never notify from a stale list.
+        if (body.event().startsWith("user.")) directory.invalidate();
         int reached = sockets.pushEvent(body.event(), body.data(), body.userIds(), body.roles(), body.everyone());
         // Targeted events (users and/or roles) also become stored notifications;
         // "everyone" alone (catalogue refreshes) is live-only.
