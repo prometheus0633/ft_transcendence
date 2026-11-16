@@ -40,6 +40,11 @@ public class AuthDirectoryClient {
         this.secret = secret;
     }
 
+    /** Account changes (registrations, role changes, deletions) make the cache stale. */
+    public void invalidate() {
+        cache.clear();
+    }
+
     public List<UUID> idsWithRoles(Collection<String> roles) {
         if (roles == null || roles.isEmpty()) return List.of();
         String key = String.join(",", roles.stream().map(String::toUpperCase).sorted().toList());

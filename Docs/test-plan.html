@@ -245,8 +245,8 @@ footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line);
   <dl class="facts">
     <div class="fact"><dt>Entry point</dt><dd>https://localhost:4430</dd></div>
     <div class="fact"><dt>Manual checks</dt><dd id="fact-manual">—</dd></div>
-    <div class="fact"><dt>Automated checks</dt><dd>149</dd></div>
-    <div class="fact"><dt>Modules claimed</dt><dd>19 points</dd></div>
+    <div class="fact"><dt>Automated checks</dt><dd>193</dd></div>
+    <div class="fact"><dt>Modules built</dt><dd>20 points</dd></div>
   </dl>
 </header>
 
@@ -635,6 +635,51 @@ docker compose ps</code></pre>
   </ol>
 </section>
 
+<!-- ===================== 07b GDPR ===================== -->
+<section class="block" data-role="traveller" id="s-gdpr">
+  <div class="block-head">
+    <span class="block-num">07b</span>
+    <h2>Your data: GDPR export and deletion</h2>
+    <span class="block-count"></span>
+  </div>
+  <p class="block-note">
+    <i>Module: GDPR compliance.</i> Everything lives in <b>Profile → Privacy and your data</b>.
+    Use an account with a real mailbox: the confirmation emails are part of the module.
+  </p>
+  <ol class="checks">
+    <li class="check"><input type="checkbox" id="c-07b-1"><label class="body" for="c-07b-1">
+      <span class="id">07b.1</span><span class="do">Press <b>Prepare my data</b> with an account that has bookings, messages and a listing.</span>
+      <span class="expect">a count of each kind of record: listings, reviews, bookings, conversations, messages sent, notifications.</span></label></li>
+    <li class="check"><input type="checkbox" id="c-07b-2"><label class="body" for="c-07b-2">
+      <span class="id">07b.2</span><span class="do">Download the readable copy and open it.</span>
+      <span class="expect">a self-contained page with your account and one table per kind of data.</span></label></li>
+    <li class="check"><input type="checkbox" id="c-07b-3"><label class="body" for="c-07b-3">
+      <span class="id">07b.3</span><span class="do">Download the JSON copy and search it for the other person's messages and for anything that looks like a password.</span>
+      <span class="expect">only your own messages, and no password or hash anywhere.</span></label></li>
+    <li class="check"><input type="checkbox" id="c-07b-4"><label class="body" for="c-07b-4">
+      <span class="id">07b.4</span><span class="do">Check your inbox.</span>
+      <span class="expect">an email saying your data was exported, with the time.</span></label></li>
+    <li class="check"><input type="checkbox" id="c-07b-5"><label class="body" for="c-07b-5">
+      <span class="id">07b.5</span><span class="do">As a host with an upcoming guest, try to delete your account.</span>
+      <span class="expect">refused, explaining that guests have upcoming stays. Deleting would strand them.</span></label></li>
+    <li class="check"><input type="checkbox" id="c-07b-6"><label class="body" for="c-07b-6">
+      <span class="id">07b.6</span><span class="do">As a traveller, press <b>Delete my account</b>, type <code>DELETE</code> and send.</span>
+      <span class="expect">“We sent a confirmation link to a•••@…”. Nothing is deleted yet: you can still sign in.</span></label></li>
+    <li class="check"><input type="checkbox" id="c-07b-7"><label class="body" for="c-07b-7">
+      <span class="id">07b.7</span><span class="do">Open the link from the email and confirm.</span>
+      <span class="expect">“Your account is deleted”, then a final confirmation email.</span></label></li>
+    <li class="check"><input type="checkbox" id="c-07b-8"><label class="body" for="c-07b-8">
+      <span class="id">07b.8</span><span class="do">Check what happened everywhere: sign in, the host's reservations, the stay's calendar, the conversation as the other person.</span>
+      <span class="expect">sign-in fails; the upcoming booking is cancelled and the host told; the nights are free; your messages are gone while theirs remain.</span></label></li>
+    <li class="check"><input type="checkbox" id="c-07b-9"><label class="body" for="c-07b-9">
+      <span class="id">07b.9</span><span class="do">Open the same link again.</span>
+      <span class="expect">refused: links are single use and expire after 30 minutes.</span></label></li>
+    <li class="check"><input type="checkbox" id="c-07b-10"><label class="body" for="c-07b-10">
+      <span class="id">07b.10</span><span class="do">As the only administrator, try to delete your own account.</span>
+      <span class="expect">refused until someone else is an administrator.</span></label></li>
+  </ol>
+</section>
+
 <!-- ===================== 08 I18N ===================== -->
 <section class="block" data-role="visitor" id="s-i18n">
   <div class="block-head">
@@ -773,7 +818,7 @@ docker compose ps</code></pre>
     <span class="block-count"></span>
   </div>
   <p class="block-note">
-    77 unit tests and 72 integration checks. The unit tests need nothing running; the
+    87 unit tests and 106 integration checks. The unit tests need nothing running; the
     integration suites drive the live stack through the gateway with real WebSocket clients.
   </p>
 
@@ -781,12 +826,13 @@ docker compose ps</code></pre>
     <table>
       <thead><tr><th>Suite</th><th>Tests</th><th>Covers</th></tr></thead>
       <tbody>
-        <tr><td><code>auth</code> unit</td><td class="num">47</td><td>JWT issuing and parsing, refresh-token rotation and hashing, cookie flags, login rate limiting, admin seeding, user administration rules</td></tr>
-        <tr><td><code>chat</code> unit</td><td class="num">30</td><td>WebSocket sessions, presence, typing relay, heartbeat, event fan-out, notification storage and grouping, ticket handshake, access control</td></tr>
+        <tr><td><code>auth</code> unit</td><td class="num">56</td><td>JWT issuing and parsing, refresh-token rotation and hashing, cookie flags, login rate limiting, admin seeding, user administration rules, GDPR export and erasure rules</td></tr>
+        <tr><td><code>chat</code> unit</td><td class="num">31</td><td>WebSocket sessions, presence, typing relay, heartbeat, event fan-out, notification storage and grouping, ticket handshake, access control</td></tr>
         <tr><td><code>booking</code> unit</td><td class="num">0</td><td><span class="pill none">no tests</span> see the gaps below</td></tr>
         <tr><td><code>property</code> unit</td><td class="num">0</td><td><span class="pill none">no tests</span> see the gaps below</td></tr>
         <tr><td><code>realtime.test.mjs</code></td><td class="num">19</td><td>Heartbeat, presence, typing, live booking and listing events, and that private events never reach unrelated users</td></tr>
         <tr><td><code>modules.test.mjs</code></td><td class="num">53</td><td>Permissions and their refusals, notifications end to end, and every search filter, sort and page</td></tr>
+        <tr><td><code>gdpr.test.mjs</code></td><td class="num">34</td><td>Export contents and privacy, the deletion guard rails, and email-confirmed erasure reaching every service</td></tr>
         <tr><td>Frontend</td><td class="num">—</td><td><span class="pill na">types + lint</span> TypeScript and ESLint only; no component tests</td></tr>
       </tbody>
     </table>
@@ -796,7 +842,7 @@ docker compose ps</code></pre>
     <li class="check"><input type="checkbox" id="c-11-1"><label class="body" for="c-11-1">
       <span class="id">11.1</span><span class="do">Run the backend unit tests:
       <code>cd backend/auth &amp;&amp; mvn test</code> then the same in <code>backend/chat</code>.</span>
-      <span class="expect">47 and 30 tests, no failures.</span></label></li>
+      <span class="expect">56 and 31 tests, no failures.</span></label></li>
     <li class="check"><input type="checkbox" id="c-11-2"><label class="body" for="c-11-2">
       <span class="id">11.2</span><span class="do">Check the frontend:
       <code>cd frontend &amp;&amp; npx tsc -b --noEmit &amp;&amp; npx eslint src &amp;&amp; npm run build</code></span>
@@ -804,7 +850,7 @@ docker compose ps</code></pre>
     <li class="check"><input type="checkbox" id="c-11-3"><label class="body" for="c-11-3">
       <span class="id">11.3</span><span class="do">With the stack running, run the integration suites:
       <code>cd tests/integration &amp;&amp; npm install &amp;&amp; npm test</code></span>
-      <span class="expect">72 PASS lines and no FAIL. A full run takes about a minute, because the suites back off around the login rate limit.</span></label></li>
+      <span class="expect">106 PASS lines and no FAIL. A full run takes a few minutes, because the suites back off around the login rate limit.</span></label></li>
     <li class="check"><input type="checkbox" id="c-11-4"><label class="body" for="c-11-4">
       <span class="id">11.4</span><span class="do">Open the Actions tab on GitHub for the latest push.</span>
       <span class="expect">the <b>CI</b> check is green: frontend lint, typecheck, build and image, plus tests, package and image for each of the four services.</span></label></li>
@@ -825,12 +871,13 @@ docker compose ps</code></pre>
 <section class="block" data-role="setup" id="s-modules">
   <div class="block-head">
     <span class="block-num">12</span>
-    <h2>Modules to demonstrate — 19 points</h2>
+    <h2>Modules to demonstrate: 20 points built, 19 counted</h2>
     <span class="block-count"></span>
   </div>
   <p class="block-note">
-    14 are required and 5 extra count as the bonus, which is capped at 5. Each row names the
-    quickest convincing demonstration.
+    14 are required and the bonus is capped at 5, so 19 count. The 20th point is a safety
+    margin: if one minor module is rejected, you still reach 19. Each row names the quickest
+    convincing demonstration.
   </p>
   <div class="table-wrap">
     <table>
@@ -849,6 +896,7 @@ docker compose ps</code></pre>
         <tr><td>Health checks, status page, backups</td><td class="num">1</td><td>Checks 10.2, 10.13, 10.14</td></tr>
         <tr><td>Notification system</td><td class="num">1</td><td>Section 07, especially 07.2 and 07.7</td></tr>
         <tr><td>Advanced search</td><td class="num">1</td><td>Section 02, especially 02.2, 02.8 and 02.9</td></tr>
+        <tr><td>GDPR compliance</td><td class="num">1</td><td>Section 07b, especially 07b.3, 07b.7 and 07b.8</td></tr>
       </tbody>
     </table>
   </div>
@@ -857,7 +905,7 @@ docker compose ps</code></pre>
       <span class="id">12.1</span><span class="do">Rehearse each module demonstration once, out loud, before the evaluation.</span>
       <span class="expect">every team member can explain and defend any module, not only their own.</span></label></li>
     <li class="check"><input type="checkbox" id="c-12-2"><label class="body" for="c-12-2">
-      <span class="id">12.2</span><span class="do">Confirm the README lists all 13 modules with their points, who built each, and how.</span>
+      <span class="id">12.2</span><span class="do">Confirm the README lists all 14 modules with their points, who built each, and how.</span>
       <span class="expect">the README's list matches this table exactly.</span></label></li>
   </ol>
 </section>

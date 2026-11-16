@@ -32,6 +32,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         // Served only on the unpublished management port (9001) for Prometheus.
                         .requestMatchers("/actuator/prometheus").permitAll()
+                        // GDPR export/erasure for the auth service; checked by X-Service-Secret.
+                        .requestMatchers("/internal/gdpr/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/bookings/**")
                         .authenticated()

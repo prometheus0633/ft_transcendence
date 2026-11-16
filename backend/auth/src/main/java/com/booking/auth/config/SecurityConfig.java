@@ -62,6 +62,7 @@ public class SecurityConfig {
                                 "/api/auth/logout",
                                 "/api/auth/recovery",
                                 "/api/auth/reset-password",
+                                "/api/auth/account-deletion/confirm",
                                 "/api/auth/google/**").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/auth/google/authorize",

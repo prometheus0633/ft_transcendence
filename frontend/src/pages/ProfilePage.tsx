@@ -9,6 +9,7 @@ import { listProperties } from '../services/propertyService'
 import { showToast } from '../services/toastService'
 import { formatDate } from '../utils/property'
 import { getDisplayName, getInitials } from '../utils/user'
+import PrivacyDataCard from '../components/PrivacyDataCard'
 import '../App.css'
 import Icon from '../components/Icon'
 
@@ -287,6 +288,8 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
             </button>
           )}
         </section>
+
+        <PrivacyDataCard />
 
         <section className="hosting-card" aria-labelledby="hosting-title">
           <div>

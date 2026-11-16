@@ -11,6 +11,8 @@ public interface PropertyReviewRepository extends JpaRepository<PropertyReview, 
 
     boolean existsByBookingId(UUID bookingId);
 
+    List<PropertyReview> findByGuestIdOrderByCreatedAtDesc(UUID guestId);
+
     long countByPropertyId(UUID propertyId);
 
     @Query("select avg(r.rating) from PropertyReview r where r.propertyId = :propertyId")
