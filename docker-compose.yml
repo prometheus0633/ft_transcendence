@@ -64,6 +64,9 @@ services:
       MANAGEMENT_PORT: 9001
       # Account notifications go through the chat real-time gateway.
       LIVE_EVENTS_BASE_URL: http://chat:8083
+      # GDPR export/erasure fans out to the other services' internal endpoints.
+      BOOKING_SERVICE_BASE_URL: http://booking:8082
+      PROPERTY_SERVICE_BASE_URL: http://property:8080/api
       INTERNAL_EVENTS_SECRET: ${INTERNAL_EVENTS_SECRET:-dev-internal-events-secret}
       # Platform administrator, created or updated at startup.
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}

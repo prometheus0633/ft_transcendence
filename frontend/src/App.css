@@ -8823,3 +8823,123 @@ div.admin-stat {
   width: 100%;
   min-width: 0;
 }
+
+/* --- Privacy and your data (GDPR) -------------------------------------- */
+
+.privacy-card {
+  align-items: stretch;
+  background: var(--surface);
+}
+
+.privacy-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.privacy-block {
+  display: grid;
+  gap: 10px;
+  margin-block-start: 18px;
+  padding-block-start: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.privacy-block h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.privacy-block p {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.privacy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.privacy-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.privacy-summary li {
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--paper-2);
+  font-size: 13px;
+}
+
+.privacy-summary strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.privacy-note {
+  font-size: 12.5px !important;
+}
+
+.privacy-consequences {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 20px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.privacy-confirm {
+  display: grid;
+  gap: 8px;
+  max-width: 360px;
+}
+
+.privacy-confirm label {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.privacy-confirm input {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+  letter-spacing: .08em;
+}
+
+.privacy-confirm input:focus-visible {
+  outline: 2px solid var(--danger-text);
+  outline-offset: 1px;
+}
+
+/* The irreversible action on the confirmation page. */
+.login-card .danger-solid {
+  background: var(--danger-text);
+  border-color: var(--danger-text);
+  color: #fff;
+}
+
+.login-card .danger-solid:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+
+@media (max-width: 700px) {
+  .privacy-card {
+    padding: 22px 18px;
+  }
+}
