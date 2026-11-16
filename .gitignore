@@ -28,7 +28,7 @@ backups/*
 .vscode/
 *.iml
 .freebuff/
-.claude/settings.local.json
+.claude/
 
 # Temporary dev helpers
 frontend/public/__*

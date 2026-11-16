@@ -6,19 +6,25 @@ COMPOSE = docker compose
 
 all: up
 
-up:
+# First run on a fresh clone: create .env from the template so compose can
+# start. Edit .env afterwards to set real secrets (Google OAuth, SMTP, admin).
+.env:
+	cp .env.example .env
+	@echo "Created .env from .env.example - edit it to set real secrets."
+
+up: .env
 	$(COMPOSE) up -d
 
 down:
 	$(COMPOSE) down
 
-build:
+build: .env
 	$(COMPOSE) build
 
 rebuild:
 	$(COMPOSE) build --no-cache
 
-restart:
+restart: .env
 	$(COMPOSE) down
 	$(COMPOSE) up -d
 
@@ -35,7 +41,7 @@ backup:
 status:
 	curl -ks https://localhost:4430/status/api/status
 
-up-d:
+up-d: .env
 	$(COMPOSE) up -d --build
 
 down-v:
