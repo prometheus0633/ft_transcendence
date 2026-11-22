@@ -1,4 +1,4 @@
-*This project has been created as part of the 42 curriculum by TODO_login1, TODO_login2, TODO_login3, TODO_login4, TODO_login5.*
+*This project has been created as part of the 42 curriculum by obouchou, hamel-yo, ayhakimi, soer-ret, zaakrab.*
 
 # ft_transcendence — Rent Right
 
@@ -166,47 +166,71 @@ Migrations: `backend/<service>/src/main/resources/db/migration/`.
 
 ## Modules
 
-Major modules are worth 2 points and minor modules 1 point. TODO: fill in the
-Members column, and check each module's exact name and requirements against the
-subject.
+Major modules are worth 2 points and minor modules 1 point.
 
 | Module | Type | Points | Where / why | Members |
 | --- | --- | --- | --- | --- |
-| Use a framework for both frontend and backend | Major | 2 | React (frontend) and Spring Boot (backend) | TODO |
-| Real-time features with WebSockets | Major | 2 | Live chat, typing/read state and live notifications (`backend/chat`, ticket-based WS auth) | TODO |
-| Advanced permissions system | Major | 2 | Guest / host / moderator / admin roles, admin user management, role-specific views and API rules | TODO |
-| Backend as microservices | Major | 2 | `auth`, `property`, `booking`, `chat`, each with its own database tables, talking over REST, gRPC and internal events | TODO |
-| Log management with ELK | Major | 2 | Elasticsearch, Logstash, Kibana with retention and snapshots (`infrastructure/elk`) | TODO |
-| Use an ORM | Minor | 1 | Spring Data JPA / Hibernate in every service | TODO |
-| Notification system | Minor | 1 | Booking, listing and moderation events produce stored and pushed notifications | TODO |
-| Advanced search | Minor | 1 | `GET /properties/search`: text, price range, guests and dates filters, sorting and pagination | TODO |
-| File upload and management | Minor | 1 | Listing photos: upload with preview, limits and delete | TODO |
-| Multiple languages | Minor | 1 | English, French, Arabic (`frontend/src/i18n`) | TODO |
-| Right-to-left languages | Minor | 1 | Arabic switches the whole layout to RTL | TODO |
-| Remote authentication (OAuth 2.0) | Minor | 1 | Google sign-in | TODO |
-| Monitoring with Prometheus and Grafana | Minor | 1 | Metrics from every service, dashboards and alerts (`infrastructure/monitoring`) | TODO |
-| Health checks, status page and backups | Minor | 1 | Docker healthchecks, `/status/`, scheduled backups and restore script | TODO |
-| GDPR compliance | Minor | 1 | Data export, account deletion confirmed by email, across all services | TODO |
+| Use a framework for both frontend and backend | Major | 2 | React (frontend) and Spring Boot (backend) | obouchou, soer-ret, hamel-yo |
+| Real-time features with WebSockets | Major | 2 | Live chat, typing/read state and live notifications (`backend/chat`, ticket-based WS auth) | obouchou |
+| Advanced permissions system | Major | 2 | Guest / host / moderator / admin roles, admin user management, role-specific views and API rules | obouchou, zaakrab |
+| Backend as microservices | Major | 2 | `auth`, `property`, `booking`, `chat`, each with its own database tables, talking over REST, gRPC and internal events | obouchou, hamel-yo, zaakrab |
+| Log management with ELK | Major | 2 | Elasticsearch, Logstash, Kibana with retention and snapshots (`infrastructure/elk`) | ayhakimi |
+| Use an ORM | Minor | 1 | Spring Data JPA / Hibernate in every service | zaakrab, hamel-yo, obouchou |
+| Notification system | Minor | 1 | Booking, listing and moderation events produce stored and pushed notifications | obouchou |
+| Advanced search | Minor | 1 | `GET /properties/search`: text, price range, guests and dates filters, sorting and pagination | obouchou, hamel-yo |
+| File upload and management | Minor | 1 | Listing photos: upload with preview, limits and delete | obouchou |
+| Multiple languages | Minor | 1 | English, French, Arabic (`frontend/src/i18n`) | obouchou, soer-ret |
+| Right-to-left languages | Minor | 1 | Arabic switches the whole layout to RTL | obouchou, soer-ret |
+| Remote authentication (OAuth 2.0) | Minor | 1 | Google sign-in | obouchou |
+| Monitoring with Prometheus and Grafana | Minor | 1 | Metrics from every service, dashboards and alerts (`infrastructure/monitoring`) | ayhakimi, zaakrab |
+| Health checks, status page and backups | Minor | 1 | Docker healthchecks, `/status/`, scheduled backups and restore script | soer-ret, zaakrab, obouchou |
+| GDPR compliance | Minor | 1 | Data export, account deletion confirmed by email, across all services | obouchou |
 | **Total** | | **20** | 14 required, the rest counts as bonus | |
+
 
 ## Team information
 
 | Login | Role(s) | Responsibilities |
 | --- | --- | --- |
-| TODO_login1 | TODO (Product Owner / Project Manager / Tech Lead / Developer) | TODO |
-| TODO_login2 | TODO | TODO |
-| TODO_login3 | TODO | TODO |
-| TODO_login4 | TODO | TODO |
-| TODO_login5 | TODO | TODO |
+| obouchou | Product Owner, Architect (Tech Lead) | Product vision and priorities, overall architecture (microservices, gateway, Docker setup), most of the backend services and the frontend integration |
+| hamel-yo | Project Manager, Developer | Planning and follow-up of tasks between meetings, property and booking services |
+| ayhakimi | Developer | DevOps: ELK stack (logs, dashboards, retention), Prometheus alerts and Grafana dashboards |
+| soer-ret | Developer | Frontend screens and UI, status page and backups |
+| zaakrab | Developer | Database design and Flyway migrations for every service, monitoring and status page |
 
 ## Project management
 
-TODO — how you split the work, how often you met, which tools you used
-(for example GitHub issues and pull requests, Discord).
+- **Split by feature.** Each member owned features end to end and touched
+  several layers (frontend, backend, database, DevOps) instead of staying in one.
+- **Meetings twice a week.** At each meeting the team reviewed progress, made
+  the technical decisions, and set the tasks that had to be done before the
+  next meeting.
+- **Written design docs.** Each member wrote a document for their part: its
+  architecture and what they needed from the others (API contracts, database
+  tables, environment variables). Follow-up reports listed what had to be fixed.
+- **Git workflow.** One branch per feature (`feat/backend-auth`,
+  `feat/frontend`, `feat/devops`, …) merged into `main`, with GitHub Actions
+  running the lint, build and tests.
 
 ## Individual contributions
 
-TODO — what each member built, and the problems they ran into and solved.
+- **obouchou**: initial project structure, `docker-compose.yml`, Makefile and
+  the Nginx HTTPS gateway; the auth service (JWT, refresh tokens, Google
+  OAuth 2.0, password reset); the chat service (WebSockets, notifications,
+  gRPC call to auth); GDPR data export and account deletion across services;
+  most of the React integration, roles/permissions and i18n (EN/FR/AR, RTL).
+- **hamel-yo**: the property service and its tests (listings, images, search)
+  and the first version of the booking service; merged the booking,
+  property and auth services together.
+- **ayhakimi**: the ELK stack (Elasticsearch, Logstash, Kibana with security,
+  ILM and snapshot policies, auth service dashboards and automatic Kibana
+  dashboard import), Prometheus alert rules and the infrastructure dashboard.
+- **soer-ret**: frontend screens and UI work (layout, icons, booking
+  messages), plus parts of the status page and the backup setup.
+- **zaakrab**: database schema and Flyway migrations for auth, booking and
+  chat (roles, cross-service alignment, documented in
+  `backend/auth/src/main/resources/db/migration/DOC.md`), plus monitoring and
+  status page work.
 
 ## Resources
 
@@ -216,10 +240,10 @@ TODO — what each member built, and the problems they ran into and solved.
 - [PostgreSQL documentation](https://www.postgresql.org/docs/)
 - [Prometheus](https://prometheus.io/docs/) and [Grafana](https://grafana.com/docs/) documentation
 - [Elastic stack documentation](https://www.elastic.co/docs)
-- TODO — add the articles and tutorials you used
 
 ### Use of AI
 
-TODO — describe honestly which tasks AI tools were used for (for example
-code review, debugging, CI setup, writing tests or documentation) and which
-parts of the project.
+AI tools were used to explain concepts and documentation, to help write and
+run tests, to understand and fix errors, and to review code. Every piece of
+code was read, understood and tested by the team member responsible for that
+part.
