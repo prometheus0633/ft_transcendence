@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useSlidingIndicator } from '../hooks/useSlidingIndicator'
 import LanguageSwitcher from '../i18n/LanguageSwitcher'
 import { useI18n } from '../i18n'
@@ -32,7 +32,7 @@ const primaryNav: Array<{ section: ShellSection; icon: IconName; labelKey: strin
 ]
 
 function AppShell({ active, user, savedCount, onNavigate, onLogout, children }: AppShellProps) {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
   const displayName = getDisplayName(user)
   const initials = getInitials(user)
   const { unreadTotal, hasDropped, connection } = useSyncExternalStore(subscribeToInbox, getChatInboxSnapshot)
@@ -46,6 +46,12 @@ function AppShell({ active, user, savedCount, onNavigate, onLogout, children }: 
         : primaryNav
   const navRef = useSlidingIndicator<HTMLElement>(active)
   const [showBackToTop, setShowBackToTop] = useState(false)
+  const mobileNavRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const current = mobileNavRef.current?.querySelector('.mobile-nav-item.active')
+    current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [active, language])
 
   useEffect(() => {
     const onScroll = () => setShowBackToTop(window.scrollY > 600)
@@ -131,7 +137,7 @@ function AppShell({ active, user, savedCount, onNavigate, onLogout, children }: 
         </div>
       </aside>
 
-      <nav className="app-mobile-nav" aria-label={t('nav.main')}>
+      <nav className="app-mobile-nav" ref={mobileNavRef} aria-label={t('nav.main')}>
         {navItems.map((item) => (
           <button
             className={active === item.section ? 'mobile-nav-item active' : 'mobile-nav-item'}

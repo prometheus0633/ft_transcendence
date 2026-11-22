@@ -8794,3 +8794,40 @@ div.admin-stat {
     padding: 22px 18px;
   }
 }
+
+/* Phone header: the tab bar ends where the bell begins, so tabs scroll
+   inside their own area instead of sliding under the bell. The bell gets a
+   matching slot at the end of the bar. */
+@media (max-width: 700px) {
+  .app-mobile-nav {
+    box-sizing: border-box;
+    height: 58px;
+    inset-inline-end: 58px;
+    padding-inline: 12px;
+    scroll-padding-inline: 12px;
+  }
+
+  .notification-center {
+    box-sizing: border-box;
+    top: 0;
+    inset-inline-end: 0;
+    width: 58px;
+    height: 58px;
+    display: grid;
+    place-items: center;
+    border-bottom: 1px solid var(--line);
+    border-inline-start: 1px solid var(--line);
+    background: var(--glass);
+    backdrop-filter: blur(10px);
+  }
+
+  .notification-button {
+    width: 40px;
+    height: 40px;
+  }
+
+  .notification-panel {
+    top: 64px;
+    inset-inline-end: 8px;
+  }
+}
