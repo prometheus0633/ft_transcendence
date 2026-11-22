@@ -8,7 +8,8 @@ all: up
 
 .env:
 	cp .env.example .env
-	@echo "Created .env from .env.example - edit it to set real secrets."
+	sh infrastructure/scripts/init-env.sh .env
+	@echo "Created .env from .env.example with random secrets (see .env for the Grafana, Kibana and Mailpit logins)."
 
 up: .env
 	$(COMPOSE) up -d

@@ -4,7 +4,7 @@ spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:booking}}
     username: ${SPRING_DATASOURCE_USERNAME:${DB_USER:booking_user}}
-    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:password}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD}}
   jpa:
     open-in-view: false
     hibernate:
@@ -56,7 +56,7 @@ server:
 auth:
   environment: ${AUTH_ENV:local}
   issuer: ${AUTH_JWT_ISSUER:booking-auth}
-  secret: ${AUTH_JWT_SECRET:dev-only-insecure-secret-change-me-32bytes-min}
+  secret: ${AUTH_JWT_SECRET}
   grpc:
     port: ${AUTH_GRPC_PORT:9091}
   access-ttl-seconds: ${AUTH_ACCESS_TTL_SECONDS:900}
@@ -101,7 +101,7 @@ management:
 
 live-events:
   base-url: ${LIVE_EVENTS_BASE_URL:http://localhost:8083}
-  secret: ${INTERNAL_EVENTS_SECRET:dev-internal-events-secret}
+  secret: ${INTERNAL_EVENTS_SECRET}
 
 gdpr:
   booking-url: ${BOOKING_SERVICE_BASE_URL:http://localhost:8082}

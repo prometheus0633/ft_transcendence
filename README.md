@@ -39,8 +39,11 @@ Main features:
 make
 ```
 
-On the first run this copies `.env.example` to `.env` and starts every
-container. Then open **https://localhost:4430**. The certificate is
+On the first run this copies `.env.example` to `.env`, replaces every
+password and secret placeholder with a random value
+(`infrastructure/scripts/init-env.sh`) and starts every container. The
+services refuse to start without their secrets: there are no fallback values
+in the code. Then open **https://localhost:4430**. The certificate is
 self-signed, so the browser asks you to accept it.
 
 Edit `.env` to set real values before relying on these features:
