@@ -1,0 +1,1147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rent Right Field Guide</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a field guide. Sticky contents rail on the left, one reading column on the right;
+   features read as prose, the class reference reads as a filterable index. */
+:root {
+  --bg: #f4f6f5;
+  --surface: #ffffff;
+  --ink: #16201e;
+  --muted: #56645f;
+  --line: #d8e0dd;
+  --accent: #0d6b5f;
+  --accent-soft: #e1f0ec;
+  --internal: #8a5a00;
+  --internal-soft: #f7ecd6;
+  --code-bg: #eef2f0;
+  --get: #1f6fb2; --post: #0d7a4f; --patch: #8a5a00; --put: #7a4fb0; --delete: #b23a3a;
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --s-1: 0.8125rem; --s0: 1rem; --s1: 1.1875rem; --s2: 1.5rem; --s3: 2.125rem; --s4: 2.875rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1413; --surface: #151d1b; --ink: #e3ebe8; --muted: #95a59f; --line: #263230;
+    --accent: #5cc6b2; --accent-soft: #173430; --internal: #e2b25a; --internal-soft: #3a2e15; --code-bg: #1b2523;
+    --get: #7db6ea; --post: #6fd3a3; --patch: #e2b25a; --put: #c3a2ef; --delete: #f08f8f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1413; --surface: #151d1b; --ink: #e3ebe8; --muted: #95a59f; --line: #263230;
+  --accent: #5cc6b2; --accent-soft: #173430; --internal: #e2b25a; --internal-soft: #3a2e15; --code-bg: #1b2523;
+  --get: #7db6ea; --post: #6fd3a3; --patch: #e2b25a; --put: #c3a2ef; --delete: #f08f8f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 var(--s0)/1.6 var(--f-body);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-underline-offset: 2px; }
+a:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+code { font-family: var(--f-mono); font-size: 0.86em; background: var(--code-bg); padding: 0.08em 0.35em; border-radius: 4px; overflow-wrap: anywhere; }
+h1, h2, h3, h4 { font-family: var(--f-display); font-weight: 700; line-height: 1.15; text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+p { margin: 0; }
+
+.wrap {
+  max-width: 1200px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 4rem;
+  display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 3rem;
+}
+
+/* contents rail */
+.rail { position: sticky; top: env(safe-area-inset-top, 0px); align-self: start; max-height: 100vh; overflow-y: auto; padding-block: 2rem; }
+.rail .brand { font-family: var(--f-display); font-weight: 700; font-size: var(--s1); display: flex; gap: 0.5rem; align-items: center; }
+.key { width: 26px; height: 26px; flex: none; }
+.rail nav { margin-top: 1.5rem; display: grid; gap: 1.25rem; }
+.rail .label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; margin-bottom: 0.35rem; }
+.rail ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.1rem; }
+.rail a { color: var(--ink); text-decoration: none; font-size: 0.92rem; display: block; padding: 0.2rem 0.6rem; border-left: 2px solid var(--line); }
+.rail a:hover { border-left-color: var(--accent); color: var(--accent); }
+.rail details { display: contents; }
+.rail summary { display: none; }
+
+main { min-width: 0; padding-block: 2rem 0; display: grid; gap: 4rem; }
+main > section { display: grid; gap: 1.25rem; scroll-margin-top: 1rem; }
+.eyebrow { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); font-weight: 600; }
+h2 { font-size: var(--s3); }
+h3 { font-size: var(--s2); }
+.lede { font-size: var(--s1); color: var(--muted); max-width: 62ch; }
+.prose { max-width: 68ch; }
+div.prose { display: grid; gap: 0.85rem; }
+
+/* hero */
+.hero { padding-top: 1rem; gap: 1.5rem; }
+.hero h1 { font-size: var(--s4); max-width: 18ch; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.facts div { background: var(--surface); padding: 0.9rem 1rem; display: grid; gap: 0.1rem; }
+.facts b { font-family: var(--f-display); font-size: var(--s2); font-variant-numeric: tabular-nums; }
+.facts span { color: var(--muted); font-size: var(--s-1); }
+
+/* diagram */
+.figure { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1rem; overflow-x: auto; }
+.figure svg { display: block; width: 100%; min-width: 640px; height: auto; }
+.figure figcaption { color: var(--muted); font-size: var(--s-1); margin-top: 0.6rem; }
+.n-box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.n-acc { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+.n-title { fill: var(--ink); font: 600 14px var(--f-body); }
+.n-sub { fill: var(--muted); font: 400 11.5px var(--f-mono); }
+.edge { stroke: var(--muted); stroke-width: 1.4; fill: none; }
+.edge-acc { stroke: var(--accent); stroke-width: 1.6; fill: none; }
+.edge-dash { stroke: var(--internal); stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; }
+.e-label { fill: var(--muted); font: 500 11px var(--f-body); }
+.e-label-int { fill: var(--internal); font: 500 11px var(--f-body); }
+.arrow { fill: var(--muted); } .arrow-acc { fill: var(--accent); } .arrow-int { fill: var(--internal); }
+
+/* steps (real sequences) */
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; display: grid; gap: 0.75rem; max-width: 72ch; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.75rem; }
+.steps li::before { content: counter(s); font: 700 0.85rem var(--f-mono); color: var(--accent); background: var(--accent-soft); border-radius: 50%; width: 1.75rem; height: 1.75rem; display: grid; place-items: center; }
+
+/* feature blocks */
+.feature { display: grid; gap: 0.75rem; padding-block: 1.5rem 0; border-top: 1px solid var(--line); }
+.feature:first-of-type { border-top: 0; padding-top: 0; }
+.feature h3 { font-size: var(--s1); }
+.feature .uses { font-size: var(--s-1); color: var(--muted); }
+.feature .uses code { font-size: 0.82rem; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem 2rem; }
+.cols > div { min-width: 0; display: grid; gap: 0.4rem; align-content: start; }
+.cols h4 { font-family: var(--f-body); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+ul.plain { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
+
+/* state machines */
+.states { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font: 500 0.8rem var(--f-mono); }
+.st { padding: 0.25rem 0.55rem; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); }
+.st.ok { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.st.end { color: var(--muted); }
+.to { color: var(--muted); font-family: var(--f-body); font-size: 0.78rem; }
+.machine { display: grid; gap: 0.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
+.machine .note { color: var(--muted); font-size: var(--s-1); }
+
+/* tables */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; padding: 0.55rem 0.8rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; background: var(--code-bg); }
+tr:last-child td { border-bottom: 0; }
+
+/* class reference */
+.finder { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; border-bottom: 1px solid var(--line); }
+.finder input { flex: 1 1 260px; min-width: 0; font: inherit; padding: 0.55rem 0.8rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.chips button { font: 500 0.82rem var(--f-body); padding: 0.35rem 0.7rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.chips button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.count { color: var(--muted); font-size: var(--s-1); font-variant-numeric: tabular-nums; }
+.svc { display: grid; gap: 1.5rem; scroll-margin-top: 4.5rem; }
+.svc-head { display: grid; gap: 0.4rem; padding-top: 1rem; }
+.svc-meta { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0.25rem 0 0; font-size: var(--s-1); }
+.svc-meta div { display: flex; gap: 0.4rem; } .svc-meta dt { color: var(--muted); } .svc-meta dd { margin: 0; font-weight: 600; }
+.svc-head p { color: var(--muted); }
+.pkg { display: grid; gap: 0.6rem; }
+.pkg h4 { font-size: var(--s0); display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; }
+.pkg-name { font: 400 0.8rem var(--f-mono); color: var(--muted); }
+.classes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0.75rem; }
+.cls { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0.85rem 1rem; display: grid; gap: 0.45rem; align-content: start; }
+.cls-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.cls-name { font: 600 0.95rem var(--f-mono); overflow-wrap: anywhere; }
+.kind { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; color: var(--muted); flex: none; }
+.kind-record, .kind-enum { color: var(--accent); }
+.kind-interface, .kind-annotation { color: var(--internal); }
+.cls p { font-size: 0.9rem; }
+.cls-file { font: 400 0.72rem var(--f-mono); color: var(--muted); overflow-wrap: anywhere; }
+.eps { list-style: none; margin: 0; padding: 0.5rem 0 0; border-top: 1px dashed var(--line); display: grid; gap: 0.25rem; }
+.eps li { display: flex; gap: 0.45rem; align-items: baseline; flex-wrap: wrap; font-size: 0.8rem; }
+.eps code { background: none; padding: 0; }
+.verb { font: 600 0.68rem var(--f-mono); min-width: 3.4rem; }
+.verb-get { color: var(--get); } .verb-post { color: var(--post); } .verb-patch { color: var(--patch); } .verb-put { color: var(--put); } .verb-delete { color: var(--delete); }
+.scope { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--internal); background: var(--internal-soft); padding: 0.05rem 0.4rem; border-radius: 4px; }
+.empty { color: var(--muted); padding: 1rem 0; }
+
+footer { color: var(--muted); font-size: var(--s-1); border-top: 1px solid var(--line); padding-top: 1.5rem; }
+
+@media (max-width: 900px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .rail { position: static; max-height: none; padding-block: 1rem 0; }
+  .rail details { display: block; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 0.6rem 0.9rem; margin-top: 0.75rem; }
+  .rail summary { display: list-item; cursor: pointer; font-weight: 600; }
+  .rail nav { margin-top: 0.75rem; }
+  main { gap: 3rem; padding-top: 1.5rem; }
+  .hero h1 { font-size: var(--s3); }
+  .classes { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+<aside class="rail">
+  <div class="brand">
+    <svg class="key" viewBox="0 0 26 26" aria-hidden="true"><circle cx="9" cy="13" r="6" fill="none" stroke="var(--accent)" stroke-width="2.4"/><path d="M15 13h9M21 13v4M24 13v3" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>
+    Rent Right
+  </div>
+  <details open>
+    <summary>Contents</summary>
+    <nav aria-label="Contents">
+      <div><div class="label">How it works</div><ul>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#architecture">Architecture</a></li>
+        <li><a href="#request">Life of a request</a></li>
+        <li><a href="#security">Sessions and security</a></li>
+      </ul></div>
+      <div><div class="label">Features</div><ul>
+        <li><a href="#f-accounts">Accounts and sign-in</a></li>
+        <li><a href="#f-roles">Roles</a></li>
+        <li><a href="#f-listings">Listings and moderation</a></li>
+        <li><a href="#f-search">Search and map</a></li>
+        <li><a href="#f-booking">Booking a stay</a></li>
+        <li><a href="#f-reviews">Reviews</a></li>
+        <li><a href="#f-chat">Messages</a></li>
+        <li><a href="#f-live">Notifications and live updates</a></li>
+        <li><a href="#f-admin">Admin dashboard</a></li>
+        <li><a href="#f-privacy">Privacy (GDPR)</a></li>
+        <li><a href="#f-i18n">Languages and theme</a></li>
+        <li><a href="#f-ops">Monitoring and operations</a></li>
+      </ul></div>
+      <div><div class="label">Reference</div><ul>
+        <li><a href="#frontend">Frontend pages</a></li>
+        <li><a href="#database">Database</a></li>
+        <li><a href="#classes">Backend classes</a></li>
+        <li><a href="#tests">Tests</a></li>
+      </ul></div>
+    </nav>
+  </details>
+</aside>
+
+<main>
+<section class="hero" id="overview">
+  <span class="eyebrow">ft_transcendence · project guide</span>
+  <h1>How Rent Right works, end to end</h1>
+  <p class="lede">Rent Right is a short-stay rental platform. Hosts list homes, guests find them on a map, request dates and chat with the host, and admins moderate listings and users. This guide explains each feature, how a request moves through the system, and what every backend class does.</p>
+  <div class="facts">
+    <div><b>4</b><span>Spring Boot services</span></div>
+    <div><b>151</b><span>backend classes</span></div>
+    <div><b>16</b><span>database tables</span></div>
+    <div><b>3</b><span>languages (EN, FR, AR)</span></div>
+    <div><b>:4430</b><span>single HTTPS entry point</span></div>
+  </div>
+</section>
+
+<section id="architecture">
+  <span class="eyebrow">Architecture</span>
+  <h2>One gateway, four services, one database</h2>
+  <div class="prose">
+    <p>Everything the browser does goes to <strong>nginx</strong> on <code>https://localhost:4430</code>. Nginx serves the React app, and forwards each <code>/api/v1/…</code> call to the service that owns it, after rewriting the path to <code>/api/…</code>. The services never talk to the browser directly.</p>
+    <p>Each service owns its own tables in one PostgreSQL database. Services call each other over the internal Docker network: booking asks property about prices and dates, auth asks the others to export or erase a user's data, and every service sends events to <strong>chat</strong>, which pushes them to browsers over WebSocket.</p>
+  </div>
+  <figure class="figure">
+    <svg viewBox="0 0 780 430" role="img" aria-labelledby="arch-t">
+      <title id="arch-t">Browser to nginx, nginx to the frontend and four services, services to PostgreSQL, with internal links between services</title>
+      <defs>
+        <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="arrow"/></marker>
+        <marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="arrow-acc"/></marker>
+        <marker id="mi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="arrow-int"/></marker>
+      </defs>
+      <!-- browser -->
+      <rect class="n-box" x="16" y="186" width="118" height="58" rx="10"/>
+      <text class="n-title" x="75" y="211" text-anchor="middle">Browser</text>
+      <text class="n-sub" x="75" y="229" text-anchor="middle">React SPA</text>
+      <!-- nginx -->
+      <rect class="n-acc" x="188" y="180" width="132" height="70" rx="10"/>
+      <text class="n-title" x="254" y="207" text-anchor="middle">nginx gateway</text>
+      <text class="n-sub" x="254" y="224" text-anchor="middle">HTTPS :4430</text>
+      <text class="n-sub" x="254" y="239" text-anchor="middle">/api/v1 → /api</text>
+      <path class="edge-acc" d="M134 215 H186" marker-end="url(#ma)"/>
+      <!-- services column -->
+      <rect class="n-box" x="400" y="16" width="160" height="48" rx="10"/>
+      <text class="n-title" x="480" y="37" text-anchor="middle">frontend</text>
+      <text class="n-sub" x="480" y="54" text-anchor="middle">static files :3000</text>
+      <rect class="n-box" x="400" y="92" width="160" height="48" rx="10"/>
+      <text class="n-title" x="480" y="113" text-anchor="middle">auth</text>
+      <text class="n-sub" x="480" y="130" text-anchor="middle">:8081 users, tokens</text>
+      <rect class="n-box" x="400" y="168" width="160" height="48" rx="10"/>
+      <text class="n-title" x="480" y="189" text-anchor="middle">property</text>
+      <text class="n-sub" x="480" y="206" text-anchor="middle">:8080 listings, reviews</text>
+      <rect class="n-box" x="400" y="264" width="160" height="48" rx="10"/>
+      <text class="n-title" x="480" y="285" text-anchor="middle">booking</text>
+      <text class="n-sub" x="480" y="302" text-anchor="middle">:8082 stays</text>
+      <rect class="n-box" x="400" y="352" width="160" height="48" rx="10"/>
+      <text class="n-title" x="480" y="373" text-anchor="middle">chat</text>
+      <text class="n-sub" x="480" y="390" text-anchor="middle">:8083 messages, events</text>
+      <!-- gateway fan-out -->
+      <path class="edge" d="M320 205 C360 205 360 40 398 40" marker-end="url(#m)"/>
+      <path class="edge" d="M320 210 C360 210 360 116 398 116" marker-end="url(#m)"/>
+      <path class="edge" d="M320 215 C360 215 360 192 398 192" marker-end="url(#m)"/>
+      <path class="edge" d="M320 220 C360 220 360 288 398 288" marker-end="url(#m)"/>
+      <path class="edge-acc" d="M320 225 C360 225 360 376 398 376" marker-end="url(#ma)"/>
+      <text class="e-label" x="352" y="374" text-anchor="end">WebSocket</text>
+      <!-- internal links -->
+      <path class="edge-dash" d="M470 262 V220" marker-end="url(#mi)"/>
+      <text class="e-label-int" x="370" y="246">price, dates</text>
+      <path class="edge-dash" d="M490 314 V350" marker-end="url(#mi)"/>
+      <text class="e-label-int" x="498" y="337">events</text>
+      <!-- database -->
+      <rect class="n-acc" x="630" y="160" width="134" height="76" rx="10"/>
+      <text class="n-title" x="697" y="190" text-anchor="middle">PostgreSQL 17</text>
+      <text class="n-sub" x="697" y="208" text-anchor="middle">16 tables</text>
+      <text class="n-sub" x="697" y="223" text-anchor="middle">Flyway migrations</text>
+      <path class="edge" d="M560 116 C600 116 600 180 628 180" marker-end="url(#m)"/>
+      <path class="edge" d="M560 192 H628" marker-end="url(#m)"/>
+      <path class="edge" d="M560 288 C600 288 600 212 628 212" marker-end="url(#m)"/>
+      <path class="edge" d="M560 376 C610 376 610 226 628 226" marker-end="url(#m)"/>
+      <!-- monitoring -->
+      <rect class="n-box" x="630" y="300" width="134" height="100" rx="10"/>
+      <text class="n-title" x="697" y="324" text-anchor="middle">Observability</text>
+      <text class="n-sub" x="697" y="343" text-anchor="middle">Prometheus</text>
+      <text class="n-sub" x="697" y="358" text-anchor="middle">Grafana · ELK</text>
+      <text class="n-sub" x="697" y="373" text-anchor="middle">status page</text>
+      <text class="n-sub" x="697" y="388" text-anchor="middle">backups</text>
+    </svg>
+    <figcaption>Solid lines are calls from the browser through nginx. Dashed lines are service-to-service calls on the internal network, which nginx never exposes. Every service also writes to PostgreSQL and is scraped by Prometheus.</figcaption>
+  </figure>
+</section>
+
+<section id="request">
+  <span class="eyebrow">Life of a request</span>
+  <h2>What happens when a guest books a stay</h2>
+  <p class="prose">Every feature follows the same path through the layers. Here is one real request, start to finish.</p>
+  <ol class="steps">
+    <li><p>The React page calls <code>POST /api/v1/bookings</code> with the access token in the <code>Authorization: Bearer</code> header (<code>bookingService.ts</code>).</p></li>
+    <li><p><strong>nginx</strong> matches <code>location /api/v1/bookings</code>, rewrites the path to <code>/api/bookings</code> and forwards it to <code>booking:8082</code>.</p></li>
+    <li><p><code>JwtAuthenticationFilter</code> checks the token's signature with the secret shared with auth. If it's valid, the request is marked as signed in with the user's id and role. If not, the client gets a 401 JSON error.</p></li>
+    <li><p><code>BookingController.createBooking</code> validates the body (<code>CreateBookingRequest</code>: check-in today or later, at least one guest) and calls <code>BookingService</code>.</p></li>
+    <li><p><code>BookingService</code> asks the property service for the listing (<code>PropertyAvailabilityClient.fetch</code>): owner, nightly price, max guests, status. It refuses your own listing or too many guests, computes nights × price, and checks for overlapping bookings.</p></li>
+    <li><p>The booking is saved through <code>BookingRepository</code> as <code>PENDING_HOST</code>, the dates are reserved on the listing (<code>reserve</code>, which creates a <code>PropertyBookingBlock</code>), and the change is written to <code>BookingStatusHistory</code>. If reserving fails, the dates are released again.</p></li>
+    <li><p><code>LiveEventPublisher</code> sends a <code>booking.created</code> event to chat's <code>/internal/events</code>. Chat pushes it over the host's open WebSocket and stores it as a notification, so the host's bell lights up right away.</p></li>
+    <li><p>The controller returns a <code>BookingResponse</code>, and the guest sees the trip under <em>Bookings</em> with the status "waiting for host".</p></li>
+  </ol>
+</section>
+
+<section id="security">
+  <span class="eyebrow">Sessions and security</span>
+  <h2>How signing in stays safe</h2>
+  <div class="cols">
+    <div><h4>Two tokens</h4><p>Login returns a short <strong>access token</strong> (a signed JWT, valid 15 minutes) that the frontend keeps in sessionStorage (cleared when the tab closes) and sends on each call. A long <strong>refresh token</strong> (14 days) lives in an HttpOnly, SameSite=Strict cookie that JavaScript can't read. When an API call gets a 401, the frontend calls <code>/auth/refresh</code> once, gets a new access token and retries.</p></div>
+    <div><h4>Rotation and revocation</h4><p>Each refresh revokes the old refresh token and issues a new one, so a stolen token works at most once. Logout revokes it, and a password reset revokes every refresh token the user has. Only SHA-256 hashes of tokens are stored (<code>TokenHasher</code>).</p></div>
+    <div><h4>Shared verification</h4><p>Auth signs tokens with HS256. Property, booking and chat hold the same secret, so they verify tokens themselves without calling auth on every request.</p></div>
+    <div><h4>WebSocket tickets</h4><p>Browsers can't send headers when opening a WebSocket, so the frontend first asks chat for a one-time ticket (<code>POST /chat/ws-ticket</code>, valid 60 seconds), then connects with <code>?ticket=…</code>. <code>TicketHandshakeInterceptor</code> uses it up.</p></div>
+    <div><h4>Service-to-service</h4><p>Internal calls (<code>/internal/…</code>) carry an <code>X-Service-Secret</code> header that is compared in constant time. Nginx answers any unknown <code>/api/</code> path with 404 and has no route to <code>/internal</code> or the actuator ports.</p></div>
+    <div><h4>Abuse limits</h4><p>Register, login and password recovery allow 10 attempts per minute per client (<code>AuthRateLimiter</code>). Passwords are hashed with BCrypt and must be 8 to 72 characters.</p></div>
+  </div>
+</section>
+
+<section id="features">
+  <span class="eyebrow">Features</span>
+  <h2>Every feature, and how it works</h2>
+
+  <article class="feature" id="f-accounts">
+    <h3>Accounts and sign-in</h3>
+    <div class="cols">
+      <div><h4>What the user does</h4><ul class="plain">
+        <li>Signs up with email, password, display name and a role: guest or host.</li>
+        <li>Signs in with email and password, or with Google.</li>
+        <li>Resets a forgotten password from an emailed link (valid 1 hour, single use).</li>
+        <li>Edits their name and avatar and changes their password on the profile page.</li>
+      </ul></div>
+      <div><h4>How it works</h4><p>"Sign in with Google" goes through Spring's OAuth2 login on auth. When Google confirms the user, <code>GoogleAuthenticationSuccessHandler</code> creates or finds the account and redirects to <code>/auth/callback?code=…</code> with a single-use <code>AuthExchangeCode</code>. The frontend trades that code for tokens with <code>POST /auth/google/exchange</code>, so tokens never appear in a URL. Reset emails go out over SMTP or the Gmail API, whichever is enabled in <code>.env</code>.</p></div>
+    </div>
+    <p class="uses">Classes: <code>AuthController</code>, <code>AuthService</code>, <code>UserController</code>, <code>UserService</code>, <code>JwtService</code>, <code>RefreshCookieFactory</code>, <code>PasswordResetToken</code>, <code>SmtpPasswordResetNotifier</code>, <code>GmailOAuth2PasswordResetNotifier</code>.</p>
+  </article>
+
+  <article class="feature" id="f-roles">
+    <h3>Roles</h3>
+    <div class="prose">
+      <p>Every user has one role, stored in <code>users.role</code> and copied into the JWT, so every service can check it.</p>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Role</th><th>Who</th><th>Can do</th></tr></thead>
+      <tbody>
+        <tr><td><code>CLIENT</code></td><td>Guest</td><td>Browse, save, book, cancel, review after a stay, message hosts.</td></tr>
+        <tr><td><code>OWNER</code></td><td>Host</td><td>Everything a guest can do, plus create listings, submit them for review, and accept or decline requests.</td></tr>
+        <tr><td><code>MODERATOR</code></td><td>Staff</td><td>Approve, decline or take down listings.</td></tr>
+        <tr><td><code>ADMIN</code></td><td>Platform admin</td><td>Moderation, plus managing users (roles, deletion) and seeing every booking. Seeded from <code>ADMIN_EMAIL</code>; the last admin can't be removed.</td></tr>
+        <tr><td><code>VISITOR</code></td><td>Reserved</td><td>Exists in the model; sign-up only offers guest or host.</td></tr>
+      </tbody>
+    </table></div>
+  </article>
+
+  <article class="feature" id="f-listings">
+    <h3>Listings and moderation</h3>
+    <div class="cols">
+      <div><h4>What the host does</h4><ul class="plain">
+        <li>Creates a listing on the host dashboard: title, description, address, nightly price, max guests.</li>
+        <li>Adds photos and the date ranges when guests can book.</li>
+        <li>Submits it for review, then sees it go live or gets the reason it was declined.</li>
+        <li>Can unpublish, edit and resubmit, or delete it.</li>
+      </ul></div>
+      <div><h4>How it works</h4><p>New listings start as drafts. Only <code>PUBLISHED</code> listings appear in search or can be booked. Admins and moderators see submissions on the admin dashboard, and approving or declining sends a live event to the host. Deleting sets the listing to <code>SUSPENDED</code> instead of removing the row, so past bookings and reviews keep their link.</p></div>
+    </div>
+    <div class="machine">
+      <div class="states"><span class="st">DRAFT</span><span class="to">submit →</span><span class="st">PENDING_REVIEW</span><span class="to">approve →</span><span class="st ok">PUBLISHED</span></div>
+      <div class="states"><span class="st">PENDING_REVIEW</span><span class="to">or</span><span class="st ok">PUBLISHED</span><span class="to">decline / take down →</span><span class="st">REJECTED</span><span class="to">edit &amp; resubmit →</span><span class="st">PENDING_REVIEW</span></div>
+      <div class="states"><span class="st ok">PUBLISHED</span><span class="to">unpublish →</span><span class="st">DRAFT</span><span class="to">·</span><span class="st">any</span><span class="to">delete →</span><span class="st end">SUSPENDED</span></div>
+      <p class="note">Listing states (<code>PropertyStatus</code>), enforced in <code>PropertyService.changePublication</code>, <code>approve</code> and <code>decline</code>.</p>
+    </div>
+    <p class="uses">Classes: <code>PropertyController</code>, <code>UserPropertyController</code>, <code>AdminPropertyController</code>, <code>PropertyService</code>, <code>Property</code>, <code>PropertyImage</code>, <code>PropertyAvailability</code>, <code>LiveEventPublisher</code> (property).</p>
+  </article>
+
+  <article class="feature" id="f-search">
+    <h3>Search and map</h3>
+    <div class="cols">
+      <div><h4>What the guest does</h4><p>Opens <em>Explore</em>, filters by text, price range, number of guests and dates, sorts the results, and sees each stay as a pin on a Leaflet map. Hearts save stays to the <em>Saved</em> page.</p></div>
+      <div><h4>How it works</h4><p><code>GET /properties/search</code> builds a <code>PropertySearch</code>, which becomes a JPA <code>Specification</code> (dynamic SQL filter) and a sort order, and returns one page of results. Addresses are turned into map points with OpenStreetMap's Nominatim geocoder, cached in the browser. Saved stays live in the browser's local storage (<code>savedService.ts</code>), not on the server.</p></div>
+    </div>
+    <p class="uses">Classes: <code>PropertyController.search</code>, <code>PropertySearch</code>, <code>PropertyRepository</code> (<code>JpaSpecificationExecutor</code>).</p>
+  </article>
+
+  <article class="feature" id="f-booking">
+    <h3>Booking a stay</h3>
+    <div class="cols">
+      <div><h4>What happens</h4><ul class="plain">
+        <li>The guest picks dates and guests and sends a request. The price is nights × nightly price, in MAD by default.</li>
+        <li>The host accepts or declines it from the host dashboard.</li>
+        <li>The guest can cancel until check-in day. Declining or cancelling frees the dates.</li>
+      </ul></div>
+      <div><h4>Rules enforced</h4><ul class="plain">
+        <li>Check-in today or later; check-out after check-in.</li>
+        <li>The listing must be published, have a price, and fit the guest count.</li>
+        <li>You can't book your own listing.</li>
+        <li>No overlap with another active booking. Property also holds the dates as a <code>PropertyBookingBlock</code>, so the check happens in both services.</li>
+      </ul></div>
+    </div>
+    <div class="machine">
+      <div class="states"><span class="st">PENDING_HOST</span><span class="to">host accepts →</span><span class="st ok">CONFIRMED</span></div>
+      <div class="states"><span class="st">PENDING_HOST</span><span class="to">host declines →</span><span class="st end">DECLINED</span></div>
+      <div class="states"><span class="st">PENDING_HOST</span><span class="to">or</span><span class="st ok">CONFIRMED</span><span class="to">guest cancels before check-in →</span><span class="st end">CANCELLED</span></div>
+      <p class="note">Every change is written to <code>booking_status_history</code> with who made it. <code>PENDING_PAYMENT</code>, <code>COMPLETED</code> and <code>EXPIRED</code> exist in <code>BookingStatus</code> for later; no code path sets them yet, and payment status stays <code>UNPAID</code> (there is no payment provider).</p>
+    </div>
+    <p class="uses">Classes: <code>BookingController</code>, <code>BookingService</code>, <code>Booking</code>, <code>BookingStatusHistory</code>, <code>PropertyAvailabilityClient</code>, <code>BookingAvailabilityController</code>.</p>
+  </article>
+
+  <article class="feature" id="f-reviews">
+    <h3>Reviews</h3>
+    <div class="prose">
+      <p>After a confirmed stay ends, the guest can rate it and leave a comment. Property asks booking about that booking (<code>BookingStayClient</code>) and only accepts the review if it's yours, it was confirmed, check-out has passed, and it wasn't reviewed already. Each new review updates the listing's average rating and count, and the host gets a live event.</p>
+    </div>
+    <p class="uses">Classes: <code>ReviewController</code>, <code>PropertyService.addReview</code>, <code>PropertyReview</code>, <code>PropertyReviewRepository</code>, <code>BookingStayClient</code>, <code>UserDirectoryClient</code>.</p>
+  </article>
+
+  <article class="feature" id="f-chat">
+    <h3>Messages</h3>
+    <div class="cols">
+      <div><h4>What the user does</h4><p>Starts a conversation with a host from a listing, and chats in real time on the <em>Messages</em> page, with typing indicators, online status and unread counts.</p></div>
+      <div><h4>How it works</h4><p>Conversations and history load over REST. Live traffic goes over one WebSocket per tab. Each message carries the client's own id, so a retry after a dropped connection doesn't create a duplicate. The frontend reconnects automatically when the network comes back or the tab becomes visible again (<code>chatInbox.ts</code>).</p></div>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Frame <code>type</code></th><th>Direction</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>message</code></td><td>both</td><td>Send a message / a new message arrived in a conversation.</td></tr>
+        <tr><td><code>ack</code></td><td>server → sender</td><td>Your message with this <code>clientMessageId</code> was saved.</td></tr>
+        <tr><td><code>typing</code></td><td>both</td><td>The other person is typing (throttled on the server).</td></tr>
+        <tr><td><code>presence</code>, <code>presence-snapshot</code></td><td>server → client</td><td>Who among your chat partners is online.</td></tr>
+        <tr><td><code>event</code></td><td>server → client</td><td>A platform event (booking, listing, user) for live updates.</td></tr>
+        <tr><td><code>ping</code> / <code>pong</code></td><td>both</td><td>Keeps the connection alive.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="uses">Classes: <code>ChatController</code>, <code>ChatService</code>, <code>ChatWebSocketHandler</code>, <code>WsTicketService</code>, <code>TicketHandshakeInterceptor</code>, <code>Conversation</code>, <code>ChatMessage</code>, <code>ChatRead</code>.</p>
+  </article>
+
+  <article class="feature" id="f-live">
+    <h3>Notifications and live updates</h3>
+    <div class="prose">
+      <p>Chat is the platform's event hub. When something happens (a booking request, an approval, a new user, a review), the service that did it calls <code>POST /internal/events</code> on chat with the event name, the data and who should get it: specific users, whole roles (for example every admin) or everyone.</p>
+      <p><code>InternalEventController</code> does two things with each event. It pushes it right away to every open WebSocket of those users, so dashboards refresh without reloading. It also stores it as a <code>Notification</code> for the bell menu, so people who were offline see it later. A group key merges repeated events, such as many messages in one conversation, into one unread notification. To reach a whole role, chat asks auth for the user ids with that role (<code>AuthDirectoryClient</code>, cached briefly and cleared on any <code>user.*</code> event).</p>
+    </div>
+    <p class="uses">Classes: <code>InternalEventController</code>, <code>NotificationService</code>, <code>NotificationController</code>, <code>Notification</code>, <code>AuthDirectoryClient</code>, <code>InternalUserController</code>, and the <code>LiveEventPublisher</code> in auth, property and booking.</p>
+  </article>
+
+  <article class="feature" id="f-admin">
+    <h3>Admin dashboard</h3>
+    <div class="prose">
+      <p>At <code>/admin</code>, admins see listings waiting for review and approve or decline them with a reason, search and page through users with per-role counts, change a user's role or name, delete users, and see every booking on the platform. The panels update live from events.</p>
+    </div>
+    <p class="uses">Classes: <code>AdminUserController</code>, <code>AdminUserService</code>, <code>AdminPropertyController</code>, <code>AdminBookingController</code>, <code>AdminAccountSeeder</code>.</p>
+  </article>
+
+  <article class="feature" id="f-privacy">
+    <h3>Privacy (GDPR)</h3>
+    <div class="cols">
+      <div><h4>Export my data</h4><p><code>GET /users/me/export</code> returns one JSON file with your account plus what booking, property and chat hold about you. Auth collects it by calling each service's <code>/internal/gdpr/users/{id}/export</code>.</p></div>
+      <div><h4>Delete my account</h4><p>You ask for deletion and receive an email with a link valid for 30 minutes. Opening it (<code>ConfirmDeletionPage</code>) confirms with the token.</p></div>
+    </div>
+    <ol class="steps">
+      <li><p>Auth checks for blockers: a host with guests arriving at their listings can't delete yet, and neither can the last admin.</p></li>
+      <li><p>Booking cancels your upcoming trips and frees the dates. Past bookings stay for the hosts' records.</p></li>
+      <li><p>Property hides your listings and anonymises your reviews.</p></li>
+      <li><p>Chat deletes your messages, read markers and notifications.</p></li>
+      <li><p>Auth deletes your account, tells admins, and sends a confirmation email.</p></li>
+    </ol>
+    <p class="uses">Classes: <code>GdprController</code>, <code>GdprService</code>, <code>GdprServicesClient</code>, <code>AccountMailer</code>, <code>AccountDeletionToken</code>, <code>BookingGdprService</code>, <code>PropertyGdprController</code>, <code>ChatGdprController</code>, <code>InternalSecret</code>.</p>
+  </article>
+
+  <article class="feature" id="f-i18n">
+    <h3>Languages and theme</h3>
+    <div class="prose">
+      <p>The interface is translated into English, French and Arabic (<code>src/i18n/messages</code>). Arabic switches the layout to right-to-left. Users pick a language with the language switcher, and a light or dark theme with the theme toggle, which follows the system setting by default. Both choices are remembered in the browser.</p>
+    </div>
+  </article>
+
+  <article class="feature" id="f-ops">
+    <h3>Monitoring and operations</h3>
+    <div class="cols">
+      <div><h4>Metrics and alerts</h4><p>Every service exposes <code>/actuator/prometheus</code> on an internal management port. Prometheus scrapes the services, the database (postgres exporter), containers (cAdvisor) and the host (node exporter). Grafana at <code>/grafana/</code> has dashboards for services, the database, containers, business numbers and alerts. Alertmanager sends firing alerts to an internal alert sink.</p></div>
+      <div><h4>Logs</h4><p>Services log structured JSON (<code>logback-spring.xml</code>). Logstash ships logs to Elasticsearch, and Kibana at <code>/kibana/</code> shows them with ready-made dashboards.</p></div>
+      <div><h4>Health and status</h4><p>Every container has a Docker healthcheck. The status page at <code>/status/</code> checks each component over HTTP, TCP and backup age, and shows an outage until it recovers.</p></div>
+      <div><h4>Backups</h4><p>A backup sidecar dumps PostgreSQL and the Grafana and Alertmanager data daily, keeps 7 days, writes checksums and a manifest, and <code>restore.sh</code> restores a bundle. <code>make backup</code> takes one right away.</p></div>
+    </div>
+  </article>
+</section>
+
+<section id="frontend">
+  <span class="eyebrow">Frontend</span>
+  <h2>Pages</h2>
+  <p class="prose">The frontend is a React 19 + TypeScript app built with Vite. Each page talks to the API through a small service module in <code>src/services/</code>.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Page</th><th>Route</th><th>What it shows</th></tr></thead>
+    <tbody>
+      <tr><td><code>ClientExplore</code></td><td><code>/</code></td><td>Search, filters, results and the map.</td></tr>
+      <tr><td><code>PropertyPage</code></td><td>listing</td><td>Photos, details, location, reviews, booking form, message the host.</td></tr>
+      <tr><td><code>BookingsPage</code></td><td><code>/bookings</code></td><td>Your trips with status, cancel, and leave a review after the stay.</td></tr>
+      <tr><td><code>SavedPage</code></td><td><code>/saved</code></td><td>Stays you saved with the heart button.</td></tr>
+      <tr><td><code>MessagesPage</code></td><td><code>/messages</code></td><td>Conversations and live chat.</td></tr>
+      <tr><td><code>ProfilePage</code></td><td><code>/profile</code></td><td>Name, avatar, password, and the privacy card (export, delete).</td></tr>
+      <tr><td><code>HostDashboard</code></td><td><code>/host</code></td><td>Your listings, photos, dates, submission status, and booking requests to accept or decline.</td></tr>
+      <tr><td><code>AdminDashboard</code></td><td><code>/admin</code></td><td>Moderation queue, users panel, all bookings.</td></tr>
+      <tr><td><code>loging</code>, <code>sign_up</code>, <code>forgot_password</code>, <code>ResetPasswordPage</code></td><td>auth screens</td><td>Sign in (with Google), sign up, request and complete a password reset.</td></tr>
+      <tr><td><code>ConfirmDeletionPage</code></td><td>email link</td><td>Confirms account deletion from the emailed link.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="database">
+  <span class="eyebrow">Database</span>
+  <h2>Who owns which tables</h2>
+  <p class="prose">One PostgreSQL 17 instance. Each service only touches its own tables; it reaches other data by calling the owning service. Schemas are created by Flyway migrations in <code>backend/&lt;service&gt;/src/main/resources/db/migration/</code>.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Service</th><th>Tables</th></tr></thead>
+    <tbody>
+      <tr><td>auth</td><td><code>users</code>, <code>refresh_tokens</code>, <code>password_reset_tokens</code>, <code>auth_exchange_codes</code>, <code>account_deletion_tokens</code></td></tr>
+      <tr><td>property</td><td><code>properties</code>, <code>property_images</code>, <code>property_booking_blocks</code>, <code>property_reviews</code></td></tr>
+      <tr><td>booking</td><td><code>bookings</code>, <code>booking_status_history</code>, <code>property_availability</code></td></tr>
+      <tr><td>chat</td><td><code>chat_conversations</code>, <code>chat_messages</code>, <code>chat_reads</code>, <code>notifications</code></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="classes">
+  <span class="eyebrow">Backend reference</span>
+  <h2>Every backend class</h2>
+  <p class="prose">All 151 classes in <code>src/main</code>, grouped by service and package. Endpoints are shown with the public path the browser uses (through nginx). Paths marked <em>internal</em> are only reachable between services.</p>
+  <div class="finder">
+    <input id="class-filter" type="search" placeholder="Filter by class name, endpoint or word, like token or /bookings" aria-label="Filter classes">
+    <div class="chips" role="group" aria-label="Service">
+      <button type="button" data-svc="all" aria-pressed="true">All</button>
+      <button type="button" data-svc="auth" aria-pressed="false">auth</button>
+      <button type="button" data-svc="property" aria-pressed="false">property</button>
+      <button type="button" data-svc="booking" aria-pressed="false">booking</button>
+      <button type="button" data-svc="chat" aria-pressed="false">chat</button>
+    </div>
+    <span class="count" id="class-count" aria-live="polite">151 classes</span>
+  </div>
+  <p class="empty" id="class-empty" hidden>No class matches that filter. Try a shorter word or pick "All".</p>
+<section class="svc" id="svc-auth" data-svc="auth">
+<header class="svc-head"><h3>Auth service</h3><p>Accounts, sign-in, tokens, roles, admin users and the privacy (GDPR) coordinator.</p><dl class="svc-meta"><div><dt>Port</dt><dd>8081</dd></div><div><dt>Package</dt><dd><code>com.booking.auth</code></dd></div><div><dt>Classes</dt><dd>68</dd></div></dl></header>
+<div class="pkg"><h4>Application <span class="pkg-name">auth/</span></h4><ul class="classes">
+<li class="cls" data-search="authapplication auth auth class entry point of the auth service. starts spring boot and scans the typed configuration records (authproperties, smtpproperties, gmailoauthproperties). "><div class="cls-head"><span class="cls-name">AuthApplication</span><span class="kind kind-class">class</span></div><p>Entry point of the auth service. Starts Spring Boot and scans the typed configuration records (<code>AuthProperties</code>, <code>SmtpProperties</code>, <code>GmailOAuthProperties</code>).</p>
+<span class="cls-file">com/booking/auth/AuthApplication.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Controllers (REST API) <span class="pkg-name">controller/</span></h4><ul class="classes">
+<li class="cls" data-search="authcontroller auth controller class public account api: register, log in, refresh the access token, log out, ask for a password-reset email, reset the password, and the two google sign-in steps (start and code exchange). puts the refresh token in an httponly cookie and applies the rate limiter. /api/v1/auth/register /api/v1/auth/login /api/v1/auth/refresh /api/v1/auth/logout /api/v1/auth/recovery /api/v1/auth/reset-password /api/v1/auth/google/authorize /api/v1/auth/google/exchange"><div class="cls-head"><span class="cls-name">AuthController</span><span class="kind kind-class">class</span></div><p>Public account API: register, log in, refresh the access token, log out, ask for a password-reset email, reset the password, and the two Google sign-in steps (start and code exchange). Puts the refresh token in an HttpOnly cookie and applies the rate limiter.</p>
+<ul class="eps">
+<li><span class="verb verb-post">POST</span><code>/api/v1/auth/register</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/auth/login</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/auth/refresh</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/auth/logout</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/auth/recovery</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/auth/reset-password</code></li>
+<li><span class="verb verb-get">GET</span><code>/api/v1/auth/google/authorize</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/auth/google/exchange</code></li>
+</ul>
+<span class="cls-file">com/booking/auth/controller/AuthController.java</span></li>
+<li class="cls" data-search="usercontroller auth controller class the signed-in user&#x27;s own account: read your profile, update display name and avatar, change your password, and look up public profiles of other users by id. /api/v1/users/me /api/v1/users/profiles /api/v1/users/me /api/v1/users/me/password"><div class="cls-head"><span class="cls-name">UserController</span><span class="kind kind-class">class</span></div><p>The signed-in user's own account: read your profile, update display name and avatar, change your password, and look up public profiles of other users by id.</p>
+<ul class="eps">
+<li><span class="verb verb-get">GET</span><code>/api/v1/users/me</code></li>
+<li><span class="verb verb-get">GET</span><code>/api/v1/users/profiles</code></li>
+<li><span class="verb verb-patch">PATCH</span><code>/api/v1/users/me</code></li>
+<li><span class="verb verb-put">PUT</span><code>/api/v1/users/me/password</code></li>
+</ul>
+<span class="cls-file">com/booking/auth/controller/UserController.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Admin <span class="pkg-name">admin/</span></h4><ul class="classes">
+<li class="cls" data-search="adminusercontroller auth admin class admin-only rest api to search users, open one user, change a user&#x27;s display name or role, and delete a user. every route requires the admin role. /api/v1/admin/users /api/v1/admin/users/{id} /api/v1/admin/users/{id} /api/v1/admin/users/{id}"><div class="cls-head"><span class="cls-name">AdminUserController</span><span class="kind kind-class">class</span></div><p>Admin-only REST API to search users, open one user, change a user's display name or role, and delete a user. Every route requires the <code>ADMIN</code> role.</p>
+<ul class="eps">
+<li><span class="verb verb-get">GET</span><code>/api/v1/admin/users</code></li>
+<li><span class="verb verb-get">GET</span><code>/api/v1/admin/users/{id}</code></li>
+<li><span class="verb verb-patch">PATCH</span><code>/api/v1/admin/users/{id}</code></li>
+<li><span class="verb verb-delete">DELETE</span><code>/api/v1/admin/users/{id}</code></li>
+</ul>
+<span class="cls-file">com/booking/auth/admin/AdminUserController.java</span></li>
+<li class="cls" data-search="adminuserservice auth admin class logic behind the admin user screens: paged search with per-role counts, role changes and deletion. refuses to demote or delete the last remaining admin, and publishes a user.* event so the user and chat&#x27;s role cache are updated. "><div class="cls-head"><span class="cls-name">AdminUserService</span><span class="kind kind-class">class</span></div><p>Logic behind the admin user screens: paged search with per-role counts, role changes and deletion. Refuses to demote or delete the last remaining admin, and publishes a <code>user.*</code> event so the user and chat's role cache are updated.</p>
+<span class="cls-file">com/booking/auth/admin/AdminUserService.java</span></li>
+<li class="cls" data-search="internalusercontroller auth admin class internal endpoint (not exposed by nginx) that returns the ids of every user with a given role. the chat service calls it to send a notification to &quot;all admins&quot; or &quot;all moderators&quot;. /internal/users/ids"><div class="cls-head"><span class="cls-name">InternalUserController</span><span class="kind kind-class">class</span></div><p>Internal endpoint (not exposed by nginx) that returns the ids of every user with a given role. The chat service calls it to send a notification to "all admins" or "all moderators".</p>
+<ul class="eps">
+<li><span class="verb verb-get">GET</span><code>/internal/users/ids</code><span class="scope">internal</span></li>
+</ul>
+<span class="cls-file">com/booking/auth/admin/InternalUserController.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Services (business logic) <span class="pkg-name">service/</span></h4><ul class="classes">
+<li class="cls" data-search="authservice auth service class core account logic: register, password login, google login and code exchange, refresh with token rotation, logout, password recovery and reset (which also signs you out everywhere). publishes a live &quot;user registered&quot; event for admins. "><div class="cls-head"><span class="cls-name">AuthService</span><span class="kind kind-class">class</span></div><p>Core account logic: register, password login, Google login and code exchange, refresh with token rotation, logout, password recovery and reset (which also signs you out everywhere). Publishes a live "user registered" event for admins.</p>
+<span class="cls-file">com/booking/auth/service/AuthService.java</span></li>
+<li class="cls" data-search="googleoauthservice auth service class turns the profile google returns (subject, email, name, picture) into a platform login. "><div class="cls-head"><span class="cls-name">GoogleOAuthService</span><span class="kind kind-class">class</span></div><p>Turns the profile Google returns (subject, email, name, picture) into a platform login.</p>
+<span class="cls-file">com/booking/auth/service/GoogleOAuthService.java</span></li>
+<li class="cls" data-search="liveeventpublisher auth service class sends events (like user.registered, user.deleted) to the chat service, which pushes them to browsers and stores them as notifications. "><div class="cls-head"><span class="cls-name">LiveEventPublisher</span><span class="kind kind-class">class</span></div><p>Sends events (like <code>user.registered</code>, <code>user.deleted</code>) to the chat service, which pushes them to browsers and stores them as notifications.</p>
+<span class="cls-file">com/booking/auth/service/LiveEventPublisher.java</span></li>
+<li class="cls" data-search="userservice auth service class your own profile: read it, update name and avatar, change password, and look up public profiles in bulk. "><div class="cls-head"><span class="cls-name">UserService</span><span class="kind kind-class">class</span></div><p>Your own profile: read it, update name and avatar, change password, and look up public profiles in bulk.</p>
+<span class="cls-file">com/booking/auth/service/UserService.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Notifications & mail <span class="pkg-name">notification/</span></h4><ul class="classes">
+<li class="cls" data-search="gmailoauth2passwordresetnotifier auth notification class mail sender that uses the gmail api (oauth2 refresh token). active when auth_gmail_oauth_enabled=true. "><div class="cls-head"><span class="cls-name">GmailOAuth2PasswordResetNotifier</span><span class="kind kind-class">class</span></div><p>Mail sender that uses the Gmail API (OAuth2 refresh token). Active when <code>AUTH_GMAIL_OAUTH_ENABLED=true</code>.</p>
+<span class="cls-file">com/booking/auth/notification/GmailOAuth2PasswordResetNotifier.java</span></li>
+<li class="cls" data-search="mailtransport auth notification interface small interface for &quot;send this email&quot;, implemented by the smtp and gmail senders so the rest of the code doesn&#x27;t care which is used. "><div class="cls-head"><span class="cls-name">MailTransport</span><span class="kind kind-interface">interface</span></div><p>Small interface for "send this email", implemented by the SMTP and Gmail senders so the rest of the code doesn't care which is used.</p>
+<span class="cls-file">com/booking/auth/notification/MailTransport.java</span></li>
+<li class="cls" data-search="passwordresetemail auth notification class builds the subject and body of the password-reset email. "><div class="cls-head"><span class="cls-name">PasswordResetEmail</span><span class="kind kind-class">class</span></div><p>Builds the subject and body of the password-reset email.</p>
+<span class="cls-file">com/booking/auth/notification/PasswordResetEmail.java</span></li>
+<li class="cls" data-search="passwordresetnotifier auth notification interface interface for &quot;send a reset link to this user&quot;. "><div class="cls-head"><span class="cls-name">PasswordResetNotifier</span><span class="kind kind-interface">interface</span></div><p>Interface for "send a reset link to this user".</p>
+<span class="cls-file">com/booking/auth/notification/PasswordResetNotifier.java</span></li>
+<li class="cls" data-search="smtppasswordresetnotifier auth notification class mail sender over plain smtp. active when auth_smtp_enabled=true. "><div class="cls-head"><span class="cls-name">SmtpPasswordResetNotifier</span><span class="kind kind-class">class</span></div><p>Mail sender over plain SMTP. Active when <code>AUTH_SMTP_ENABLED=true</code>.</p>
+<span class="cls-file">com/booking/auth/notification/SmtpPasswordResetNotifier.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Privacy (GDPR) <span class="pkg-name">gdpr/</span></h4><ul class="classes">
+<li class="cls" data-search="accountmailer auth gdpr class sends the privacy emails: the account-deletion confirmation link, the &quot;your data was exported&quot; notice and the &quot;your account was deleted&quot; notice. "><div class="cls-head"><span class="cls-name">AccountMailer</span><span class="kind kind-class">class</span></div><p>Sends the privacy emails: the account-deletion confirmation link, the "your data was exported" notice and the "your account was deleted" notice.</p>
+<span class="cls-file">com/booking/auth/gdpr/AccountMailer.java</span></li>
+<li class="cls" data-search="gdprcontroller auth gdpr class privacy api: download all your data, request account deletion (sends an email) and confirm deletion with the emailed token. /api/v1/users/me/export /api/v1/users/me/deletion-request /api/v1/auth/account-deletion/confirm"><div class="cls-head"><span class="cls-name">GdprController</span><span class="kind kind-class">class</span></div><p>Privacy API: download all your data, request account deletion (sends an email) and confirm deletion with the emailed token.</p>
+<ul class="eps">
+<li><span class="verb verb-get">GET</span><code>/api/v1/users/me/export</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/users/me/deletion-request</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/auth/account-deletion/confirm</code></li>
+</ul>
+<span class="cls-file">com/booking/auth/gdpr/GdprController.java</span></li>
+<li class="cls" data-search="gdprservice auth gdpr class runs the privacy features. export gathers your data from every service. deletion emails a one-time link, then on confirm checks blockers (hosts with upcoming guest stays, the last admin), asks booking, property and chat to erase their data, deletes the user and tells admins. "><div class="cls-head"><span class="cls-name">GdprService</span><span class="kind kind-class">class</span></div><p>Runs the privacy features. Export gathers your data from every service. Deletion emails a one-time link, then on confirm checks blockers (hosts with upcoming guest stays, the last admin), asks booking, property and chat to erase their data, deletes the user and tells admins.</p>
+<span class="cls-file">com/booking/auth/gdpr/GdprService.java</span></li>
+<li class="cls" data-search="gdprservicesclient auth gdpr class http client used by gdprservice to call the internal gdpr endpoints of booking, property and chat with the shared service secret. "><div class="cls-head"><span class="cls-name">GdprServicesClient</span><span class="kind kind-class">class</span></div><p>HTTP client used by <code>GdprService</code> to call the internal GDPR endpoints of booking, property and chat with the shared service secret.</p>
+<span class="cls-file">com/booking/auth/gdpr/GdprServicesClient.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Entities (database tables) <span class="pkg-name">entity/</span></h4><ul class="classes">
+<li class="cls" data-search="accountdeletiontoken auth entity class database row for an account-deletion confirmation link. stores only a hash of the token, an expiry (30 minutes) and when it was used, so each link works once. "><div class="cls-head"><span class="cls-name">AccountDeletionToken</span><span class="kind kind-class">class</span></div><p>Database row for an account-deletion confirmation link. Stores only a hash of the token, an expiry (30 minutes) and when it was used, so each link works once.</p>
+<span class="cls-file">com/booking/auth/entity/AccountDeletionToken.java</span></li>
+<li class="cls" data-search="authexchangecode auth entity class short-lived, single-use code handed to the browser after google sign-in. the frontend trades it for real tokens, so tokens never appear in a redirect url. "><div class="cls-head"><span class="cls-name">AuthExchangeCode</span><span class="kind kind-class">class</span></div><p>Short-lived, single-use code handed to the browser after Google sign-in. The frontend trades it for real tokens, so tokens never appear in a redirect URL.</p>
+<span class="cls-file">com/booking/auth/entity/AuthExchangeCode.java</span></li>
+<li class="cls" data-search="passwordresettoken auth entity class database row for a password-reset link: hashed token, 1-hour expiry, single use. "><div class="cls-head"><span class="cls-name">PasswordResetToken</span><span class="kind kind-class">class</span></div><p>Database row for a password-reset link: hashed token, 1-hour expiry, single use.</p>
+<span class="cls-file">com/booking/auth/entity/PasswordResetToken.java</span></li>
+<li class="cls" data-search="refreshtoken auth entity class database row for a refresh token: hashed value, expiry and revocation time. tokens are rotated on every refresh and revoked on logout. "><div class="cls-head"><span class="cls-name">RefreshToken</span><span class="kind kind-class">class</span></div><p>Database row for a refresh token: hashed value, expiry and revocation time. Tokens are rotated on every refresh and revoked on logout.</p>
+<span class="cls-file">com/booking/auth/entity/RefreshToken.java</span></li>
+<li class="cls" data-search="role auth entity enum the user roles: visitor, client (guest), owner (host), moderator and admin. "><div class="cls-head"><span class="cls-name">Role</span><span class="kind kind-enum">enum</span></div><p>The user roles: <code>VISITOR</code>, <code>CLIENT</code> (guest), <code>OWNER</code> (host), <code>MODERATOR</code> and <code>ADMIN</code>.</p>
+<span class="cls-file">com/booking/auth/entity/Role.java</span></li>
+<li class="cls" data-search="user auth entity class the users table: email, display name, bcrypt password hash, optional google account id, role, avatar and timestamps. "><div class="cls-head"><span class="cls-name">User</span><span class="kind kind-class">class</span></div><p>The <code>users</code> table: email, display name, BCrypt password hash, optional Google account id, role, avatar and timestamps.</p>
+<span class="cls-file">com/booking/auth/entity/User.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Repositories (database access) <span class="pkg-name">repository/</span></h4><ul class="classes">
+<li class="cls" data-search="accountdeletiontokenrepository auth repository interface database access for deletion tokens: find by hash, clear a user&#x27;s old tokens. "><div class="cls-head"><span class="cls-name">AccountDeletionTokenRepository</span><span class="kind kind-interface">interface</span></div><p>Database access for deletion tokens: find by hash, clear a user's old tokens.</p>
+<span class="cls-file">com/booking/auth/repository/AccountDeletionTokenRepository.java</span></li>
+<li class="cls" data-search="authexchangecoderepository auth repository interface database access for google exchange codes: find by hash. "><div class="cls-head"><span class="cls-name">AuthExchangeCodeRepository</span><span class="kind kind-interface">interface</span></div><p>Database access for Google exchange codes: find by hash.</p>
+<span class="cls-file">com/booking/auth/repository/AuthExchangeCodeRepository.java</span></li>
+<li class="cls" data-search="passwordresettokenrepository auth repository interface database access for reset tokens: find by hash. "><div class="cls-head"><span class="cls-name">PasswordResetTokenRepository</span><span class="kind kind-interface">interface</span></div><p>Database access for reset tokens: find by hash.</p>
+<span class="cls-file">com/booking/auth/repository/PasswordResetTokenRepository.java</span></li>
+<li class="cls" data-search="refreshtokenrepository auth repository interface database access for refresh tokens: find by hash, revoke all of a user&#x27;s tokens (after a password reset). "><div class="cls-head"><span class="cls-name">RefreshTokenRepository</span><span class="kind kind-interface">interface</span></div><p>Database access for refresh tokens: find by hash, revoke all of a user's tokens (after a password reset).</p>
+<span class="cls-file">com/booking/auth/repository/RefreshTokenRepository.java</span></li>
+<li class="cls" data-search="userrepository auth repository interface database access for users: find by email or google id, paged search, count by role, ids by role. "><div class="cls-head"><span class="cls-name">UserRepository</span><span class="kind kind-interface">interface</span></div><p>Database access for users: find by email or Google id, paged search, count by role, ids by role.</p>
+<span class="cls-file">com/booking/auth/repository/UserRepository.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Data shapes (DTOs) <span class="pkg-name">dto/</span></h4><ul class="classes">
+<li class="cls" data-search="adminupdateuserrequest auth dto record body of the admin &quot;edit user&quot; call: optional new display name (3-80 chars) and optional new role. "><div class="cls-head"><span class="cls-name">AdminUpdateUserRequest</span><span class="kind kind-record">record</span></div><p>Body of the admin "edit user" call: optional new display name (3-80 chars) and optional new role.</p>
+<span class="cls-file">com/booking/auth/dto/AdminUpdateUserRequest.java</span></li>
+<li class="cls" data-search="authresponse auth dto record what login, register and refresh return: the access token, its lifetime in seconds and the user. "><div class="cls-head"><span class="cls-name">AuthResponse</span><span class="kind kind-record">record</span></div><p>What login, register and refresh return: the access token, its lifetime in seconds and the user.</p>
+<span class="cls-file">com/booking/auth/dto/AuthResponse.java</span></li>
+<li class="cls" data-search="changepasswordrequest auth dto record body of &quot;change password&quot;: current password and a new one (8-72 chars). "><div class="cls-head"><span class="cls-name">ChangePasswordRequest</span><span class="kind kind-record">record</span></div><p>Body of "change password": current password and a new one (8-72 chars).</p>
+<span class="cls-file">com/booking/auth/dto/ChangePasswordRequest.java</span></li>
+<li class="cls" data-search="loginrequest auth dto record body of the login call: email and password. "><div class="cls-head"><span class="cls-name">LoginRequest</span><span class="kind kind-record">record</span></div><p>Body of the login call: email and password.</p>
+<span class="cls-file">com/booking/auth/dto/LoginRequest.java</span></li>
+<li class="cls" data-search="publicprofile auth dto record the safe, public view of a user (id, display name, avatar, role) shown to other people, without the email. "><div class="cls-head"><span class="cls-name">PublicProfile</span><span class="kind kind-record">record</span></div><p>The safe, public view of a user (id, display name, avatar, role) shown to other people, without the email.</p>
+<span class="cls-file">com/booking/auth/dto/PublicProfile.java</span></li>
+<li class="cls" data-search="recoveryrequest auth dto record body of &quot;forgot password&quot;: the email to send a reset link to. "><div class="cls-head"><span class="cls-name">RecoveryRequest</span><span class="kind kind-record">record</span></div><p>Body of "forgot password": the email to send a reset link to.</p>
+<span class="cls-file">com/booking/auth/dto/RecoveryRequest.java</span></li>
+<li class="cls" data-search="refreshresponse auth dto record result of a token refresh: a new access token and its lifetime. "><div class="cls-head"><span class="cls-name">RefreshResponse</span><span class="kind kind-record">record</span></div><p>Result of a token refresh: a new access token and its lifetime.</p>
+<span class="cls-file">com/booking/auth/dto/RefreshResponse.java</span></li>
+<li class="cls" data-search="registerrequest auth dto record body of sign-up: email, password (8-72 chars), display name (3-80 chars) and role. only client or owner can be chosen, so nobody can sign up as admin. "><div class="cls-head"><span class="cls-name">RegisterRequest</span><span class="kind kind-record">record</span></div><p>Body of sign-up: email, password (8-72 chars), display name (3-80 chars) and role. Only <code>CLIENT</code> or <code>OWNER</code> can be chosen, so nobody can sign up as admin.</p>
+<span class="cls-file">com/booking/auth/dto/RegisterRequest.java</span></li>
+<li class="cls" data-search="resetpasswordrequest auth dto record body of the reset step: the token from the email and the new password. "><div class="cls-head"><span class="cls-name">ResetPasswordRequest</span><span class="kind kind-record">record</span></div><p>Body of the reset step: the token from the email and the new password.</p>
+<span class="cls-file">com/booking/auth/dto/ResetPasswordRequest.java</span></li>
+<li class="cls" data-search="rolesubset auth dto annotation custom validation annotation: &quot;this role must be one of these&quot;. used on registerrequest.role. "><div class="cls-head"><span class="cls-name">RoleSubset</span><span class="kind kind-annotation">annotation</span></div><p>Custom validation annotation: "this role must be one of these". Used on <code>RegisterRequest.role</code>.</p>
+<span class="cls-file">com/booking/auth/dto/RoleSubset.java</span></li>
+<li class="cls" data-search="rolesubsetvalidator auth dto class the code that enforces @rolesubset. "><div class="cls-head"><span class="cls-name">RoleSubsetValidator</span><span class="kind kind-class">class</span></div><p>The code that enforces <code>@RoleSubset</code>.</p>
+<span class="cls-file">com/booking/auth/dto/RoleSubsetValidator.java</span></li>
+<li class="cls" data-search="updateprofilerequest auth dto record body of &quot;edit my profile&quot;: optional display name and avatar url. "><div class="cls-head"><span class="cls-name">UpdateProfileRequest</span><span class="kind kind-record">record</span></div><p>Body of "edit my profile": optional display name and avatar URL.</p>
+<span class="cls-file">com/booking/auth/dto/UpdateProfileRequest.java</span></li>
+<li class="cls" data-search="userpage auth dto record one page of the admin user list, with totals and a count of users per role. "><div class="cls-head"><span class="cls-name">UserPage</span><span class="kind kind-record">record</span></div><p>One page of the admin user list, with totals and a count of users per role.</p>
+<span class="cls-file">com/booking/auth/dto/UserPage.java</span></li>
+<li class="cls" data-search="userresponse auth dto record the full user as returned to the user themself or an admin: id, email, name, role, avatar, creation date. "><div class="cls-head"><span class="cls-name">UserResponse</span><span class="kind kind-record">record</span></div><p>The full user as returned to the user themself or an admin: id, email, name, role, avatar, creation date.</p>
+<span class="cls-file">com/booking/auth/dto/UserResponse.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Security <span class="pkg-name">security/</span></h4><ul class="classes">
+<li class="cls" data-search="authratelimiter auth security class in-memory limiter: at most 10 attempts per operation per client per minute on login, register and recovery. "><div class="cls-head"><span class="cls-name">AuthRateLimiter</span><span class="kind kind-class">class</span></div><p>In-memory limiter: at most 10 attempts per operation per client per minute on login, register and recovery.</p>
+<span class="cls-file">com/booking/auth/security/AuthRateLimiter.java</span></li>
+<li class="cls" data-search="authenticateduser auth security record the signed-in user taken from a valid jwt (id, email, role), available to controllers. "><div class="cls-head"><span class="cls-name">AuthenticatedUser</span><span class="kind kind-record">record</span></div><p>The signed-in user taken from a valid JWT (id, email, role), available to controllers.</p>
+<span class="cls-file">com/booking/auth/security/AuthenticatedUser.java</span></li>
+<li class="cls" data-search="googleauthenticationsuccesshandler auth security class runs after google confirms the user: finds or creates the account, makes an exchange code and redirects the browser back to the frontend with it. "><div class="cls-head"><span class="cls-name">GoogleAuthenticationSuccessHandler</span><span class="kind kind-class">class</span></div><p>Runs after Google confirms the user: finds or creates the account, makes an exchange code and redirects the browser back to the frontend with it.</p>
+<span class="cls-file">com/booking/auth/security/GoogleAuthenticationSuccessHandler.java</span></li>
+<li class="cls" data-search="jwtauthenticationfilter auth security class reads authorization: bearer &amp;lt;token&amp;gt; on each request, verifies it and marks the request as signed in with the right role. "><div class="cls-head"><span class="cls-name">JwtAuthenticationFilter</span><span class="kind kind-class">class</span></div><p>Reads <code>Authorization: Bearer &lt;token&gt;</code> on each request, verifies it and marks the request as signed in with the right role.</p>
+<span class="cls-file">com/booking/auth/security/JwtAuthenticationFilter.java</span></li>
+<li class="cls" data-search="jwtservice auth security class creates and verifies the signed (hs256) access tokens. the same secret is shared with the other services so they can verify tokens themselves. "><div class="cls-head"><span class="cls-name">JwtService</span><span class="kind kind-class">class</span></div><p>Creates and verifies the signed (HS256) access tokens. The same secret is shared with the other services so they can verify tokens themselves.</p>
+<span class="cls-file">com/booking/auth/security/JwtService.java</span></li>
+<li class="cls" data-search="refreshcookiefactory auth security class builds the httponly, samesite=strict refresh-token cookie (secure in production) and the cookie that clears it on logout. "><div class="cls-head"><span class="cls-name">RefreshCookieFactory</span><span class="kind kind-class">class</span></div><p>Builds the HttpOnly, SameSite=Strict refresh-token cookie (Secure in production) and the cookie that clears it on logout.</p>
+<span class="cls-file">com/booking/auth/security/RefreshCookieFactory.java</span></li>
+<li class="cls" data-search="restauthenticationentrypoint auth security class returns a json 401 error instead of an html login page when a request has no valid token. "><div class="cls-head"><span class="cls-name">RestAuthenticationEntryPoint</span><span class="kind kind-class">class</span></div><p>Returns a JSON 401 error instead of an HTML login page when a request has no valid token.</p>
+<span class="cls-file">com/booking/auth/security/RestAuthenticationEntryPoint.java</span></li>
+<li class="cls" data-search="tokenhasher auth security class generates random tokens and hashes them (sha-256) so only hashes are stored in the database. "><div class="cls-head"><span class="cls-name">TokenHasher</span><span class="kind kind-class">class</span></div><p>Generates random tokens and hashes them (SHA-256) so only hashes are stored in the database.</p>
+<span class="cls-file">com/booking/auth/security/TokenHasher.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Configuration <span class="pkg-name">config/</span></h4><ul class="classes">
+<li class="cls" data-search="adminaccountseeder auth config class runs once at startup. creates the platform admin from admin_email / admin_password, or promotes and resyncs an existing account. skips seeding if the password is shorter than 12 characters. "><div class="cls-head"><span class="cls-name">AdminAccountSeeder</span><span class="kind kind-class">class</span></div><p>Runs once at startup. Creates the platform admin from <code>ADMIN_EMAIL</code> / <code>ADMIN_PASSWORD</code>, or promotes and resyncs an existing account. Skips seeding if the password is shorter than 12 characters.</p>
+<span class="cls-file">com/booking/auth/config/AdminAccountSeeder.java</span></li>
+<li class="cls" data-search="authconfigurationvalidator auth config class fails startup early with a clear message when the jwt settings are unsafe (for example a secret shorter than 32 bytes). "><div class="cls-head"><span class="cls-name">AuthConfigurationValidator</span><span class="kind kind-class">class</span></div><p>Fails startup early with a clear message when the JWT settings are unsafe (for example a secret shorter than 32 bytes).</p>
+<span class="cls-file">com/booking/auth/config/AuthConfigurationValidator.java</span></li>
+<li class="cls" data-search="authproperties auth config record typed, validated auth.jwt.* settings: issuer, signing secret (32+ chars), access-token lifetime (default 15 min) and refresh-token lifetime (default 14 days). "><div class="cls-head"><span class="cls-name">AuthProperties</span><span class="kind kind-record">record</span></div><p>Typed, validated <code>auth.jwt.*</code> settings: issuer, signing secret (32+ chars), access-token lifetime (default 15 min) and refresh-token lifetime (default 14 days).</p>
+<span class="cls-file">com/booking/auth/config/AuthProperties.java</span></li>
+<li class="cls" data-search="gmailoauthproperties auth config record settings for sending mail through the gmail api with oauth2: on/off switch, client id, client secret and refresh token. "><div class="cls-head"><span class="cls-name">GmailOAuthProperties</span><span class="kind kind-record">record</span></div><p>Settings for sending mail through the Gmail API with OAuth2: on/off switch, client id, client secret and refresh token.</p>
+<span class="cls-file">com/booking/auth/config/GmailOAuthProperties.java</span></li>
+<li class="cls" data-search="googleoauthconfig auth config class registers google as the oauth2 login provider for &quot;sign in with google&quot;. "><div class="cls-head"><span class="cls-name">GoogleOAuthConfig</span><span class="kind kind-class">class</span></div><p>Registers Google as the OAuth2 login provider for "Sign in with Google".</p>
+<span class="cls-file">com/booking/auth/config/GoogleOAuthConfig.java</span></li>
+<li class="cls" data-search="passwordconfig auth config class provides the bcrypt passwordencoder used to hash and check passwords. "><div class="cls-head"><span class="cls-name">PasswordConfig</span><span class="kind kind-class">class</span></div><p>Provides the BCrypt <code>PasswordEncoder</code> used to hash and check passwords.</p>
+<span class="cls-file">com/booking/auth/config/PasswordConfig.java</span></li>
+<li class="cls" data-search="securityconfig auth config class spring security rules for auth: public routes (register, login, refresh, recovery, google, health, metrics), /api/admin/** for admins only, everything else needs a valid jwt. stateless sessions, jwt filter, json 401 responses and the google login hook. "><div class="cls-head"><span class="cls-name">SecurityConfig</span><span class="kind kind-class">class</span></div><p>Spring Security rules for auth: public routes (register, login, refresh, recovery, Google, health, metrics), <code>/api/admin/**</code> for admins only, everything else needs a valid JWT. Stateless sessions, JWT filter, JSON 401 responses and the Google login hook.</p>
+<span class="cls-file">com/booking/auth/config/SecurityConfig.java</span></li>
+<li class="cls" data-search="smtpconfigurationvalidator auth config class checks at startup that smtp settings are complete when smtp mail is enabled. "><div class="cls-head"><span class="cls-name">SmtpConfigurationValidator</span><span class="kind kind-class">class</span></div><p>Checks at startup that SMTP settings are complete when SMTP mail is enabled.</p>
+<span class="cls-file">com/booking/auth/config/SmtpConfigurationValidator.java</span></li>
+<li class="cls" data-search="smtpproperties auth config record smtp mail settings: on/off switch, sender address and the base url used to build password-reset links. "><div class="cls-head"><span class="cls-name">SmtpProperties</span><span class="kind kind-record">record</span></div><p>SMTP mail settings: on/off switch, sender address and the base URL used to build password-reset links.</p>
+<span class="cls-file">com/booking/auth/config/SmtpProperties.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Errors <span class="pkg-name">exception/</span></h4><ul class="classes">
+<li class="cls" data-search="apierror auth exception record the json error shape every auth error uses: a code, a message and per-field errors. "><div class="cls-head"><span class="cls-name">ApiError</span><span class="kind kind-record">record</span></div><p>The JSON error shape every auth error uses: a code, a message and per-field errors.</p>
+<span class="cls-file">com/booking/auth/exception/ApiError.java</span></li>
+<li class="cls" data-search="apiexception auth exception class base exception that carries an http status and an error code, turned into apierror by the handler. "><div class="cls-head"><span class="cls-name">ApiException</span><span class="kind kind-class">class</span></div><p>Base exception that carries an HTTP status and an error code, turned into <code>ApiError</code> by the handler.</p>
+<span class="cls-file">com/booking/auth/exception/ApiException.java</span></li>
+<li class="cls" data-search="emailalreadyusedexception auth exception class thrown when someone registers with an email that already has an account (http 409). "><div class="cls-head"><span class="cls-name">EmailAlreadyUsedException</span><span class="kind kind-class">class</span></div><p>Thrown when someone registers with an email that already has an account (HTTP 409).</p>
+<span class="cls-file">com/booking/auth/exception/EmailAlreadyUsedException.java</span></li>
+<li class="cls" data-search="globalexceptionhandler auth exception class turns every exception (validation, bad json, wrong method, not found, unexpected) into a clean apierror json response with the right status. "><div class="cls-head"><span class="cls-name">GlobalExceptionHandler</span><span class="kind kind-class">class</span></div><p>Turns every exception (validation, bad JSON, wrong method, not found, unexpected) into a clean <code>ApiError</code> JSON response with the right status.</p>
+<span class="cls-file">com/booking/auth/exception/GlobalExceptionHandler.java</span></li>
+<li class="cls" data-search="invalidcredentialsexception auth exception class wrong email or password (http 401). the message never says which one was wrong. "><div class="cls-head"><span class="cls-name">InvalidCredentialsException</span><span class="kind kind-class">class</span></div><p>Wrong email or password (HTTP 401). The message never says which one was wrong.</p>
+<span class="cls-file">com/booking/auth/exception/InvalidCredentialsException.java</span></li>
+<li class="cls" data-search="invalidtokenexception auth exception class expired, used or unknown refresh/reset/exchange token (http 401). "><div class="cls-head"><span class="cls-name">InvalidTokenException</span><span class="kind kind-class">class</span></div><p>Expired, used or unknown refresh/reset/exchange token (HTTP 401).</p>
+<span class="cls-file">com/booking/auth/exception/InvalidTokenException.java</span></li>
+<li class="cls" data-search="ratelimitexceededexception auth exception class too many attempts from one client in a minute (http 429). "><div class="cls-head"><span class="cls-name">RateLimitExceededException</span><span class="kind kind-class">class</span></div><p>Too many attempts from one client in a minute (HTTP 429).</p>
+<span class="cls-file">com/booking/auth/exception/RateLimitExceededException.java</span></li>
+</ul></div>
+</section>
+<section class="svc" id="svc-property" data-svc="property">
+<header class="svc-head"><h3>Property service</h3><p>Listings, photos, availability, search, moderation and reviews.</p><dl class="svc-meta"><div><dt>Port</dt><dd>8080</dd></div><div><dt>Package</dt><dd><code>com.micro_service.property</code></dd></div><div><dt>Classes</dt><dd>28</dd></div></dl></header>
+<div class="pkg"><h4>Application <span class="pkg-name">property/</span></h4><ul class="classes">
+<li class="cls" data-search="propertyapplication property property class entry point of the property service (served under the /api context path). "><div class="cls-head"><span class="cls-name">PropertyApplication</span><span class="kind kind-class">class</span></div><p>Entry point of the property service (served under the <code>/api</code> context path).</p>
+<span class="cls-file">com/micro_service/property/PropertyApplication.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Controllers (REST API) <span class="pkg-name">controller/</span></h4><ul class="classes">
+<li class="cls" data-search="adminpropertycontroller property controller class moderation api for admins and moderators: list listings by status, approve a listing waiting for review, decline or take down a listing with a reason. /api/v1/admin/properties /api/v1/admin/properties/{propertyid}/approve /api/v1/admin/properties/{propertyid}/decline"><div class="cls-head"><span class="cls-name">AdminPropertyController</span><span class="kind kind-class">class</span></div><p>Moderation API for admins and moderators: list listings by status, approve a listing waiting for review, decline or take down a listing with a reason.</p>
+<ul class="eps">
+<li><span class="verb verb-get">GET</span><code>/api/v1/admin/properties</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/admin/properties/{propertyId}/approve</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/admin/properties/{propertyId}/decline</code></li>
+</ul>
+<span class="cls-file">com/micro_service/property/controller/AdminPropertyController.java</span></li>
+<li class="cls" data-search="apiexceptionhandler property controller class turns property errors (status errors, validation, bad json, database constraint errors) into json responses. "><div class="cls-head"><span class="cls-name">ApiExceptionHandler</span><span class="kind kind-class">class</span></div><p>Turns property errors (status errors, validation, bad JSON, database constraint errors) into JSON responses.</p>
+<span class="cls-file">com/micro_service/property/controller/ApiExceptionHandler.java</span></li>
+<li class="cls" data-search="bookingavailabilitycontroller property controller class internal api used by booking: listing snapshot, a host&#x27;s listing ids, reserve dates for a booking, release them. /api/internal/properties/{propertyid} /api/internal/properties/owner/{ownerid}/ids /api/internal/properties/{propertyid}/availability/reserve /api/internal/properties/{propertyid}/availability/blocks/{bookingid}"><div class="cls-head"><span class="cls-name">BookingAvailabilityController</span><span class="kind kind-class">class</span></div><p>Internal API used by booking: listing snapshot, a host's listing ids, reserve dates for a booking, release them.</p>
+<ul class="eps">
+<li><span class="verb verb-get">GET</span><code>/api/internal/properties/{propertyId}</code><span class="scope">internal</span></li>
+<li><span class="verb verb-get">GET</span><code>/api/internal/properties/owner/{ownerId}/ids</code><span class="scope">internal</span></li>
+<li><span class="verb verb-post">POST</span><code>/api/internal/properties/{propertyId}/availability/reserve</code><span class="scope">internal</span></li>
+<li><span class="verb verb-delete">DELETE</span><code>/api/internal/properties/{propertyId}/availability/blocks/{bookingId}</code><span class="scope">internal</span></li>
+</ul>
+<span class="cls-file">com/micro_service/property/controller/BookingAvailabilityController.java</span></li>
+<li class="cls" data-search="healthcontroller property controller class simple /healthz endpoint for health checks. /api/healthz"><div class="cls-head"><span class="cls-name">HealthController</span><span class="kind kind-class">class</span></div><p>Simple <code>/healthz</code> endpoint for health checks.</p>
+<ul class="eps">
+<li><span class="verb verb-get">GET</span><code>/api/healthz</code><span class="scope">service</span></li>
+</ul>
+<span class="cls-file">com/micro_service/property/controller/HealthController.java</span></li>
+<li class="cls" data-search="propertycontroller property controller class listing api: list and search published stays, open one, and for hosts create, edit, delete, add or remove photos, add or remove available dates, submit for review and unpublish. /api/v1/properties /api/v1/properties/search /api/v1/properties/{propertyid} /api/v1/properties /api/v1/properties/{propertyid} /api/v1/properties/{propertyid} /api/v1/properties/{propertyid}/images /api/v1/properties/{propertyid}/images/{imageid} /api/v1/properties/{propertyid}/availability /api/v1/properties/{propertyid}/availability/{availabilityid} /api/v1/properties/{propertyid}/publish /api/v1/properties/{propertyid}/unpublish"><div class="cls-head"><span class="cls-name">PropertyController</span><span class="kind kind-class">class</span></div><p>Listing API: list and search published stays, open one, and for hosts create, edit, delete, add or remove photos, add or remove available dates, submit for review and unpublish.</p>
+<ul class="eps">
+<li><span class="verb verb-get">GET</span><code>/api/v1/properties</code></li>
+<li><span class="verb verb-get">GET</span><code>/api/v1/properties/search</code></li>
+<li><span class="verb verb-get">GET</span><code>/api/v1/properties/{propertyId}</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/properties</code></li>
+<li><span class="verb verb-patch">PATCH</span><code>/api/v1/properties/{propertyId}</code></li>
+<li><span class="verb verb-delete">DELETE</span><code>/api/v1/properties/{propertyId}</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/properties/{propertyId}/images</code></li>
+<li><span class="verb verb-delete">DELETE</span><code>/api/v1/properties/{propertyId}/images/{imageId}</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/properties/{propertyId}/availability</code></li>
+<li><span class="verb verb-delete">DELETE</span><code>/api/v1/properties/{propertyId}/availability/{availabilityId}</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/properties/{propertyId}/publish</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/properties/{propertyId}/unpublish</code></li>
+</ul>
+<span class="cls-file">com/micro_service/property/controller/PropertyController.java</span></li>
+<li class="cls" data-search="reviewcontroller property controller class reviews of a listing: read them, and post one after your stay. /api/v1/properties/{propertyid}/reviews /api/v1/properties/{propertyid}/reviews"><div class="cls-head"><span class="cls-name">ReviewController</span><span class="kind kind-class">class</span></div><p>Reviews of a listing: read them, and post one after your stay.</p>
+<ul class="eps">
+<li><span class="verb verb-get">GET</span><code>/api/v1/properties/{propertyId}/reviews</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/properties/{propertyId}/reviews</code></li>
+</ul>
+<span class="cls-file">com/micro_service/property/controller/ReviewController.java</span></li>
+<li class="cls" data-search="userpropertycontroller property controller class &quot;my listings&quot; for the signed-in host, in every status except deleted. /api/v1/users/me/properties"><div class="cls-head"><span class="cls-name">UserPropertyController</span><span class="kind kind-class">class</span></div><p>"My listings" for the signed-in host, in every status except deleted.</p>
+<ul class="eps">
+<li><span class="verb verb-get">GET</span><code>/api/v1/users/me/properties</code></li>
+</ul>
+<span class="cls-file">com/micro_service/property/controller/UserPropertyController.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Services (business logic) <span class="pkg-name">service/</span></h4><ul class="classes">
+<li class="cls" data-search="bookingstayclient property service class asks the booking service about one booking (guest, status, check-out) to decide if a review is allowed. "><div class="cls-head"><span class="cls-name">BookingStayClient</span><span class="kind kind-class">class</span></div><p>Asks the booking service about one booking (guest, status, check-out) to decide if a review is allowed.</p>
+<span class="cls-file">com/micro_service/property/service/BookingStayClient.java</span></li>
+<li class="cls" data-search="liveeventpublisher property service class sends property.* and review events to chat: hosts hear about approval or rejection, admins hear about new submissions. "><div class="cls-head"><span class="cls-name">LiveEventPublisher</span><span class="kind kind-class">class</span></div><p>Sends <code>property.*</code> and review events to chat: hosts hear about approval or rejection, admins hear about new submissions.</p>
+<span class="cls-file">com/micro_service/property/service/LiveEventPublisher.java</span></li>
+<li class="cls" data-search="propertysearch property service record the search filters (text, price range, guests, dates, available on, sort) turned into a database query and sort order. "><div class="cls-head"><span class="cls-name">PropertySearch</span><span class="kind kind-record">record</span></div><p>The search filters (text, price range, guests, dates, available on, sort) turned into a database query and sort order.</p>
+<span class="cls-file">com/micro_service/property/service/PropertySearch.java</span></li>
+<li class="cls" data-search="propertyservice property service class core listing logic: create and edit (owner only), photos, availability, submit for review, unpublish, delete, admin approve and decline, search, reserving and releasing dates for bookings, and reviews (only after a confirmed stay is over, once per booking, which updates the rating). "><div class="cls-head"><span class="cls-name">PropertyService</span><span class="kind kind-class">class</span></div><p>Core listing logic: create and edit (owner only), photos, availability, submit for review, unpublish, delete, admin approve and decline, search, reserving and releasing dates for bookings, and reviews (only after a confirmed stay is over, once per booking, which updates the rating).</p>
+<span class="cls-file">com/micro_service/property/service/PropertyService.java</span></li>
+<li class="cls" data-search="userdirectoryclient property service class asks auth for a user&#x27;s display name (shown on reviews). "><div class="cls-head"><span class="cls-name">UserDirectoryClient</span><span class="kind kind-class">class</span></div><p>Asks auth for a user's display name (shown on reviews).</p>
+<span class="cls-file">com/micro_service/property/service/UserDirectoryClient.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Privacy (GDPR) <span class="pkg-name">gdpr/</span></h4><ul class="classes">
+<li class="cls" data-search="propertygdprcontroller property gdpr class internal privacy endpoints: export a user&#x27;s listings and reviews; erase hides their listings and anonymises their reviews. /api/internal/gdpr/users/{userid}/export /api/internal/gdpr/users/{userid}/erase"><div class="cls-head"><span class="cls-name">PropertyGdprController</span><span class="kind kind-class">class</span></div><p>Internal privacy endpoints: export a user's listings and reviews; erase hides their listings and anonymises their reviews.</p>
+<ul class="eps">
+<li><span class="verb verb-get">GET</span><code>/api/internal/gdpr/users/{userId}/export</code><span class="scope">internal</span></li>
+<li><span class="verb verb-post">POST</span><code>/api/internal/gdpr/users/{userId}/erase</code><span class="scope">internal</span></li>
+</ul>
+<span class="cls-file">com/micro_service/property/gdpr/PropertyGdprController.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Entities (database tables) <span class="pkg-name">entity/</span></h4><ul class="classes">
+<li class="cls" data-search="property property entity class the properties table: owner, title, description, address and coordinates, nightly price, max guests, status, moderation info, rating average and count, with its photos, available ranges and booked blocks. "><div class="cls-head"><span class="cls-name">Property</span><span class="kind kind-class">class</span></div><p>The <code>properties</code> table: owner, title, description, address and coordinates, nightly price, max guests, status, moderation info, rating average and count, with its photos, available ranges and booked blocks.</p>
+<span class="cls-file">com/micro_service/property/entity/Property.java</span></li>
+<li class="cls" data-search="propertyavailability property entity class a date range when the host says the listing can be booked. "><div class="cls-head"><span class="cls-name">PropertyAvailability</span><span class="kind kind-class">class</span></div><p>A date range when the host says the listing can be booked.</p>
+<span class="cls-file">com/micro_service/property/entity/PropertyAvailability.java</span></li>
+<li class="cls" data-search="propertybookingblock property entity class dates held by a specific booking, so the same nights can&#x27;t be booked twice. "><div class="cls-head"><span class="cls-name">PropertyBookingBlock</span><span class="kind kind-class">class</span></div><p>Dates held by a specific booking, so the same nights can't be booked twice.</p>
+<span class="cls-file">com/micro_service/property/entity/PropertyBookingBlock.java</span></li>
+<li class="cls" data-search="propertyimage property entity class a listing photo (url or encoded image) with its display order. "><div class="cls-head"><span class="cls-name">PropertyImage</span><span class="kind kind-class">class</span></div><p>A listing photo (URL or encoded image) with its display order.</p>
+<span class="cls-file">com/micro_service/property/entity/PropertyImage.java</span></li>
+<li class="cls" data-search="propertyreview property entity class a guest review: rating, comment, guest name, linked to one booking (one review per stay). can be anonymised when the guest deletes their account. "><div class="cls-head"><span class="cls-name">PropertyReview</span><span class="kind kind-class">class</span></div><p>A guest review: rating, comment, guest name, linked to one booking (one review per stay). Can be anonymised when the guest deletes their account.</p>
+<span class="cls-file">com/micro_service/property/entity/PropertyReview.java</span></li>
+<li class="cls" data-search="propertystatus property entity enum listing states: draft, pending_review, published, rejected, suspended (deleted or taken down). "><div class="cls-head"><span class="cls-name">PropertyStatus</span><span class="kind kind-enum">enum</span></div><p>Listing states: <code>DRAFT</code>, <code>PENDING_REVIEW</code>, <code>PUBLISHED</code>, <code>REJECTED</code>, <code>SUSPENDED</code> (deleted or taken down).</p>
+<span class="cls-file">com/micro_service/property/entity/PropertyStatus.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Repositories (database access) <span class="pkg-name">repository/</span></h4><ul class="classes">
+<li class="cls" data-search="propertyrepository property repository interface database access for listings, including dynamic search (jpaspecificationexecutor), owner lists and status filters. "><div class="cls-head"><span class="cls-name">PropertyRepository</span><span class="kind kind-interface">interface</span></div><p>Database access for listings, including dynamic search (<code>JpaSpecificationExecutor</code>), owner lists and status filters.</p>
+<span class="cls-file">com/micro_service/property/repository/PropertyRepository.java</span></li>
+<li class="cls" data-search="propertyreviewrepository property repository interface database access for reviews: by listing, by booking, average rating, count. "><div class="cls-head"><span class="cls-name">PropertyReviewRepository</span><span class="kind kind-interface">interface</span></div><p>Database access for reviews: by listing, by booking, average rating, count.</p>
+<span class="cls-file">com/micro_service/property/repository/PropertyReviewRepository.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Data shapes (DTOs) <span class="pkg-name">dto/</span></h4><ul class="classes">
+<li class="cls" data-search="propertyrequests property dto class request bodies for listings: create, update, image, availability, decline (reason), review and reservation (from booking). "><div class="cls-head"><span class="cls-name">PropertyRequests</span><span class="kind kind-class">class</span></div><p>Request bodies for listings: <code>Create</code>, <code>Update</code>, <code>Image</code>, <code>Availability</code>, <code>Decline</code> (reason), <code>Review</code> and <code>Reservation</code> (from booking).</p>
+<span class="cls-file">com/micro_service/property/dto/PropertyRequests.java</span></li>
+<li class="cls" data-search="propertyresponses property dto class response shapes: propertyview, image, availability, review, reviewresult and searchpage. "><div class="cls-head"><span class="cls-name">PropertyResponses</span><span class="kind kind-class">class</span></div><p>Response shapes: <code>PropertyView</code>, <code>Image</code>, <code>Availability</code>, <code>Review</code>, <code>ReviewResult</code> and <code>SearchPage</code>.</p>
+<span class="cls-file">com/micro_service/property/dto/PropertyResponses.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Security <span class="pkg-name">security/</span></h4><ul class="classes">
+<li class="cls" data-search="jwtauthenticationfilter property security class verifies the jwt locally with the shared secret and marks the request as signed in. "><div class="cls-head"><span class="cls-name">JwtAuthenticationFilter</span><span class="kind kind-class">class</span></div><p>Verifies the JWT locally with the shared secret and marks the request as signed in.</p>
+<span class="cls-file">com/micro_service/property/security/JwtAuthenticationFilter.java</span></li>
+<li class="cls" data-search="jwtproperties property security record jwt issuer and secret shared with auth. "><div class="cls-head"><span class="cls-name">JwtProperties</span><span class="kind kind-record">record</span></div><p>JWT issuer and secret shared with auth.</p>
+<span class="cls-file">com/micro_service/property/security/JwtProperties.java</span></li>
+<li class="cls" data-search="securityconfig property security class security rules for property: browsing and search (get) are public, internal and health routes are open, /admin/** needs admin or moderator, and every change needs a signed-in user. "><div class="cls-head"><span class="cls-name">SecurityConfig</span><span class="kind kind-class">class</span></div><p>Security rules for property: browsing and search (GET) are public, internal and health routes are open, <code>/admin/**</code> needs <code>ADMIN</code> or <code>MODERATOR</code>, and every change needs a signed-in user.</p>
+<span class="cls-file">com/micro_service/property/security/SecurityConfig.java</span></li>
+<li class="cls" data-search="useridentity property security class helper that reads the signed-in user&#x27;s id and role from the request. "><div class="cls-head"><span class="cls-name">UserIdentity</span><span class="kind kind-class">class</span></div><p>Helper that reads the signed-in user's id and role from the request.</p>
+<span class="cls-file">com/micro_service/property/security/UserIdentity.java</span></li>
+</ul></div>
+</section>
+<section class="svc" id="svc-booking" data-svc="booking">
+<header class="svc-head"><h3>Booking service</h3><p>Stay requests, host accept/decline, cancellations and status history.</p><dl class="svc-meta"><div><dt>Port</dt><dd>8082</dd></div><div><dt>Package</dt><dd><code>com.booking.booking</code></dd></div><div><dt>Classes</dt><dd>27</dd></div></dl></header>
+<div class="pkg"><h4>Application <span class="pkg-name">booking/</span></h4><ul class="classes">
+<li class="cls" data-search="bookingapplication booking booking class entry point of the booking service. "><div class="cls-head"><span class="cls-name">BookingApplication</span><span class="kind kind-class">class</span></div><p>Entry point of the booking service.</p>
+<span class="cls-file">com/booking/booking/BookingApplication.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Controllers (REST API) <span class="pkg-name">controller/</span></h4><ul class="classes">
+<li class="cls" data-search="adminbookingcontroller booking controller class admin-only list of every booking on the platform. /api/v1/admin/bookings"><div class="cls-head"><span class="cls-name">AdminBookingController</span><span class="kind kind-class">class</span></div><p>Admin-only list of every booking on the platform.</p>
+<ul class="eps">
+<li><span class="verb verb-get">GET</span><code>/api/v1/admin/bookings</code></li>
+</ul>
+<span class="cls-file">com/booking/booking/controller/AdminBookingController.java</span></li>
+<li class="cls" data-search="apiexceptionhandler booking controller class turns booking errors into json with the right http status: 404 not found, 409 conflict, 403 forbidden, 400 validation, 503 when the property service can&#x27;t be reached. "><div class="cls-head"><span class="cls-name">ApiExceptionHandler</span><span class="kind kind-class">class</span></div><p>Turns booking errors into JSON with the right HTTP status: 404 not found, 409 conflict, 403 forbidden, 400 validation, 503 when the property service can't be reached.</p>
+<span class="cls-file">com/booking/booking/controller/ApiExceptionHandler.java</span></li>
+<li class="cls" data-search="bookingcontroller booking controller class booking api: request a stay, list your trips (guest), list requests for your listings (host), open one booking, cancel (guest), accept or decline (host). /api/v1/bookings /api/v1/bookings/me /api/v1/bookings/host /api/v1/bookings/{bookingid} /api/v1/bookings/{bookingid}/cancel /api/v1/bookings/{bookingid}/accept /api/v1/bookings/{bookingid}/decline"><div class="cls-head"><span class="cls-name">BookingController</span><span class="kind kind-class">class</span></div><p>Booking API: request a stay, list your trips (guest), list requests for your listings (host), open one booking, cancel (guest), accept or decline (host).</p>
+<ul class="eps">
+<li><span class="verb verb-post">POST</span><code>/api/v1/bookings</code></li>
+<li><span class="verb verb-get">GET</span><code>/api/v1/bookings/me</code></li>
+<li><span class="verb verb-get">GET</span><code>/api/v1/bookings/host</code></li>
+<li><span class="verb verb-get">GET</span><code>/api/v1/bookings/{bookingId}</code></li>
+<li><span class="verb verb-patch">PATCH</span><code>/api/v1/bookings/{bookingId}/cancel</code></li>
+<li><span class="verb verb-patch">PATCH</span><code>/api/v1/bookings/{bookingId}/accept</code></li>
+<li><span class="verb verb-patch">PATCH</span><code>/api/v1/bookings/{bookingId}/decline</code></li>
+</ul>
+<span class="cls-file">com/booking/booking/controller/BookingController.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Services (business logic) <span class="pkg-name">service/</span></h4><ul class="classes">
+<li class="cls" data-search="bookingservice booking service class core booking logic. create: validates dates, guests and ownership, gets the price from property, computes nights x price, checks for overlaps, saves as pending_host and reserves the dates on the listing. accept, decline and cancel move the state and free dates when needed. every change is logged in the history and sent as a live event. "><div class="cls-head"><span class="cls-name">BookingService</span><span class="kind kind-class">class</span></div><p>Core booking logic. Create: validates dates, guests and ownership, gets the price from property, computes nights x price, checks for overlaps, saves as <code>PENDING_HOST</code> and reserves the dates on the listing. Accept, decline and cancel move the state and free dates when needed. Every change is logged in the history and sent as a live event.</p>
+<span class="cls-file">com/booking/booking/service/BookingService.java</span></li>
+<li class="cls" data-search="liveeventpublisher booking service class sends booking.* events (created, accepted, declined, cancelled) to chat so the guest and host get a live update and a notification. "><div class="cls-head"><span class="cls-name">LiveEventPublisher</span><span class="kind kind-class">class</span></div><p>Sends <code>booking.*</code> events (created, accepted, declined, cancelled) to chat so the guest and host get a live update and a notification.</p>
+<span class="cls-file">com/booking/booking/service/LiveEventPublisher.java</span></li>
+<li class="cls" data-search="propertyavailabilityclient booking service class http client for the property service: get a listing snapshot (owner, price, max guests, status), list a host&#x27;s listing ids, reserve dates and release dates. "><div class="cls-head"><span class="cls-name">PropertyAvailabilityClient</span><span class="kind kind-class">class</span></div><p>HTTP client for the property service: get a listing snapshot (owner, price, max guests, status), list a host's listing ids, reserve dates and release dates.</p>
+<span class="cls-file">com/booking/booking/service/PropertyAvailabilityClient.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Privacy (GDPR) <span class="pkg-name">gdpr/</span></h4><ul class="classes">
+<li class="cls" data-search="bookinggdprcontroller booking gdpr class internal privacy endpoints called by auth: export a user&#x27;s bookings, report what blocks deletion (guests arriving at their listings), and erase (cancel their upcoming trips). /internal/gdpr/users/{userid}/export /internal/gdpr/users/{userid}/blockers /internal/gdpr/users/{userid}/erase"><div class="cls-head"><span class="cls-name">BookingGdprController</span><span class="kind kind-class">class</span></div><p>Internal privacy endpoints called by auth: export a user's bookings, report what blocks deletion (guests arriving at their listings), and erase (cancel their upcoming trips).</p>
+<ul class="eps">
+<li><span class="verb verb-get">GET</span><code>/internal/gdpr/users/{userId}/export</code><span class="scope">internal</span></li>
+<li><span class="verb verb-get">GET</span><code>/internal/gdpr/users/{userId}/blockers</code><span class="scope">internal</span></li>
+<li><span class="verb verb-post">POST</span><code>/internal/gdpr/users/{userId}/erase</code><span class="scope">internal</span></li>
+</ul>
+<span class="cls-file">com/booking/booking/gdpr/BookingGdprController.java</span></li>
+<li class="cls" data-search="bookinggdprservice booking gdpr class the privacy logic for bookings. erase cancels the user&#x27;s upcoming active trips, frees the dates and notifies hosts; past bookings stay for the hosts&#x27; records. "><div class="cls-head"><span class="cls-name">BookingGdprService</span><span class="kind kind-class">class</span></div><p>The privacy logic for bookings. Erase cancels the user's upcoming active trips, frees the dates and notifies hosts; past bookings stay for the hosts' records.</p>
+<span class="cls-file">com/booking/booking/gdpr/BookingGdprService.java</span></li>
+<li class="cls" data-search="internalsecret booking gdpr class checks the x-service-secret header on internal calls, using a constant-time comparison. "><div class="cls-head"><span class="cls-name">InternalSecret</span><span class="kind kind-class">class</span></div><p>Checks the <code>X-Service-Secret</code> header on internal calls, using a constant-time comparison.</p>
+<span class="cls-file">com/booking/booking/gdpr/InternalSecret.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Entities (database tables) <span class="pkg-name">entity/</span></h4><ul class="classes">
+<li class="cls" data-search="booking booking entity class the bookings table, with the rules for host accept/decline and guest cancel built into the entity. "><div class="cls-head"><span class="cls-name">Booking</span><span class="kind kind-class">class</span></div><p>The <code>bookings</code> table, with the rules for host accept/decline and guest cancel built into the entity.</p>
+<span class="cls-file">com/booking/booking/entity/Booking.java</span></li>
+<li class="cls" data-search="bookingstatus booking entity enum booking states: pending_payment, pending_host, confirmed, cancelled, declined, completed, expired. "><div class="cls-head"><span class="cls-name">BookingStatus</span><span class="kind kind-enum">enum</span></div><p>Booking states: <code>PENDING_PAYMENT</code>, <code>PENDING_HOST</code>, <code>CONFIRMED</code>, <code>CANCELLED</code>, <code>DECLINED</code>, <code>COMPLETED</code>, <code>EXPIRED</code>.</p>
+<span class="cls-file">com/booking/booking/entity/BookingStatus.java</span></li>
+<li class="cls" data-search="bookingstatushistory booking entity class audit trail row: every status change with old status, new status, who did it and when. "><div class="cls-head"><span class="cls-name">BookingStatusHistory</span><span class="kind kind-class">class</span></div><p>Audit trail row: every status change with old status, new status, who did it and when.</p>
+<span class="cls-file">com/booking/booking/entity/BookingStatusHistory.java</span></li>
+<li class="cls" data-search="paymentstatus booking entity enum payment states: unpaid, pending, paid, refunded, failed. "><div class="cls-head"><span class="cls-name">PaymentStatus</span><span class="kind kind-enum">enum</span></div><p>Payment states: <code>UNPAID</code>, <code>PENDING</code>, <code>PAID</code>, <code>REFUNDED</code>, <code>FAILED</code>.</p>
+<span class="cls-file">com/booking/booking/entity/PaymentStatus.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Repositories (database access) <span class="pkg-name">repository/</span></h4><ul class="classes">
+<li class="cls" data-search="bookingrepository booking repository interface database access for bookings: by guest, by property list, and the overlap check for active bookings. "><div class="cls-head"><span class="cls-name">BookingRepository</span><span class="kind kind-interface">interface</span></div><p>Database access for bookings: by guest, by property list, and the overlap check for active bookings.</p>
+<span class="cls-file">com/booking/booking/repository/BookingRepository.java</span></li>
+<li class="cls" data-search="bookingstatushistoryrepository booking repository interface database access for the status history. "><div class="cls-head"><span class="cls-name">BookingStatusHistoryRepository</span><span class="kind kind-interface">interface</span></div><p>Database access for the status history.</p>
+<span class="cls-file">com/booking/booking/repository/BookingStatusHistoryRepository.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Request bodies <span class="pkg-name">request/</span></h4><ul class="classes">
+<li class="cls" data-search="createbookingrequest booking request record body of &quot;book this stay&quot;: property id, check-in (today or later), check-out, guest count and currency (mad by default). "><div class="cls-head"><span class="cls-name">CreateBookingRequest</span><span class="kind kind-record">record</span></div><p>Body of "book this stay": property id, check-in (today or later), check-out, guest count and currency (MAD by default).</p>
+<span class="cls-file">com/booking/booking/dto/request/CreateBookingRequest.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Responses <span class="pkg-name">response/</span></h4><ul class="classes">
+<li class="cls" data-search="bookingresponse booking response record a booking as shown to users: dates, guests, nights, total price, currency, status, payment status and timestamps. "><div class="cls-head"><span class="cls-name">BookingResponse</span><span class="kind kind-record">record</span></div><p>A booking as shown to users: dates, guests, nights, total price, currency, status, payment status and timestamps.</p>
+<span class="cls-file">com/booking/booking/dto/response/BookingResponse.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Security <span class="pkg-name">security/</span></h4><ul class="classes">
+<li class="cls" data-search="authenticateduser booking security class helper that returns the signed-in user&#x27;s id from the security context. "><div class="cls-head"><span class="cls-name">AuthenticatedUser</span><span class="kind kind-class">class</span></div><p>Helper that returns the signed-in user's id from the security context.</p>
+<span class="cls-file">com/booking/booking/security/AuthenticatedUser.java</span></li>
+<li class="cls" data-search="jwtauthenticationfilter booking security class verifies the jwt locally with the shared secret and marks the request as signed in. "><div class="cls-head"><span class="cls-name">JwtAuthenticationFilter</span><span class="kind kind-class">class</span></div><p>Verifies the JWT locally with the shared secret and marks the request as signed in.</p>
+<span class="cls-file">com/booking/booking/security/JwtAuthenticationFilter.java</span></li>
+<li class="cls" data-search="jwtproperties booking security record jwt issuer and secret shared with auth. "><div class="cls-head"><span class="cls-name">JwtProperties</span><span class="kind kind-record">record</span></div><p>JWT issuer and secret shared with auth.</p>
+<span class="cls-file">com/booking/booking/security/JwtProperties.java</span></li>
+<li class="cls" data-search="securityconfig booking security class security rules for booking: health and metrics public, /api/admin/** for admins, everything else signed in. enables method-level role checks. "><div class="cls-head"><span class="cls-name">SecurityConfig</span><span class="kind kind-class">class</span></div><p>Security rules for booking: health and metrics public, <code>/api/admin/**</code> for admins, everything else signed in. Enables method-level role checks.</p>
+<span class="cls-file">com/booking/booking/security/SecurityConfig.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Errors <span class="pkg-name">exception/</span></h4><ul class="classes">
+<li class="cls" data-search="bookingconflictexception booking exception class the stay can&#x27;t be booked as asked: dates taken, listing not open, no price (http 409). "><div class="cls-head"><span class="cls-name">BookingConflictException</span><span class="kind kind-class">class</span></div><p>The stay can't be booked as asked: dates taken, listing not open, no price (HTTP 409).</p>
+<span class="cls-file">com/booking/booking/exception/BookingConflictException.java</span></li>
+<li class="cls" data-search="bookingdependencyexception booking exception class the property service didn&#x27;t answer or failed (http 503). "><div class="cls-head"><span class="cls-name">BookingDependencyException</span><span class="kind kind-class">class</span></div><p>The property service didn't answer or failed (HTTP 503).</p>
+<span class="cls-file">com/booking/booking/exception/BookingDependencyException.java</span></li>
+<li class="cls" data-search="bookingforbiddenexception booking exception class you&#x27;re not allowed to see or change this booking (http 403). "><div class="cls-head"><span class="cls-name">BookingForbiddenException</span><span class="kind kind-class">class</span></div><p>You're not allowed to see or change this booking (HTTP 403).</p>
+<span class="cls-file">com/booking/booking/exception/BookingForbiddenException.java</span></li>
+<li class="cls" data-search="bookingvalidationexception booking exception class invalid request: past check-in, check-out before check-in, too many guests, booking your own listing (http 400). "><div class="cls-head"><span class="cls-name">BookingValidationException</span><span class="kind kind-class">class</span></div><p>Invalid request: past check-in, check-out before check-in, too many guests, booking your own listing (HTTP 400).</p>
+<span class="cls-file">com/booking/booking/exception/BookingValidationException.java</span></li>
+<li class="cls" data-search="resourcenotfoundexception booking exception class booking not found (http 404). "><div class="cls-head"><span class="cls-name">ResourceNotFoundException</span><span class="kind kind-class">class</span></div><p>Booking not found (HTTP 404).</p>
+<span class="cls-file">com/booking/booking/exception/ResourceNotFoundException.java</span></li>
+</ul></div>
+</section>
+<section class="svc" id="svc-chat" data-svc="chat">
+<header class="svc-head"><h3>Chat service</h3><p>Conversations, messages over WebSocket, notifications and the live event hub.</p><dl class="svc-meta"><div><dt>Port</dt><dd>8083</dd></div><div><dt>Package</dt><dd><code>com.booking.chat</code></dd></div><div><dt>Classes</dt><dd>28</dd></div></dl></header>
+<div class="pkg"><h4>Application <span class="pkg-name">chat/</span></h4><ul class="classes">
+<li class="cls" data-search="chatapplication chat chat class entry point of the chat service. "><div class="cls-head"><span class="cls-name">ChatApplication</span><span class="kind kind-class">class</span></div><p>Entry point of the chat service.</p>
+<span class="cls-file">com/booking/chat/ChatApplication.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Controllers (REST API) <span class="pkg-name">controller/</span></h4><ul class="classes">
+<li class="cls" data-search="chatcontroller chat controller class rest side of messaging: list your conversations, start one, load messages, send a message, mark as read, and get a one-time websocket ticket. /api/v1/conversations /api/v1/conversations /api/v1/conversations/{id}/messages /api/v1/conversations/{id}/messages /api/v1/conversations/{id}/read /api/v1/chat/ws-ticket"><div class="cls-head"><span class="cls-name">ChatController</span><span class="kind kind-class">class</span></div><p>REST side of messaging: list your conversations, start one, load messages, send a message, mark as read, and get a one-time WebSocket ticket.</p>
+<ul class="eps">
+<li><span class="verb verb-get">GET</span><code>/api/v1/conversations</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/conversations</code></li>
+<li><span class="verb verb-get">GET</span><code>/api/v1/conversations/{id}/messages</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/conversations/{id}/messages</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/conversations/{id}/read</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/chat/ws-ticket</code></li>
+</ul>
+<span class="cls-file">com/booking/chat/controller/ChatController.java</span></li>
+<li class="cls" data-search="chatexceptionhandler chat controller class turns chat errors into json responses with the right status. "><div class="cls-head"><span class="cls-name">ChatExceptionHandler</span><span class="kind kind-class">class</span></div><p>Turns chat errors into JSON responses with the right status.</p>
+<span class="cls-file">com/booking/chat/controller/ChatExceptionHandler.java</span></li>
+<li class="cls" data-search="internaleventcontroller chat controller class the platform&#x27;s event hub. other services post events here (with the shared secret). chat pushes each one to the connected users, roles or everyone over websocket and also stores it as a notification. /internal/events"><div class="cls-head"><span class="cls-name">InternalEventController</span><span class="kind kind-class">class</span></div><p>The platform's event hub. Other services POST events here (with the shared secret). Chat pushes each one to the connected users, roles or everyone over WebSocket and also stores it as a notification.</p>
+<ul class="eps">
+<li><span class="verb verb-post">POST</span><code>/internal/events</code><span class="scope">internal</span></li>
+</ul>
+<span class="cls-file">com/booking/chat/controller/InternalEventController.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Services (business logic) <span class="pkg-name">service/</span></h4><ul class="classes">
+<li class="cls" data-search="chatservice chat service class conversation and message logic: list with last message and unread count, create (or reuse) a conversation, load and save messages without duplicates, mark as read, find a user&#x27;s chat partners. "><div class="cls-head"><span class="cls-name">ChatService</span><span class="kind kind-class">class</span></div><p>Conversation and message logic: list with last message and unread count, create (or reuse) a conversation, load and save messages without duplicates, mark as read, find a user's chat partners.</p>
+<span class="cls-file">com/booking/chat/service/ChatService.java</span></li>
+<li class="cls" data-search="wsticketservice chat service class issues random one-time tickets (valid 60 s) for opening the websocket, since browsers can&#x27;t send an authorization header on a websocket. each ticket is removed when used. "><div class="cls-head"><span class="cls-name">WsTicketService</span><span class="kind kind-class">class</span></div><p>Issues random one-time tickets (valid 60 s) for opening the WebSocket, since browsers can't send an <code>Authorization</code> header on a WebSocket. Each ticket is removed when used.</p>
+<span class="cls-file">com/booking/chat/service/WsTicketService.java</span></li>
+</ul></div>
+<div class="pkg"><h4>WebSocket <span class="pkg-name">websocket/</span></h4><ul class="classes">
+<li class="cls" data-search="chatwebsockethandler chat websocket class the live connection. handles ping, typing (throttled) and message frames, broadcasts new messages and an ack to the sender, tracks who is online (presence), stores a notification for the recipient, and pushes platform events to the right users. "><div class="cls-head"><span class="cls-name">ChatWebSocketHandler</span><span class="kind kind-class">class</span></div><p>The live connection. Handles <code>ping</code>, <code>typing</code> (throttled) and <code>message</code> frames, broadcasts new messages and an <code>ack</code> to the sender, tracks who is online (<code>presence</code>), stores a notification for the recipient, and pushes platform events to the right users.</p>
+<span class="cls-file">com/booking/chat/websocket/ChatWebSocketHandler.java</span></li>
+<li class="cls" data-search="tickethandshakeinterceptor chat websocket class checks the ?ticket= on the websocket handshake and refuses the connection if it&#x27;s missing, expired or used. "><div class="cls-head"><span class="cls-name">TicketHandshakeInterceptor</span><span class="kind kind-class">class</span></div><p>Checks the <code>?ticket=</code> on the WebSocket handshake and refuses the connection if it's missing, expired or used.</p>
+<span class="cls-file">com/booking/chat/websocket/TicketHandshakeInterceptor.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Notifications & mail <span class="pkg-name">notification/</span></h4><ul class="classes">
+<li class="cls" data-search="authdirectoryclient chat notification class asks auth which user ids have a role (for &quot;notify all admins&quot;), with a short cache that is cleared when roles change. "><div class="cls-head"><span class="cls-name">AuthDirectoryClient</span><span class="kind kind-class">class</span></div><p>Asks auth which user ids have a role (for "notify all admins"), with a short cache that is cleared when roles change.</p>
+<span class="cls-file">com/booking/chat/notification/AuthDirectoryClient.java</span></li>
+<li class="cls" data-search="notification chat notification class the notifications table: recipient, type, json data, a group key (so repeated events update one notification instead of piling up) and read time. "><div class="cls-head"><span class="cls-name">Notification</span><span class="kind kind-class">class</span></div><p>The <code>notifications</code> table: recipient, type, JSON data, a group key (so repeated events update one notification instead of piling up) and read time.</p>
+<span class="cls-file">com/booking/chat/notification/Notification.java</span></li>
+<li class="cls" data-search="notificationcontroller chat notification class notification api for the bell menu: list, mark one or all as read, delete one, clear all. /api/v1/notifications /api/v1/notifications/{id}/read /api/v1/notifications/read-all /api/v1/notifications/{id} /api/v1/notifications"><div class="cls-head"><span class="cls-name">NotificationController</span><span class="kind kind-class">class</span></div><p>Notification API for the bell menu: list, mark one or all as read, delete one, clear all.</p>
+<ul class="eps">
+<li><span class="verb verb-get">GET</span><code>/api/v1/notifications</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/notifications/{id}/read</code></li>
+<li><span class="verb verb-post">POST</span><code>/api/v1/notifications/read-all</code></li>
+<li><span class="verb verb-delete">DELETE</span><code>/api/v1/notifications/{id}</code></li>
+<li><span class="verb verb-delete">DELETE</span><code>/api/v1/notifications</code></li>
+</ul>
+<span class="cls-file">com/booking/chat/notification/NotificationController.java</span></li>
+<li class="cls" data-search="notificationrepository chat notification interface database access for notifications: paged per user, unread count, the open notification for a group key, delete for a user. "><div class="cls-head"><span class="cls-name">NotificationRepository</span><span class="kind kind-interface">interface</span></div><p>Database access for notifications: paged per user, unread count, the open notification for a group key, delete for a user.</p>
+<span class="cls-file">com/booking/chat/notification/NotificationRepository.java</span></li>
+<li class="cls" data-search="notificationservice chat notification class creates notifications for users or whole roles (merging grouped ones), and lists, reads and deletes them. "><div class="cls-head"><span class="cls-name">NotificationService</span><span class="kind kind-class">class</span></div><p>Creates notifications for users or whole roles (merging grouped ones), and lists, reads and deletes them.</p>
+<span class="cls-file">com/booking/chat/notification/NotificationService.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Privacy (GDPR) <span class="pkg-name">gdpr/</span></h4><ul class="classes">
+<li class="cls" data-search="chatgdprcontroller chat gdpr class internal privacy endpoints: export a user&#x27;s conversations, sent messages and notifications; erase deletes their messages, read markers and notifications. /internal/gdpr/users/{userid}/export /internal/gdpr/users/{userid}/erase"><div class="cls-head"><span class="cls-name">ChatGdprController</span><span class="kind kind-class">class</span></div><p>Internal privacy endpoints: export a user's conversations, sent messages and notifications; erase deletes their messages, read markers and notifications.</p>
+<ul class="eps">
+<li><span class="verb verb-get">GET</span><code>/internal/gdpr/users/{userId}/export</code><span class="scope">internal</span></li>
+<li><span class="verb verb-post">POST</span><code>/internal/gdpr/users/{userId}/erase</code><span class="scope">internal</span></li>
+</ul>
+<span class="cls-file">com/booking/chat/gdpr/ChatGdprController.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Entities (database tables) <span class="pkg-name">entity/</span></h4><ul class="classes">
+<li class="cls" data-search="chatmessage chat entity class the chat_messages table: conversation, sender, text, the client&#x27;s own message id (to avoid duplicates) and time. "><div class="cls-head"><span class="cls-name">ChatMessage</span><span class="kind kind-class">class</span></div><p>The <code>chat_messages</code> table: conversation, sender, text, the client's own message id (to avoid duplicates) and time.</p>
+<span class="cls-file">com/booking/chat/entity/ChatMessage.java</span></li>
+<li class="cls" data-search="chatread chat entity class the chat_reads table: when each user last read each conversation, used for unread counts. "><div class="cls-head"><span class="cls-name">ChatRead</span><span class="kind kind-class">class</span></div><p>The <code>chat_reads</code> table: when each user last read each conversation, used for unread counts.</p>
+<span class="cls-file">com/booking/chat/entity/ChatRead.java</span></li>
+<li class="cls" data-search="conversation chat entity class the chat_conversations table: the two participants and the listing it&#x27;s about. "><div class="cls-head"><span class="cls-name">Conversation</span><span class="kind kind-class">class</span></div><p>The <code>chat_conversations</code> table: the two participants and the listing it's about.</p>
+<span class="cls-file">com/booking/chat/entity/Conversation.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Repositories (database access) <span class="pkg-name">repository/</span></h4><ul class="classes">
+<li class="cls" data-search="chatmessagerepository chat repository interface database access for messages: by conversation, latest message, unread count, delete by sender. "><div class="cls-head"><span class="cls-name">ChatMessageRepository</span><span class="kind kind-interface">interface</span></div><p>Database access for messages: by conversation, latest message, unread count, delete by sender.</p>
+<span class="cls-file">com/booking/chat/repository/ChatMessageRepository.java</span></li>
+<li class="cls" data-search="chatreadrepository chat repository interface database access for read markers. "><div class="cls-head"><span class="cls-name">ChatReadRepository</span><span class="kind kind-interface">interface</span></div><p>Database access for read markers.</p>
+<span class="cls-file">com/booking/chat/repository/ChatReadRepository.java</span></li>
+<li class="cls" data-search="conversationrepository chat repository interface database access for conversations: by participant, and &quot;does a conversation already exist between these two about this listing&quot;. "><div class="cls-head"><span class="cls-name">ConversationRepository</span><span class="kind kind-interface">interface</span></div><p>Database access for conversations: by participant, and "does a conversation already exist between these two about this listing".</p>
+<span class="cls-file">com/booking/chat/repository/ConversationRepository.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Data shapes (DTOs) <span class="pkg-name">dto/</span></h4><ul class="classes">
+<li class="cls" data-search="chatdtos chat dto class the data shapes chat sends and receives: message, conversation, wsticket, createconversation, sendmessage. "><div class="cls-head"><span class="cls-name">ChatDtos</span><span class="kind kind-class">class</span></div><p>The data shapes chat sends and receives: <code>Message</code>, <code>Conversation</code>, <code>WsTicket</code>, <code>CreateConversation</code>, <code>SendMessage</code>.</p>
+<span class="cls-file">com/booking/chat/dto/ChatDtos.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Security <span class="pkg-name">security/</span></h4><ul class="classes">
+<li class="cls" data-search="authenticateduser chat security record the signed-in user (id, email, role) taken from the jwt or the websocket ticket. "><div class="cls-head"><span class="cls-name">AuthenticatedUser</span><span class="kind kind-record">record</span></div><p>The signed-in user (id, email, role) taken from the JWT or the WebSocket ticket.</p>
+<span class="cls-file">com/booking/chat/security/AuthenticatedUser.java</span></li>
+<li class="cls" data-search="currentuser chat security class helper that returns the signed-in user&#x27;s id. "><div class="cls-head"><span class="cls-name">CurrentUser</span><span class="kind kind-class">class</span></div><p>Helper that returns the signed-in user's id.</p>
+<span class="cls-file">com/booking/chat/security/CurrentUser.java</span></li>
+<li class="cls" data-search="identitygrpcclient chat security class grpc client for identityservice.validateaccesstoken (defined in identity.proto). only used as a fallback when the token can&#x27;t be checked locally; auth doesn&#x27;t run this grpc server in the current setup, so the local check does the work. "><div class="cls-head"><span class="cls-name">IdentityGrpcClient</span><span class="kind kind-class">class</span></div><p>gRPC client for <code>IdentityService.ValidateAccessToken</code> (defined in <code>identity.proto</code>). Only used as a fallback when the token can't be checked locally; auth doesn't run this gRPC server in the current setup, so the local check does the work.</p>
+<span class="cls-file">com/booking/chat/security/IdentityGrpcClient.java</span></li>
+<li class="cls" data-search="jwtauthenticationfilter chat security class verifies the jwt locally with the shared secret (falling back to grpc) and marks the request as signed in. "><div class="cls-head"><span class="cls-name">JwtAuthenticationFilter</span><span class="kind kind-class">class</span></div><p>Verifies the JWT locally with the shared secret (falling back to gRPC) and marks the request as signed in.</p>
+<span class="cls-file">com/booking/chat/security/JwtAuthenticationFilter.java</span></li>
+</ul></div>
+<div class="pkg"><h4>Configuration <span class="pkg-name">config/</span></h4><ul class="classes">
+<li class="cls" data-search="chatproperties chat config record chat settings: jwt secret and issuer, websocket ticket lifetime (60 s) and the auth grpc address. "><div class="cls-head"><span class="cls-name">ChatProperties</span><span class="kind kind-record">record</span></div><p>Chat settings: JWT secret and issuer, WebSocket ticket lifetime (60 s) and the auth gRPC address.</p>
+<span class="cls-file">com/booking/chat/config/ChatProperties.java</span></li>
+<li class="cls" data-search="securityconfig chat config class security rules for chat: the websocket handshake, internal events, health and metrics are open (each checks its own ticket or secret), the rest of the api needs a jwt. "><div class="cls-head"><span class="cls-name">SecurityConfig</span><span class="kind kind-class">class</span></div><p>Security rules for chat: the WebSocket handshake, internal events, health and metrics are open (each checks its own ticket or secret), the rest of the API needs a JWT.</p>
+<span class="cls-file">com/booking/chat/config/SecurityConfig.java</span></li>
+<li class="cls" data-search="websocketconfig chat config class registers the chat websocket at /api/v1/ws/chat with the ticket check in front. "><div class="cls-head"><span class="cls-name">WebSocketConfig</span><span class="kind kind-class">class</span></div><p>Registers the chat WebSocket at <code>/api/v1/ws/chat</code> with the ticket check in front.</p>
+<span class="cls-file">com/booking/chat/config/WebSocketConfig.java</span></li>
+</ul></div>
+</section>
+</section>
+
+<section id="tests">
+  <span class="eyebrow">Tests</span>
+  <h2>What the tests cover</h2>
+  <p class="prose">19 test classes run with <code>mvn test</code> in CI. Booking and property have no tests yet.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Test class</th><th>Service</th><th>Covers</th></tr></thead>
+    <tbody>
+<tr><td><code>AdminUserServiceTest</code></td><td>auth</td><td>admin search, role change and last-admin protection</td></tr>
+<tr><td><code>AdminAccountSeederTest</code></td><td>auth</td><td>admin seeding, promotion and the 12-character rule</td></tr>
+<tr><td><code>AuthControllerRefreshTest</code></td><td>auth</td><td>the refresh cookie flow</td></tr>
+<tr><td><code>TokenEntityTest</code></td><td>auth</td><td>token expiry and single use</td></tr>
+<tr><td><code>AccountMailerTest</code></td><td>auth</td><td>privacy emails</td></tr>
+<tr><td><code>GdprServiceTest</code></td><td>auth</td><td>export, deletion request, blockers and erasure</td></tr>
+<tr><td><code>AuthRateLimiterTest</code></td><td>auth</td><td>the 10-per-minute limit</td></tr>
+<tr><td><code>JwtServiceTest</code></td><td>auth</td><td>token signing and verification</td></tr>
+<tr><td><code>RefreshCookieFactoryTest</code></td><td>auth</td><td>cookie flags</td></tr>
+<tr><td><code>TokenHasherTest</code></td><td>auth</td><td>token generation and hashing</td></tr>
+<tr><td><code>AuthServiceTest</code></td><td>auth</td><td>register, login, refresh, logout and password reset</td></tr>
+<tr><td><code>ChatControllerTest</code></td><td>chat</td><td>conversation and message endpoints</td></tr>
+<tr><td><code>InternalEventControllerTest</code></td><td>chat</td><td>the service-secret check and event fan-out</td></tr>
+<tr><td><code>NotificationServiceTest</code></td><td>chat</td><td>notification creation and grouping</td></tr>
+<tr><td><code>JwtAuthenticationFilterTest</code></td><td>chat</td><td>JWT checks in chat</td></tr>
+<tr><td><code>ChatServiceTest</code></td><td>chat</td><td>conversations, messages and read markers</td></tr>
+<tr><td><code>WsTicketServiceTest</code></td><td>chat</td><td>one-time WebSocket tickets</td></tr>
+<tr><td><code>ChatWebSocketHandlerTest</code></td><td>chat</td><td>live messages, typing and presence</td></tr>
+<tr><td><code>TicketHandshakeInterceptorTest</code></td><td>chat</td><td>WebSocket handshake ticket check</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer>Generated from the source on the <code>main</code> branch. Class list, endpoints and file paths are read from the code; descriptions explain what each class is for.</footer>
+</main>
+</div>
+
+<script>
+(function () {
+  var input = document.getElementById('class-filter');
+  var chips = document.querySelectorAll('.chips button');
+  var count = document.getElementById('class-count');
+  var empty = document.getElementById('class-empty');
+  var svc = 'all';
+  function apply() {
+    var q = (input.value || '').trim().toLowerCase();
+    var shown = 0;
+    document.querySelectorAll('.svc').forEach(function (s) {
+      var svcOk = svc === 'all' || s.dataset.svc === svc;
+      var any = false;
+      s.querySelectorAll('.pkg').forEach(function (p) {
+        var pAny = false;
+        p.querySelectorAll('.cls').forEach(function (c) {
+          var ok = svcOk && (!q || c.dataset.search.indexOf(q) !== -1);
+          c.hidden = !ok;
+          if (ok) { pAny = true; shown++; }
+        });
+        p.hidden = !pAny;
+        if (pAny) any = true;
+      });
+      s.hidden = !any;
+    });
+    count.textContent = shown + (shown === 1 ? ' class' : ' classes');
+    empty.hidden = shown !== 0;
+  }
+  input.addEventListener('input', apply);
+  chips.forEach(function (b) {
+    b.addEventListener('click', function () {
+      svc = b.dataset.svc;
+      chips.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      apply();
+    });
+  });
+})();
+</script>
+
+</body>
+</html>

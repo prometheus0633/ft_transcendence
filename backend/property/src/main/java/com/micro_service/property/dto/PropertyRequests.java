@@ -37,7 +37,12 @@ public final class PropertyRequests {
             @DecimalMin(value = "0.01") BigDecimal pricePerNight,
             @Min(1) Integer maxGuests) {}
 
-    public record Image(@NotBlank @Size(max = 10_000_000) String imageUrl, Integer displayOrder) {}
+    public record Image(
+            @NotBlank
+            @Size(max = 10_000_000)
+            @Pattern(regexp = "(?s)(data:image/(png|jpe?g|webp|gif);base64,|https://).+",
+                    message = "must be a PNG, JPEG, WebP or GIF image") String imageUrl,
+            Integer displayOrder) {}
 
     public record Availability(@NotNull LocalDate availableFrom, @NotNull LocalDate availableTo) {
         @AssertTrue(message = "availableTo must be after availableFrom")

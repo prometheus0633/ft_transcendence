@@ -1,4 +1,6 @@
-FROM maven:3.9.9-eclipse-temurin-17-alpine AS build
+# Not the -alpine variant: the protoc / protoc-gen-grpc-java binaries that Maven downloads
+# for gRPC code generation are linked against glibc and cannot run on Alpine (musl).
+FROM maven:3.9.9-eclipse-temurin-17 AS build
 
 WORKDIR /workspace
 COPY pom.xml .
@@ -17,6 +19,6 @@ COPY --from=build /workspace/target/*.jar app.jar
 RUN chown spring:spring app.jar
 
 USER spring:spring
-EXPOSE 8081
+EXPOSE 8081 9091
 
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]

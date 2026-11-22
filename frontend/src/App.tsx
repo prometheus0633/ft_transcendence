@@ -25,12 +25,14 @@ import {
   type AuthUser,
 } from './services/authService'
 import { createConversation } from './services/chatService'
-import { ensureChatSession, stopChatSession } from './services/chatInbox'
+import { ensureChatSession, rememberConversation, stopChatSession } from './services/chatInbox'
 import { setNotificationUser } from './services/notificationService'
 import { NAVIGATE_EVENT } from './components/NotificationBell'
 import { SAVED_UPDATED_EVENT, readSavedIds, toggleSavedId } from './services/savedService'
 import { clearToasts, showToast } from './services/toastService'
 import { LogoMark } from './components/Icon'
+import LegalPage from './legal/LegalPage'
+import { PRIVACY_PATH, TERMS_PATH } from './legal/LegalLinks'
 
 type View =
   | { name: 'explore' }
@@ -275,6 +277,7 @@ function App() {
       }
       try {
         const conversation = await createConversation(participantId, propertyId || undefined)
+        rememberConversation(conversation)
         if (window.location.pathname === '/messages') {
           go(`/messages/${conversation.id}`, { replace: true })
         }
@@ -350,6 +353,19 @@ function App() {
             </button>
           </section>
         </main>
+      )
+    }
+
+    if (route.pathname === PRIVACY_PATH || route.pathname === TERMS_PATH) {
+      return (
+        <LegalPage
+          document={route.pathname === PRIVACY_PATH ? 'privacy' : 'terms'}
+          onNavigate={(path) => go(path)}
+          onBack={() => {
+            if (inAppNavigations.current > 0) window.history.back()
+            else go('/', { replace: true })
+          }}
+        />
       )
     }
 

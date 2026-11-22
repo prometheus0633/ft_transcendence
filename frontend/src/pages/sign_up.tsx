@@ -3,6 +3,8 @@ import { ApiError } from '../api/client'
 import GoogleIcon from '../components/GoogleIcon'
 import LanguageSwitcher from '../i18n/LanguageSwitcher'
 import { useI18n } from '../i18n'
+import { LEGAL_CONTENT } from '../legal/content'
+import LegalLinks, { PRIVACY_PATH, TERMS_PATH } from '../legal/LegalLinks'
 import { getGoogleAuthorizationUrl, register, type AuthUser } from '../services/authService'
 import '../App.css'
 import AuthAside from '../components/AuthAside'
@@ -15,7 +17,8 @@ type SignupPageProps = {
 }
 
 function SignupPage({ onBackToLogin, onSignup }: SignupPageProps) {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
+  const legal = LEGAL_CONTENT[language].labels
   const [signupError, setSignupError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -126,6 +129,17 @@ function SignupPage({ onBackToLogin, onSignup }: SignupPageProps) {
                   {signupError}
                 </p>
               )}
+              <p className="m-0 text-xs leading-relaxed text-muted">
+                {legal.agreement}{' '}
+                <a className="font-medium text-accent hover:underline" href={TERMS_PATH} target="_blank" rel="noreferrer">
+                  {legal.terms}
+                </a>{' '}
+                {legal.agreementAnd}{' '}
+                <a className="font-medium text-accent hover:underline" href={PRIVACY_PATH} target="_blank" rel="noreferrer">
+                  {legal.privacy}
+                </a>
+                .
+              </p>
               <button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? t('auth.creatingAccount') : t('auth.createAccount')}
               </button>
@@ -149,6 +163,7 @@ function SignupPage({ onBackToLogin, onSignup }: SignupPageProps) {
                 {t('auth.signIn')}
               </button>
             </p>
+            <LegalLinks className="mt-6 justify-center text-xs" />
         </>
       </section>
     </main>

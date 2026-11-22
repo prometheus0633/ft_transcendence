@@ -1,3 +1,7 @@
+// Contract between chat (client) and auth (server, port 9091).
+// The same file lives in backend/auth and backend/chat (src/main/proto/);
+// keep both files byte-for-byte equal. Never renumber or reuse a field
+// number: add new fields with new numbers instead.
 syntax = "proto3";
 
 package booking.identity.v1;

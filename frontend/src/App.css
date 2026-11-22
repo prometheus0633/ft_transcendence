@@ -7653,9 +7653,12 @@ a:focus-visible,
   font-weight: 600;
 }
 
-.app-footer a {
-  margin-inline-start: auto;
+.app-footer > a {
   color: var(--muted);
+}
+
+.app-footer-legal {
+  margin-inline-start: auto;
 }
 
 .app-footer a:hover {
@@ -7683,7 +7686,7 @@ a:focus-visible,
     margin: 0 20px 70px;
   }
 
-  .app-footer a {
+  .app-footer-legal {
     margin-inline-start: 0;
   }
 }

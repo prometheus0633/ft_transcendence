@@ -3,12 +3,21 @@ package com.booking.auth.notification;
 import com.booking.auth.config.SmtpProperties;
 import com.booking.auth.entity.User;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Primary;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 
+/**
+ * Sends mail through the SMTP server in {@code spring.mail.*}. Enabled by {@code AUTH_SMTP_ENABLED=true}.
+ * If Gmail OAuth is enabled as well, SMTP takes precedence.
+ */
 @Component
-@ConditionalOnProperty(name = "auth.smtp.provider", havingValue = "smtp")
+@Primary
+@Order(Ordered.HIGHEST_PRECEDENCE)
+@ConditionalOnProperty(name = "auth.smtp.enabled", havingValue = "true")
 public class SmtpPasswordResetNotifier implements PasswordResetNotifier, MailTransport {
     private final JavaMailSender mailSender;
     private final SmtpProperties smtp;

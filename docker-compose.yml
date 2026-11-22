@@ -22,6 +22,12 @@ services:
       dockerfile: Dockerfile
     container_name: frontend_container
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - main_network
 
@@ -31,8 +37,6 @@ services:
       dockerfile: Dockerfile
     container_name: auth_container
     restart: unless-stopped
-    ports:
-      - "8081:8081"
     environment:
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}
@@ -50,15 +54,16 @@ services:
       SMTP_USERNAME: ${SMTP_USERNAME:?Set SMTP_USERNAME}
       SMTP_AUTH: ${SMTP_AUTH:-true}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
-      AUTH_GMAIL_OAUTH_ENABLED: ${AUTH_GMAIL_OAUTH_ENABLED:-true}
+      AUTH_GMAIL_OAUTH_ENABLED: ${AUTH_GMAIL_OAUTH_ENABLED:-false}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Set GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET}
       GOOGLE_REFRESH_TOKEN: ${GOOGLE_REFRESH_TOKEN:?Set GOOGLE_REFRESH_TOKEN}
       MANAGEMENT_PORT: 9001
+      AUTH_GRPC_PORT: 9091
       LIVE_EVENTS_BASE_URL: http://chat:8083
       BOOKING_SERVICE_BASE_URL: http://booking:8082
       PROPERTY_SERVICE_BASE_URL: http://property:8080/api
-      INTERNAL_EVENTS_SECRET: ${INTERNAL_EVENTS_SECRET:-dev-internal-events-secret}
+      INTERNAL_EVENTS_SECRET: ${INTERNAL_EVENTS_SECRET:?Set INTERNAL_EVENTS_SECRET}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ADMIN_NAME: ${ADMIN_NAME:-Platform admin}
@@ -80,8 +85,6 @@ services:
       dockerfile: Dockerfile
     container_name: chat_container
     restart: unless-stopped
-    ports:
-      - "8083:8083"
     environment:
       PORT: 8083
       DB_HOST: ${DB_HOST}
@@ -93,7 +96,7 @@ services:
       AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-booking-auth}
       CHAT_WS_TICKET_TTL_SECONDS: ${CHAT_WS_TICKET_TTL_SECONDS:-60}
       AUTH_GRPC_TARGET: auth:9091
-      INTERNAL_EVENTS_SECRET: ${INTERNAL_EVENTS_SECRET:-dev-internal-events-secret}
+      INTERNAL_EVENTS_SECRET: ${INTERNAL_EVENTS_SECRET:?Set INTERNAL_EVENTS_SECRET}
       AUTH_SERVICE_BASE_URL: http://auth:8081
       MANAGEMENT_PORT: 9001
     depends_on:
@@ -116,8 +119,6 @@ services:
       dockerfile: Dockerfile
     container_name: property_container
     restart: unless-stopped
-    ports:
-      - "8082:8080"
     environment:
       PORT: 8080
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
@@ -125,11 +126,11 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET to a real 32-byte secret}
       AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-booking-auth}
-      PROPERTY_SERVICE_SECRET: ${PROPERTY_SERVICE_SECRET:-dev-property-service-secret}
+      PROPERTY_SERVICE_SECRET: ${PROPERTY_SERVICE_SECRET:?Set PROPERTY_SERVICE_SECRET}
       BOOKING_SERVICE_BASE_URL: http://booking:8082
       AUTH_SERVICE_BASE_URL: http://auth:8081
       LIVE_EVENTS_BASE_URL: http://chat:8083
-      INTERNAL_EVENTS_SECRET: ${INTERNAL_EVENTS_SECRET:-dev-internal-events-secret}
+      INTERNAL_EVENTS_SECRET: ${INTERNAL_EVENTS_SECRET:?Set INTERNAL_EVENTS_SECRET}
       MANAGEMENT_PORT: 9001
     depends_on:
       postgres:
@@ -158,8 +159,8 @@ services:
       AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-booking-auth}
       PROPERTY_SERVICE_BASE_URL: http://property:8080/api
       LIVE_EVENTS_BASE_URL: http://chat:8083
-      INTERNAL_EVENTS_SECRET: ${INTERNAL_EVENTS_SECRET:-dev-internal-events-secret}
-      PROPERTY_SERVICE_SECRET: ${PROPERTY_SERVICE_SECRET:-dev-property-service-secret}
+      INTERNAL_EVENTS_SECRET: ${INTERNAL_EVENTS_SECRET:?Set INTERNAL_EVENTS_SECRET}
+      PROPERTY_SERVICE_SECRET: ${PROPERTY_SERVICE_SECRET:?Set PROPERTY_SERVICE_SECRET}
       MANAGEMENT_PORT: 9001
     depends_on:
       postgres:
@@ -376,6 +377,30 @@ services:
       - main_network
 
 
+
+  mailpit:
+    # Local mail catcher: the auth service sends every email here (SMTP on 1025)
+    # and they can be read at https://localhost:4430/mail/ — no external mail
+    # provider needed. Point SMTP_* in .env at a real server to send real mail.
+    image: axllent/mailpit:v1.33.0
+    container_name: mailpit_container
+    restart: unless-stopped
+    environment:
+      MP_WEBROOT: /mail/
+      MP_UI_AUTH: "${MAILPIT_UI_USER:-admin}:${MAILPIT_UI_PASSWORD:?Set MAILPIT_UI_PASSWORD in .env}"
+      MP_MAX_MESSAGES: 500
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    mem_limit: 128m
+    cpus: 0.25
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - main_network
 
   status_page:
     build:

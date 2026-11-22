@@ -9,6 +9,7 @@ import Icon, { LogoMark, type IconName } from './Icon'
 import NotificationBell from './NotificationBell'
 import ScrollProgress from './ScrollProgress'
 import ThemeToggle from './ThemeToggle'
+import LegalLinks from '../legal/LegalLinks'
 import '../App.css'
 
 export type ShellSection = 'explore' | 'bookings' | 'saved' | 'messages' | 'host' | 'profile' | 'admin'
@@ -173,6 +174,7 @@ function AppShell({ active, user, savedCount, onNavigate, onLogout, children }: 
             <LogoMark size={18} /> Rent Right
           </span>
           <span>{t('app.footerNote')}</span>
+          <LegalLinks className="app-footer-legal" />
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
             {t('app.mapCredit')}
           </a>

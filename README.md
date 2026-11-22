@@ -22,6 +22,8 @@ Main features:
 - Interface in English, French and Arabic (right-to-left).
 - Observability: Prometheus, Grafana, Alertmanager, the ELK stack for logs,
   a status page, and automated database/Grafana backups with a restore script.
+- Privacy Policy (`/privacy`) and Terms of Service (`/terms`), linked from the
+  footer of every screen and from the sign-up form, in all three languages.
 
 ## Instructions
 
@@ -46,7 +48,8 @@ Edit `.env` to set real values before relying on these features:
 | Variables | Needed for |
 | --- | --- |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in |
-| `AUTH_SMTP_ENABLED` + `SMTP_*`, or `AUTH_GMAIL_OAUTH_ENABLED` + `GOOGLE_REFRESH_TOKEN` | Password reset and account deletion emails |
+| `SMTP_*` (optional) | By default every email (password reset, account deletion) is caught by the local Mailpit container. Point `SMTP_*` at a real server, or set `AUTH_GMAIL_OAUTH_ENABLED` + `GOOGLE_REFRESH_TOKEN`, to send real mail |
+| `MAILPIT_UI_PASSWORD` | Login for the Mailpit inbox (`MAILPIT_UI_USER`, default `admin`) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12+ chars) | The seeded admin account |
 | `AUTH_JWT_SECRET`, `INTERNAL_EVENTS_SECRET`, all `*_PASSWORD` | Replace every placeholder secret |
 
@@ -74,6 +77,7 @@ Edit `.env` to set real values before relying on these features:
 | https://localhost:4430/grafana/ | Grafana dashboards (`GRAFANA_ADMIN_*` in `.env`) |
 | https://localhost:4430/kibana/ | Kibana logs |
 | https://localhost:4430/status/ | Status page |
+| https://localhost:4430/mail/ | Mailpit inbox: every email the app sends, including password-reset and account-deletion links (`MAILPIT_UI_*` in `.env`) |
 
 More detail: [Docs/Devops_docs/admin-and-observability.md](Docs/Devops_docs/admin-and-observability.md).
 
@@ -93,17 +97,33 @@ for s in auth booking chat property; do (cd backend/$s && mvn -B -ntp test) || b
 
 | Part | Technology |
 | --- | --- |
-| Frontend | React 19, TypeScript, Vite, Leaflet |
-| Backend | Java Spring Boot microservices: `auth`, `property`, `booking`, `chat` |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, Leaflet |
+| Backend | Java Spring Boot 3 microservices: `auth`, `property`, `booking`, `chat` (Spring Security, Spring Data JPA / Hibernate, Bean Validation, WebSocket, gRPC between chat and auth) |
 | Database | PostgreSQL 17, schema managed with Flyway migrations |
 | Gateway | Nginx (HTTPS, reverse proxy, WebSocket upgrade) |
 | Monitoring | Prometheus, Alertmanager, Grafana, cAdvisor, node and postgres exporters |
 | Logs | Elasticsearch, Logstash, Kibana |
-| Operations | Status page, backup sidecar, Docker Compose healthchecks |
+| Operations | Status page, backup sidecar, Docker Compose healthchecks, Mailpit (local mail catcher) |
 | CI | GitHub Actions |
 
-Why this stack: TODO — explain your choices (for example Spring Boot for
-service separation and security, React + Vite for a fast typed frontend).
+Why this stack:
+
+- **Spring Boot** gives each microservice a mature, batteries-included base:
+  Spring Security for JWT and OAuth 2.0, Bean Validation for server-side input
+  checks, Spring Data JPA (Hibernate) as the ORM, and Actuator/Micrometer for
+  Prometheus metrics. Every service is built and deployed independently.
+- **React + TypeScript + Vite**: typed components catch API mismatches at build
+  time and Vite keeps the development loop fast.
+- **Tailwind CSS 4** for utility styling, mapped onto the app's own design
+  tokens (`frontend/src/tailwind.css`) so utilities follow the light/dark theme.
+  The older screens still use the hand-written component stylesheet (`App.css`).
+- **PostgreSQL + Flyway**: relational data (users, listings, bookings) with
+  versioned, reviewable migrations per service.
+- **Nginx** as the single HTTPS entry point: TLS termination, reverse proxy and
+  WebSocket upgrade. Backend services are not published on the host; they are
+  only reachable through the gateway on the internal Docker network.
+- **Prometheus/Grafana and ELK**: the standard open-source tools for metrics and
+  centralised logs, so the services can be operated and debugged as a whole.
 
 ### Architecture
 
@@ -127,16 +147,47 @@ One PostgreSQL instance. Each service owns its own tables:
 | booking | `bookings`, `booking_status_history`, `property_availability` |
 | chat | `chat_conversations`, `chat_messages`, `chat_reads`, `notifications` |
 
+Main relations (foreign keys inside each service):
+
+- `users` 1─n `refresh_tokens`, `password_reset_tokens`, `auth_exchange_codes`, `account_deletion_tokens`
+- `properties` 1─n `property_images`, `property_booking_blocks`, `property_reviews`
+- `bookings` 1─n `booking_status_history`
+- `chat_conversations` 1─n `chat_messages`, `chat_reads`
+
+Across services, rows reference each other by id only (for example
+`properties.owner_id`, `bookings.guest_id` → `users.id`, `bookings.property_id`
+→ `properties.id`). Services never join each other's tables; they call each
+other's APIs instead, so each one can evolve its schema on its own.
+
+Passwords are stored as salted BCrypt hashes (`BCryptPasswordEncoder`), never
+in plain text.
+
 Migrations: `backend/<service>/src/main/resources/db/migration/`.
 
 ## Modules
 
-TODO — list every module you claim, its type (major/minor), its points, and
-who worked on it. Check each against the subject. Example layout:
+Major modules are worth 2 points and minor modules 1 point. TODO: fill in the
+Members column, and check each module's exact name and requirements against the
+subject.
 
-| Module | Type | Points | Members |
-| --- | --- | --- | --- |
-| TODO | Major | 2 | TODO |
+| Module | Type | Points | Where / why | Members |
+| --- | --- | --- | --- | --- |
+| Use a framework for both frontend and backend | Major | 2 | React (frontend) and Spring Boot (backend) | TODO |
+| Real-time features with WebSockets | Major | 2 | Live chat, typing/read state and live notifications (`backend/chat`, ticket-based WS auth) | TODO |
+| Advanced permissions system | Major | 2 | Guest / host / moderator / admin roles, admin user management, role-specific views and API rules | TODO |
+| Backend as microservices | Major | 2 | `auth`, `property`, `booking`, `chat`, each with its own database tables, talking over REST, gRPC and internal events | TODO |
+| Log management with ELK | Major | 2 | Elasticsearch, Logstash, Kibana with retention and snapshots (`infrastructure/elk`) | TODO |
+| Use an ORM | Minor | 1 | Spring Data JPA / Hibernate in every service | TODO |
+| Notification system | Minor | 1 | Booking, listing and moderation events produce stored and pushed notifications | TODO |
+| Advanced search | Minor | 1 | `GET /properties/search`: text, price range, guests and dates filters, sorting and pagination | TODO |
+| File upload and management | Minor | 1 | Listing photos: upload with preview, limits and delete | TODO |
+| Multiple languages | Minor | 1 | English, French, Arabic (`frontend/src/i18n`) | TODO |
+| Right-to-left languages | Minor | 1 | Arabic switches the whole layout to RTL | TODO |
+| Remote authentication (OAuth 2.0) | Minor | 1 | Google sign-in | TODO |
+| Monitoring with Prometheus and Grafana | Minor | 1 | Metrics from every service, dashboards and alerts (`infrastructure/monitoring`) | TODO |
+| Health checks, status page and backups | Minor | 1 | Docker healthchecks, `/status/`, scheduled backups and restore script | TODO |
+| GDPR compliance | Minor | 1 | Data export, account deletion confirmed by email, across all services | TODO |
+| **Total** | | **20** | 14 required, the rest counts as bonus | |
 
 ## Team information
 

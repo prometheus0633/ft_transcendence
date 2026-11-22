@@ -53,11 +53,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")
                 && SecurityContextHolder.getContext().getAuthentication() == null) {
-            String token = header.substring(7);
-            AuthenticatedUser user = parseLocal(token);
-            if (user == null && identity != null) {
-                user = identity.validate(token);
-            }
+            AuthenticatedUser user = resolve(header.substring(7));
             if (user != null) {
                 var authority = new SimpleGrantedAuthority("ROLE_" + user.role());
                 var authentication = new UsernamePasswordAuthenticationToken(user, null, List.of(authority));
@@ -67,6 +63,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
         }
         chain.doFilter(request, response);
+    }
+
+    /**
+     * gRPC first: auth knows whether the account still exists and what its role is now.
+     * The local signature check is only a fallback for when auth cannot answer; if auth
+     * answers "no", the request stays unauthenticated.
+     */
+    private AuthenticatedUser resolve(String token) {
+        if (identity == null) {
+            return parseLocal(token);
+        }
+        IdentityGrpcClient.Result result = identity.validate(token);
+        if (result instanceof IdentityGrpcClient.Valid valid) {
+            return valid.user();
+        }
+        if (result instanceof IdentityGrpcClient.Unavailable) {
+            return parseLocal(token);
+        }
+        return null; // Rejected by auth
     }
 
     private AuthenticatedUser parseLocal(String token) {

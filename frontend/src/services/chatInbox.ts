@@ -56,6 +56,7 @@ const liveEventListeners = new Set<(event: LiveEvent) => void>()
 const BACKOFF_BASE_MS = 1000
 const BACKOFF_MAX_MS = 30_000
 let reconnectAttempt = 0
+let refreshSequence = 0
 
 const HEARTBEAT_INTERVAL_MS = 25_000
 const HEARTBEAT_TIMEOUT_MS = 10_000
@@ -306,9 +307,13 @@ function handleIncoming(message: ChatMessage) {
 
 export async function refreshInbox() {
   const forGeneration = generation
+  const forRefresh = ++refreshSequence
   try {
     const page = await listConversations()
     if (forGeneration !== generation) return
+    // A newer refresh (or a conversation added locally) happened while this request was in
+    // flight; this list is older than what the store already shows, so drop it.
+    if (forRefresh !== refreshSequence) return
     const openId = activeConversationId
     const hasUnreadOpen = page.items.some((item) => item.id === openId && item.unreadCount > 0)
     applyConversations(
@@ -319,7 +324,7 @@ export async function refreshInbox() {
       void markConversationRead(openId).catch(() => undefined)
     }
   } catch (error) {
-    if (forGeneration !== generation) return
+    if (forGeneration !== generation || forRefresh !== refreshSequence) return
     publish({
       error: error instanceof Error ? error.message : translate('messages.loadInboxFailed'),
       isLoading: false,
@@ -373,6 +378,20 @@ export function setActiveConversation(conversationId: string | null) {
 export function markConversationReadInStore(conversationId: string) {
   setConversation(conversationId, (conversation) => ({ ...conversation, unreadCount: 0 }))
   void markConversationRead(conversationId).catch(() => undefined)
+}
+
+/**
+ * Puts a conversation the user just started (or reopened) into the inbox immediately, so the
+ * messages page can show it without waiting for the next list refresh. Any list request that
+ * was already in flight predates this conversation and is ignored; a fresh one is started.
+ */
+export function rememberConversation(conversation: Conversation) {
+  refreshSequence++
+  const others = state.conversations.filter((item) => item.id !== conversation.id)
+  const existing = state.conversations.find((item) => item.id === conversation.id)
+  applyConversations([{ ...existing, ...conversation }, ...others])
+  publish({ isLoading: false, error: '' })
+  void refreshInbox()
 }
 
 export function recordSentMessage(message: ChatMessage) {

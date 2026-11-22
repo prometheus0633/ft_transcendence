@@ -1,0 +1,30 @@
+/*
+ * Tailwind CSS v4 (via @tailwindcss/vite).
+ *
+ * Only the theme and utilities layers are loaded: Tailwind's Preflight reset
+ * is left out so it does not restyle the existing component CSS in App.css.
+ * The colour tokens below point at the design tokens declared in index.css,
+ * so utilities such as `bg-surface` or `text-muted` follow the light/dark
+ * theme switch automatically.
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
+  --color-on-accent: var(--on-accent);
+  --shadow-card: var(--shadow-sm);
+}
