@@ -33,6 +33,7 @@ import { clearToasts, showToast } from './services/toastService'
 import { LogoMark } from './components/Icon'
 import LegalPage from './legal/LegalPage'
 import { PRIVACY_PATH, TERMS_PATH } from './legal/LegalLinks'
+import { canHost } from './utils/user'
 
 type View =
   | { name: 'explore' }
@@ -471,7 +472,7 @@ function App() {
       case 'profile':
         return <ProfilePage {...shell} savedCount={savedIds.length} onUserUpdated={setUser} />
       case 'host':
-        return (
+        return canHost(user) ? (
           <HostDashboard
             {...shell}
             savedCount={savedIds.length}
@@ -479,6 +480,13 @@ function App() {
             onMessageGuest={(guestId, propertyId) => {
               void openMessages(guestId, propertyId)
             }}
+          />
+        ) : (
+          <ClientExplore
+            {...shell}
+            savedIds={savedIds}
+            onToggleSaved={handleToggleSaved}
+            onOpenProperty={openProperty}
           />
         )
       case 'admin':

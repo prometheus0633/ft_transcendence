@@ -25,6 +25,7 @@ import Icon from '../components/Icon'
 import PropertyReviews from '../components/PropertyReviews'
 import { Stars } from '../components/Rating'
 import { formatRating, toRating } from '../utils/rating'
+import { canHost } from '../utils/user'
 
 const PropertyLocation = lazy(() => import('../components/PropertyLocation'))
 
@@ -397,13 +398,15 @@ function PropertyPage({
                 {isOwnListing ? (
                   <div className="own-listing-note">
                     <p>{t('property.ownListingNote')}</p>
-                    <button
-                      className="book-button property-rent-button"
-                      type="button"
-                      onClick={() => onNavigate('host')}
-                    >
-                      {t('property.manageHost')}
-                    </button>
+                    {canHost(user) && (
+                      <button
+                        className="book-button property-rent-button"
+                        type="button"
+                        onClick={() => onNavigate('host')}
+                      >
+                        {t('property.manageHost')}
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <>

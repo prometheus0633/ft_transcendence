@@ -35,6 +35,12 @@ public class SecurityConfig {
                         .requestMatchers("/healthz").permitAll()
                         .requestMatchers(HttpMethod.GET, "/properties", "/properties/**").permitAll()
                         .requestMatchers("/internal/**").permitAll()
+                        // Guests review the stays they booked; every other listing write is for hosts.
+                        .requestMatchers(HttpMethod.POST, "/properties/*/reviews").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/properties", "/properties/**").hasAnyRole("OWNER", "ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/properties/**").hasAnyRole("OWNER", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/properties/**").hasAnyRole("OWNER", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/properties/**").hasAnyRole("OWNER", "ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(handler -> handler
                         .authenticationEntryPoint((request, response, exception) -> {

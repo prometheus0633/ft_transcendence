@@ -8,7 +8,7 @@ import { bookingStatusLabel, bookingStatusTone, listBookings } from '../services
 import { listProperties } from '../services/propertyService'
 import { showToast } from '../services/toastService'
 import { formatDate } from '../utils/property'
-import { getDisplayName, getInitials } from '../utils/user'
+import { canHost, getDisplayName, getInitials } from '../utils/user'
 import PrivacyDataCard from '../components/PrivacyDataCard'
 import '../App.css'
 import Icon from '../components/Icon'
@@ -290,18 +290,20 @@ function ProfilePage({ user, savedCount, onUserUpdated, onNavigate, onLogout }: 
 
         <PrivacyDataCard />
 
-        <section className="hosting-card" aria-labelledby="hosting-title">
-          <div>
-            <p className="explore-eyebrow">{t('profile.hosting')}</p>
-            <h2 id="hosting-title">
-              {user?.role === 'OWNER' ? t('profile.manageListings') : t('profile.sharePlace')}
-            </h2>
-            <p className="explore-intro">{t('profile.hostingIntro')}</p>
-          </div>
-          <button className="host-button" type="button" onClick={() => onNavigate('host')}>
-            {user?.role === 'OWNER' ? t('profile.openHost') : t('profile.startHosting')}
-          </button>
-        </section>
+        {canHost(user) && (
+          <section className="hosting-card" aria-labelledby="hosting-title">
+            <div>
+              <p className="explore-eyebrow">{t('profile.hosting')}</p>
+              <h2 id="hosting-title">
+                {user?.role === 'OWNER' ? t('profile.manageListings') : t('profile.sharePlace')}
+              </h2>
+              <p className="explore-intro">{t('profile.hostingIntro')}</p>
+            </div>
+            <button className="host-button" type="button" onClick={() => onNavigate('host')}>
+              {user?.role === 'OWNER' ? t('profile.openHost') : t('profile.startHosting')}
+            </button>
+          </section>
+        )}
 
         <section className="history-card" aria-labelledby="recent-activity-title">
           <div className="history-heading">

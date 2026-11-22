@@ -26,6 +26,7 @@ import {
   todayInputValue,
 } from '../utils/property'
 import '../App.css'
+import { canHost } from '../utils/user'
 
 type Filter = 'all' | 'budget' | 'family' | 'today'
 const BenguerirMap = lazy(() => import('../components/BenguerirMap'))
@@ -601,13 +602,15 @@ function ClientExplore({
             <span aria-hidden="true"><Icon name="arch" size={26} /></span>
             <h3>{t('explore.noStaysTitle')}</h3>
             <p>{t('explore.noStaysBody')}</p>
-            <button
-              className="host-button empty-state-action"
-              type="button"
-              onClick={() => onNavigate('host')}
-            >
-              {t('explore.listPlace')}
-            </button>
+            {canHost(user) && (
+              <button
+                className="host-button empty-state-action"
+                type="button"
+                onClick={() => onNavigate('host')}
+              >
+                {t('explore.listPlace')}
+              </button>
+            )}
           </div>
         )}
       </section>

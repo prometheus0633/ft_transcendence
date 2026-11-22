@@ -13,3 +13,8 @@ export function getInitials(user: AuthUser | null) {
     .map((part) => part[0].toUpperCase())
     .join('')
 }
+
+/** Hosts and admins manage listings; guests and moderators do not. */
+export function canHost(user: AuthUser | null) {
+  return user?.role === 'OWNER' || user?.role === 'ADMIN'
+}

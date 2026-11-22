@@ -4,7 +4,7 @@ import LanguageSwitcher from '../i18n/LanguageSwitcher'
 import { useI18n } from '../i18n'
 import type { AuthUser } from '../services/authService'
 import { getChatInboxSnapshot, subscribeToInbox } from '../services/chatInbox'
-import { getDisplayName, getInitials } from '../utils/user'
+import { canHost, getDisplayName, getInitials } from '../utils/user'
 import Icon, { LogoMark, type IconName } from './Icon'
 import NotificationBell from './NotificationBell'
 import ScrollProgress from './ScrollProgress'
@@ -38,12 +38,13 @@ function AppShell({ active, user, savedCount, onNavigate, onLogout, children }: 
   const { unreadTotal, hasDropped, connection } = useSyncExternalStore(subscribeToInbox, getChatInboxSnapshot)
   const isReconnecting = hasDropped && connection !== 'open'
   const unreadLabel = unreadTotal > 99 ? '99+' : String(unreadTotal)
+  const roleNav = canHost(user) ? primaryNav : primaryNav.filter((item) => item.section !== 'host')
   const navItems: typeof primaryNav =
     user?.role === 'ADMIN'
-      ? [{ section: 'admin', icon: 'layers', labelKey: 'nav.admin' }, ...primaryNav]
+      ? [{ section: 'admin', icon: 'layers', labelKey: 'nav.admin' }, ...roleNav]
       : user?.role === 'MODERATOR'
-        ? [{ section: 'admin', icon: 'layers', labelKey: 'nav.moderation' }, ...primaryNav]
-        : primaryNav
+        ? [{ section: 'admin', icon: 'layers', labelKey: 'nav.moderation' }, ...roleNav]
+        : roleNav
   const navRef = useSlidingIndicator<HTMLElement>(active)
   const [showBackToTop, setShowBackToTop] = useState(false)
   const mobileNavRef = useRef<HTMLElement>(null)
