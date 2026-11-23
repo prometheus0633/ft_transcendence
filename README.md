@@ -261,7 +261,7 @@ the subject, version 21.2).
   (solved with short-lived single-use tickets); the gRPC link between chat and
   auth; deleting a user consistently in four services (each service exposes an
   internal erase endpoint and auth coordinates them).
-- **hamel-yo**: the property service and its tests (listings, images, search)
+- **hamel-yo**: the property service (listings, images, search)
   and the first version of the booking service; merged the booking,
   property and auth services together.
   *Challenges:* services written separately did not agree on ids and payloads;

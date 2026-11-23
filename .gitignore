@@ -34,6 +34,9 @@ yarn-error.log*
 .DS_Store
 **/.DS_Store
 
+Docs/
 
-tests
+tests/
 revision/
+
+EVAL_DAY.md
