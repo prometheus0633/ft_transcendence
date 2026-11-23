@@ -636,11 +636,11 @@ function HostDashboard({
                   {photos.map((photo, index) => (
                     <figure className="photo-preview" key={photo.id}>
                       <img src={photo.dataUrl} alt={photo.name} />
-                      {index === 0 && <figcaption>Cover</figcaption>}
+                      {index === 0 && <figcaption>{t('host.cover')}</figcaption>}
                       <button
                         className="photo-preview-remove"
                         type="button"
-                        aria-label={`Remove ${photo.name}`}
+                        aria-label={t('host.removePhotoName', { name: photo.name })}
                         onClick={() =>
                           setPhotos((current) => current.filter((item) => item.id !== photo.id))
                         }
