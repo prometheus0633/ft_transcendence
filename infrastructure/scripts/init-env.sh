@@ -21,4 +21,11 @@ for key in POSTGRES_PASSWORD AUTH_JWT_SECRET MAILPIT_UI_PASSWORD \
         mv "$tmp" "$file"
     fi
 done
+# Seed a platform admin so moderation and role management work out of the box.
+if grep -q '^ADMIN_EMAIL=$' "$file"; then
+    tmp="${file}.tmp"
+    sed -e "s|^ADMIN_EMAIL=$|ADMIN_EMAIL=admin@rentright.local|" \
+        -e "s|^ADMIN_PASSWORD=$|ADMIN_PASSWORD=$(random_value | head -c 24)|" "$file" >"$tmp"
+    mv "$tmp" "$file"
+fi
 chmod 600 "$file"

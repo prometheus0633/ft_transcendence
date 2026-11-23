@@ -53,7 +53,7 @@ Edit `.env` to set real values before relying on these features:
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in |
 | `SMTP_*` (optional) | By default every email (password reset, account deletion) is caught by the local Mailpit container. Point `SMTP_*` at a real server, or set `AUTH_GMAIL_OAUTH_ENABLED` + `GOOGLE_REFRESH_TOKEN`, to send real mail |
 | `MAILPIT_UI_PASSWORD` | Login for the Mailpit inbox (`MAILPIT_UI_USER`, default `admin`) |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12+ chars) | The seeded admin account |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12+ chars) | The seeded admin account. `make` sets `admin@rentright.local` and a random password on the first run |
 | `AUTH_JWT_SECRET`, `INTERNAL_EVENTS_SECRET`, all `*_PASSWORD` | Replace every placeholder secret |
 
 `.env` is ignored by Git and must never be committed.
