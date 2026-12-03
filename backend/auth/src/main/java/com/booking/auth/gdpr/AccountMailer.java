@@ -10,7 +10,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** The confirmation emails GDPR requires for every data operation. */
 @Component
 public class AccountMailer {
     private static final Logger log = LoggerFactory.getLogger(AccountMailer.class);
@@ -29,17 +28,12 @@ public class AccountMailer {
         return transports.orderedStream().findFirst().isPresent();
     }
 
-    /**
-     * RFC 2606/6761 reserve these top-level domains: no mailbox can ever exist
-     * there, so sending only produces a bounce (test accounts use them).
-     */
     static boolean deliverable(String to) {
         String domain = to == null ? "" : to.substring(to.lastIndexOf('@') + 1).toLowerCase();
         return !(domain.endsWith(".test") || domain.endsWith(".example") || domain.endsWith(".invalid")
                 || domain.endsWith(".localhost") || domain.equals("localhost"));
     }
 
-    /** Throws if the email cannot be sent: without it the user cannot confirm. */
     public void sendDeletionLink(String to, String name, String rawToken, int minutes) {
         if (!deliverable(to)) {
             log.info("gdpr_mail_skipped reason=reserved_domain kind=deletion_link");
@@ -66,7 +60,6 @@ public class AccountMailer {
                 """.formatted(name, minutes, confirmUrlBase, separator, rawToken));
     }
 
-    /** Best effort: the export itself already succeeded. */
     public void sendExportNotice(String to, String name) {
         quietly(to, "Your Rent Right data was exported", """
                 Hello %s,
@@ -78,7 +71,6 @@ public class AccountMailer {
                 """.formatted(name, now()));
     }
 
-    /** Best effort: the account no longer exists, so there is nothing left to roll back. */
     public void sendDeletedNotice(String to, String name) {
         quietly(to, "Your Rent Right account has been deleted", """
                 Hello %s,

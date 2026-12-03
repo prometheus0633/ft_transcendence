@@ -33,7 +33,6 @@ scrape_configs:
     static_configs:
       - targets: [postgres_exporter:9187]
 
-  # Management listeners are bound inside each Spring container only.
   - job_name: spring-auth
     metrics_path: /actuator/prometheus
     static_configs:

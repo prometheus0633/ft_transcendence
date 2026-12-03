@@ -1,6 +1,3 @@
-// Light, dark or follow the operating system. The choice is kept per browser;
-// index.html applies it before the first paint so pages never flash white.
-
 export type ThemePreference = 'light' | 'dark' | 'system'
 
 const STORAGE_KEY = 'rent_theme'
@@ -62,10 +59,6 @@ type ViewTransitionDocument = Document & {
   startViewTransition?: (update: () => void) => { ready: Promise<void> }
 }
 
-/**
- * Switches theme. With a pointer origin and View Transitions support, the new
- * theme spreads out as a circle from where the user clicked.
- */
 export function setThemePreference(next: ThemePreference, origin?: { x: number; y: number }) {
   preference = next
   try {

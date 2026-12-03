@@ -23,11 +23,6 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * Stores one notification per recipient and pushes it live over the user's
- * WebSocket sessions. The text is rendered by the frontend from {@code type}
- * and {@code data}, so it is translated into the reader's language.
- */
 @Service
 public class NotificationService {
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
@@ -50,7 +45,6 @@ public class NotificationService {
 
     public record PageView(List<View> items, long total, long unreadCount, int page, int size) {}
 
-    /** Recipients are the listed users plus everyone holding one of the roles. */
     @Transactional
     public int notify(String type, Map<String, Object> data, Collection<UUID> userIds,
                       Collection<String> roles, String groupKey) {

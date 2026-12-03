@@ -79,8 +79,6 @@ export function getGoogleAuthorizationUrl() {
   return `${API_BASE_URL}/auth/google/authorize`
 }
 
-// A Google exchange code is single use. React may run the callback effect
-// twice in development, so the in-flight exchange is shared per code.
 const googleExchanges = new Map<string, Promise<AuthResponse>>()
 
 export function exchangeGoogleCode(code: string) {
@@ -121,11 +119,6 @@ export async function fetchCurrentUser() {
   return user
 }
 
-/**
- * Restores a session in a tab that has no access token yet (a new tab or a
- * reopened browser) from the refresh cookie. Resolves to null when there is
- * nothing to restore.
- */
 export async function restoreSession(): Promise<AuthUser | null> {
   if (!getAccessToken()) {
     const token = await refreshAccessToken()
@@ -153,13 +146,10 @@ export async function changePassword(input: {
   await apiRequest<void>('/users/me/password', {
     method: 'PUT',
     body: { currentPassword: input.currentPassword, newPassword: input.newPassword },
-    // Here a 401 means the current password is wrong, not that the session ended.
     redirectOnUnauthorized: false,
     refreshOnUnauthorized: false,
   })
 
-  // Changing the password revokes every refresh token, this browser's
-  // included. Signing in again keeps the current session alive.
   if (input.email) {
     try {
       await login({ email: input.email, password: input.newPassword })

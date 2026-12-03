@@ -22,7 +22,6 @@
     </properties>
 
     <dependencies>
-        <!-- Ships every log line as JSON to Logstash (ELK). -->
         <dependency>
             <groupId>net.logstash.logback</groupId>
             <artifactId>logstash-logback-encoder</artifactId>

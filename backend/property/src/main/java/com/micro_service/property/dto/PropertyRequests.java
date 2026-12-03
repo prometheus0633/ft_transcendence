@@ -37,7 +37,12 @@ public final class PropertyRequests {
             @DecimalMin(value = "0.01") BigDecimal pricePerNight,
             @Min(1) Integer maxGuests) {}
 
-    public record Image(@NotBlank @Size(max = 10_000_000) String imageUrl, Integer displayOrder) {}
+    public record Image(
+            @NotBlank
+            @Size(max = 10_000_000)
+            @Pattern(regexp = "(?s)(data:image/(png|jpe?g|webp|gif);base64,|https://).+",
+                    message = "must be a PNG, JPEG, WebP or GIF image") String imageUrl,
+            Integer displayOrder) {}
 
     public record Availability(@NotNull LocalDate availableFrom, @NotNull LocalDate availableTo) {
         @AssertTrue(message = "availableTo must be after availableFrom")
@@ -47,18 +52,15 @@ public final class PropertyRequests {
         }
     }
 
-    /** An admin declining a listing; the reason is shown to the host. */
     public record Decline(
             @jakarta.validation.constraints.NotBlank
             @Size(min = 5, max = 500) String reason) {}
 
-    /** A guest rating a stay they actually finished. */
     public record Review(
             @NotNull UUID bookingId,
             @Min(1) @jakarta.validation.constraints.Max(5) int rating,
             @Size(max = 2000) String comment) {}
 
-    /** Internal request sent by the booking service when it sells a stay. */
     public record Reservation(@NotNull UUID bookingId,
                               @NotNull LocalDate availableFrom,
                               @NotNull LocalDate availableTo) {

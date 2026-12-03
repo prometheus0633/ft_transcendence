@@ -82,7 +82,6 @@ function relativeTime(iso: unknown, locale: string) {
   return format.format(Math.round(hours / 24), 'day')
 }
 
-/** One listing waiting for a decision, with its photos and an inline decline form. */
 function ReviewCard({
   property,
   hostName,
@@ -214,7 +213,6 @@ function ReviewCard({
 
 function AdminDashboard({ user, savedCount, onNavigate, onLogout }: AdminDashboardProps) {
   const { t, language } = useI18n()
-  // Moderators review listings only; bookings, users and operations are for admins.
   const isAdmin = user?.role === 'ADMIN'
   const [tab, setTab] = useState<AdminTab>('queue')
   const [listingFilter, setListingFilter] = useState<ListingFilter>('all')
@@ -240,7 +238,6 @@ function AdminDashboard({ user, savedCount, onNavigate, onLogout }: AdminDashboa
     [properties],
   )
 
-  // Host and guest names, fetched once per new id.
   const peopleKey = useMemo(() => {
     const ids = new Set<string>()
     properties.forEach((property) => property.ownerId && ids.add(String(property.ownerId)))
@@ -268,7 +265,6 @@ function AdminDashboard({ user, savedCount, onNavigate, onLogout }: AdminDashboa
     }
   }, [peopleKey])
 
-  // Platform health, refreshed while the operations tab is open.
   useEffect(() => {
     if (tab !== 'operations') return
     let active = true

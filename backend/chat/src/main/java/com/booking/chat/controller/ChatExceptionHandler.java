@@ -9,10 +9,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * Gives chat errors a JSON body the SPA can show. Without it Spring answers
- * with its default error document, whose only text is "Bad Request".
- */
 @RestControllerAdvice
 public class ChatExceptionHandler {
 

@@ -13,12 +13,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * Service-to-service entry point for real-time domain events. Booking and
- * property call it after a change commits; the event is pushed over the
- * WebSocket to the affected users. Not routed by the nginx gateway, and every
- * call must carry the shared {@code X-Service-Secret}.
- */
 @RestController
 @RequestMapping("/internal/events")
 public class InternalEventController {
@@ -51,11 +45,8 @@ public class InternalEventController {
         if (body == null || body.event() == null || !body.event().matches("[a-z]+\\.[a-z_]+")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "event must look like 'booking.created'");
         }
-        // Who holds which role may have just changed: never notify from a stale list.
         if (body.event().startsWith("user.")) directory.invalidate();
         int reached = sockets.pushEvent(body.event(), body.data(), body.userIds(), body.roles(), body.everyone());
-        // Targeted events (users and/or roles) also become stored notifications;
-        // "everyone" alone (catalogue refreshes) is live-only.
         int stored = notifications.notify(body.event(), body.data(), body.userIds(), body.roles(), null);
         log.info("live_event event={} reached={} stored={}", body.event(), reached, stored);
         return Map.of("reached", reached, "stored", stored);

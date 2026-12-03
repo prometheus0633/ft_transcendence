@@ -32,7 +32,6 @@ class JwtServiceTest {
 
     private User newUser() {
         User user = new User("user@example.com", "User", "hash", Role.CLIENT);
-        // Entity ids are DB-generated; set one reflectively for the token subject.
         try {
             var field = User.class.getDeclaredField("id");
             field.setAccessible(true);

@@ -14,11 +14,6 @@ const RIPPLE_TARGETS = [
   '.empty-state-action',
 ].join(',')
 
-/**
- * One document-level listener gives the app's main buttons a soft ink ripple
- * from the point that was pressed. Being delegated, it also covers buttons
- * rendered later without any per-component wiring.
- */
 export function useRipple() {
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return

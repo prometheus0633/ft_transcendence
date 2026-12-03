@@ -1,10 +1,5 @@
 import { useEffect, useRef } from 'react'
 
-/**
- * Adds `is-visible` to the element the first time it scrolls into view, so
- * content further down the page animates in when the user reaches it rather
- * than while it is still off screen.
- */
 export function useReveal<T extends HTMLElement>() {
   const ref = useRef<T>(null)
 

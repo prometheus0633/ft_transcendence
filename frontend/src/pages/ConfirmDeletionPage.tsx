@@ -10,13 +10,10 @@ import { LogoMark } from '../components/Icon'
 
 type ConfirmDeletionPageProps = {
   token: string
-  /** Called once the account is gone, to clear the local session. */
   onDeleted: () => void
   onCancel: () => void
 }
 
-// Landing page for the link in the account-deletion email
-// (/confirm-deletion?token=…). Nothing is deleted until the button is pressed.
 function ConfirmDeletionPage({ token, onDeleted, onCancel }: ConfirmDeletionPageProps) {
   const { t } = useI18n()
   const [isDone, setIsDone] = useState(false)

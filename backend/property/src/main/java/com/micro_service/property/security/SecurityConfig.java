@@ -27,18 +27,20 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(
                         SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
-                        // Error dispatches must reach /error, otherwise every 4xx/5xx
-                        // response is replaced by an empty 403.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
-                        // Served only on the unpublished management port (9001) for Prometheus.
                         .requestMatchers("/actuator/prometheus").permitAll()
-                        // Listing moderation: administrators and moderators.
                         .requestMatchers("/admin/**").hasAnyRole("ADMIN", "MODERATOR")
                         .requestMatchers("/healthz").permitAll()
                         .requestMatchers(HttpMethod.GET, "/properties", "/properties/**").permitAll()
                         .requestMatchers("/internal/**").permitAll()
+                        // Guests review the stays they booked; every other listing write is for hosts.
+                        .requestMatchers(HttpMethod.POST, "/properties/*/reviews").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/properties", "/properties/**").hasAnyRole("OWNER", "ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/properties/**").hasAnyRole("OWNER", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/properties/**").hasAnyRole("OWNER", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/properties/**").hasAnyRole("OWNER", "ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(handler -> handler
                         .authenticationEntryPoint((request, response, exception) -> {

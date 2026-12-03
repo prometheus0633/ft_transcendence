@@ -21,14 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * GDPR export and erasure of chat data, called by the auth service only
- * (not routed by nginx; requires the shared X-Service-Secret).
- *
- * <p>Export contains the user's conversations, every message they sent and
- * their notifications. Messages written by the other person are theirs, so
- * they are neither exported nor erased here.
- */
 @RestController
 @RequestMapping("/internal/gdpr/users/{userId}")
 public class ChatGdprController {
@@ -65,8 +57,6 @@ public class ChatGdprController {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("conversations", convs);
         out.put("messagesSent", sent);
-        // A "new message" notification carries a snippet of the other person's
-        // words; those are theirs, so the export keeps the notification but not the text.
         out.put("notifications", notifications.list(userId, false, 0, 50).items().stream()
                 .map(n -> {
                     Map<String, Object> data = new LinkedHashMap<>(n.data());

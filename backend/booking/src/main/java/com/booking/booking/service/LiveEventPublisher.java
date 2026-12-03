@@ -20,13 +20,6 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.client.RestClient;
 
-/**
- * Pushes booking changes to the real-time gateway (chat service), which
- * forwards them over WebSocket to the guest, the host and admins. Events are
- * sent only after the transaction commits, on a small background pool with
- * short timeouts: a slow or absent gateway never delays or fails a booking
- * (clients also re-sync on reconnect).
- */
 @Component
 public class LiveEventPublisher {
     private static final Logger log = LoggerFactory.getLogger(LiveEventPublisher.class);
@@ -52,7 +45,6 @@ public class LiveEventPublisher {
         this.secret = secret;
     }
 
-    /** booking.created / accepted / declined / cancelled, to guest, host and admins. */
     public void bookingChanged(String action, UUID bookingId, UUID propertyId, UUID guestId, UUID hostId, String status,
                                java.time.LocalDate checkIn, java.time.LocalDate checkOut) {
         Map<String, Object> data = new LinkedHashMap<>();
@@ -67,8 +59,6 @@ public class LiveEventPublisher {
         if (guestId != null) users.add(guestId);
         if (hostId != null) users.add(hostId);
         publish("booking." + action, data, users, List.of("ADMIN"), false);
-        // Dates were taken or freed: every open page of this stay refreshes its
-        // calendar. Public event, so it carries the listing id only.
         if (!"accepted".equals(action)) {
             publish("availability.changed", Map.of("propertyId", propertyId), List.of(), List.of(), true);
         }

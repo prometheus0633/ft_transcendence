@@ -11,12 +11,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * Calls the GDPR endpoints the other services expose under
- * {@code /internal/gdpr/users/{id}} (export, blockers, erase), authenticated
- * with the shared service secret. Any failure stops the whole operation, so
- * an erasure never completes half-way without the user being told.
- */
 @Component
 public class GdprServicesClient {
     private static final ParameterizedTypeReference<Map<String, Object>> MAP = new ParameterizedTypeReference<>() {};

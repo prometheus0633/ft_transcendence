@@ -12,7 +12,6 @@ import {
   type Notification,
 } from '../services/notificationService'
 
-/** Asks the app router to open a path (handled in App.tsx). */
 export const NAVIGATE_EVENT = 'rent-navigate'
 
 function formatNotificationDate(value: string) {
@@ -39,7 +38,6 @@ function NotificationBell({ role }: { role?: string | null }) {
   )
   const containerRef = useRef<HTMLDivElement | null>(null)
 
-  // Close the panel on an outside click or Escape, like any other popover.
   useEffect(() => {
     if (!isOpen) return
 

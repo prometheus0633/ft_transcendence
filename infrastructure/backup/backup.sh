@@ -1,24 +1,10 @@
 #!/bin/sh
-# Automated backup of the stateful parts of the stack.
-#
-#   backups/2026-10-30T031500Z/
-#     postgres.dump        pg_dump custom-format archive of POSTGRES_DB
-#     postgres.toc         pg_restore --list output, proves the archive is readable
-#     grafana.db           consistent SQLite copy of Grafana (dashboards, users, annotations)
-#     alertmanager/*.json  silences and notification log, when present
-#     SHA256SUMS           checksums of every file above
-#     manifest.json        what/when/where, for humans and audits
-#   backups/latest         symlink to the newest completed backup
-#   backups/state/         last_attempt, last_success, last_error (read by the status page)
-#
-# Modes: --loop (default, scheduler) or --once (single run, used by restore drills).
 set -eu
 
 BACKUP_DIR=${BACKUP_DIR:-/backups}
 STATE_DIR="$BACKUP_DIR/state"
 RETENTION_DAYS=${BACKUP_RETENTION_DAYS:-7}
 INTERVAL=${BACKUP_INTERVAL_SECONDS:-86400}
-# After a failed cycle, try again this soon instead of waiting a whole INTERVAL.
 RETRY_INTERVAL=${BACKUP_RETRY_SECONDS:-300}
 PGHOST=${PGHOST:-postgres}
 PGPORT=${PGPORT:-5432}
@@ -93,8 +79,6 @@ run_backup() {
     now_iso > "$STATE_DIR/last_attempt"
     log "starting backup $id (database=$PGDATABASE)"
 
-    # Postgres can report healthy over its local socket a moment before it
-    # accepts TCP connections (e.g. right after a host reboot). Give it a minute.
     waited=0
     until pg_isready -q -t 5; do
         if [ "$waited" -ge 60 ]; then
@@ -109,7 +93,6 @@ run_backup() {
         record_failure "pg_dump failed for database $PGDATABASE"
         return 1
     fi
-    # A dump that pg_restore cannot even list is not a usable backup.
     if ! pg_restore --list "$dir/postgres.dump" > "$dir/postgres.toc"; then
         rm -rf "$dir"
         record_failure "pg_restore --list rejected the new archive"
@@ -117,9 +100,6 @@ run_backup() {
     fi
 
     if [ -f "$GRAFANA_DB" ] && command -v sqlite3 >/dev/null 2>&1; then
-        # Grafana keeps writing (sessions, annotations), so the online backup
-        # may collide with a write lock. .timeout + a couple of retries makes
-        # this reliable without stopping Grafana.
         attempt=1
         grafana_ok=no
         while [ "$attempt" -le 3 ]; do
@@ -150,15 +130,8 @@ run_backup() {
         rmdir "$dir/alertmanager" 2>/dev/null || true
     fi
 
-    # -type f: alertmanager/ is a directory once the payload exists, and a
-    # shell glob would make sha256sum fail on it and skip the rest of the run.
     ( cd "$dir" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS )
     write_manifest "$dir"
-    # This sidecar runs as root (it must read the Grafana volume), so the
-    # artifacts must be handed back to the host user or they cannot be pruned
-    # without sudo. BACKUP_OWNER=uid:gid is authoritative and also repairs a
-    # bind mount that Docker re-created as root; otherwise inherit the mount
-    # owner.
     dir_owner=${BACKUP_OWNER:-}
     if [ -n "$dir_owner" ]; then
         chown "$dir_owner" "$BACKUP_DIR" 2>/dev/null || \
@@ -168,8 +141,6 @@ run_backup() {
     fi
     now_iso > "$STATE_DIR/last_success"
     rm -f "$STATE_DIR/last_error"
-    # Relative target so the link is also valid when ./backups is inspected
-    # from the host (the absolute /backups path only exists in the container).
     ln -sfn "$id" "$BACKUP_DIR/latest"
     chown -R "$dir_owner" "$dir" "$STATE_DIR" 2>/dev/null || \
         log "WARNING: could not hand $dir back to $dir_owner"
@@ -180,8 +151,6 @@ run_backup() {
 
 scheduler_loop() {
     log "scheduler every ${INTERVAL}s, retention ${RETENTION_DAYS}d, dir ${BACKUP_DIR}"
-    # last_error is removed on success, so its presence means the previous
-    # cycle failed: retry now rather than honour a far-off next_run.
     if [ -f "$STATE_DIR/last_error" ]; then
         log "previous cycle failed; retrying now"
         rm -f "$STATE_DIR/next_run"

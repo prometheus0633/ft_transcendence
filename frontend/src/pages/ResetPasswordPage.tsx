@@ -14,8 +14,6 @@ type ResetPasswordPageProps = {
   onRequestNewLink: () => void
 }
 
-// Landing page for the link in the password-recovery email
-// (/reset-password?token=…). The token is single use and expires after an hour.
 function ResetPasswordPage({ token, onDone, onRequestNewLink }: ResetPasswordPageProps) {
   const { t } = useI18n()
   const [isDone, setIsDone] = useState(false)

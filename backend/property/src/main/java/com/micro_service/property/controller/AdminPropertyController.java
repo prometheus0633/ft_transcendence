@@ -17,10 +17,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Listing moderation for platform administrators. Every route here requires
- * the ADMIN role (see SecurityConfig).
- */
 @RestController
 @RequestMapping("/admin/properties")
 public class AdminPropertyController {
@@ -30,7 +26,6 @@ public class AdminPropertyController {
         this.service = service;
     }
 
-    /** All listings (removed ones excluded), optionally filtered by status. */
     @GetMapping
     public List<PropertyResponses.PropertyView> list(
             @RequestParam(required = false) PropertyStatus status) {

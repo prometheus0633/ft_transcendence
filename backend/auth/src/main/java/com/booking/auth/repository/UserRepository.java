@@ -22,7 +22,6 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     Optional<User> findByGoogleSubject(String googleSubject);
 
-    /** Admin user search: free text over email and name, optional role filter. */
     @Query("SELECT u FROM User u WHERE (:role IS NULL OR u.role = :role) AND ("
             + ":q = '' OR lower(u.email) LIKE concat('%', :q, '%') "
             + "OR lower(u.displayName) LIKE concat('%', :q, '%'))")

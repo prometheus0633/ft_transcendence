@@ -19,11 +19,6 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.client.RestClient;
 
-/**
- * Sends account events (user.registered, user.updated, user.role_changed, ...)
- * to the real-time gateway, which stores them as notifications and pushes
- * them over WebSocket. After commit, off the request thread, best effort.
- */
 @Component
 public class LiveEventPublisher {
     private static final Logger log = LoggerFactory.getLogger(LiveEventPublisher.class);

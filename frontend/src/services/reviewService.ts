@@ -13,7 +13,6 @@ export type PropertyReview = {
 
 export type ReviewResult = {
   review: PropertyReview
-  /** Recalculated listing score after this review; null when none exist. */
   ratingAverage: number | null
   reviewCount: number
 }
@@ -24,7 +23,6 @@ export type NewReview = {
   comment?: string
 }
 
-/** Reviews are public; signed-out visitors see the same list as guests. */
 export function listReviews(propertyId: string | number) {
   return apiRequest<PropertyReview[]>(`/properties/${propertyId}/reviews`)
 }
@@ -36,7 +34,6 @@ export async function createReview(propertyId: string | number, input: NewReview
       body: input,
     })
   } finally {
-    // The listing score is cached with the catalog; refresh it next time.
     invalidatePropertyCatalog()
   }
 }

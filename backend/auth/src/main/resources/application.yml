@@ -4,11 +4,10 @@ spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:booking}}
     username: ${SPRING_DATASOURCE_USERNAME:${DB_USER:booking_user}}
-    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:password}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD}}
   jpa:
     open-in-view: false
     hibernate:
-      # Flyway owns the schema; Hibernate only validates the mapping against it.
       ddl-auto: validate
     properties:
       hibernate:
@@ -54,18 +53,17 @@ server:
   port: ${PORT:8081}
   forward-headers-strategy: framework
 
-# Auth/JWT configuration. The secret MUST be provided via the environment in
-# any non-local deployment; the fallback below is for local development only.
 auth:
   environment: ${AUTH_ENV:local}
   issuer: ${AUTH_JWT_ISSUER:booking-auth}
-  secret: ${AUTH_JWT_SECRET:dev-only-insecure-secret-change-me-32bytes-min}
+  secret: ${AUTH_JWT_SECRET}
+  grpc:
+    port: ${AUTH_GRPC_PORT:9091}
   access-ttl-seconds: ${AUTH_ACCESS_TTL_SECONDS:900}
   refresh-ttl-seconds: ${AUTH_REFRESH_TTL_SECONDS:1209600}
   cookie-name: ${AUTH_REFRESH_COOKIE_NAME:refresh_token}
   cookie-secure: ${AUTH_REFRESH_COOKIE_SECURE:false}
   cookie-path: ${AUTH_REFRESH_COOKIE_PATH:/api/v1/auth}
-  # Platform administrator, created at startup (see AdminAccountSeeder).
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
@@ -75,7 +73,7 @@ auth:
     from: ${AUTH_SMTP_FROM:no-reply@example.com}
     reset-url-base: ${AUTH_PASSWORD_RESET_URL:https://localhost:4430/reset-password}
   gmail:
-    enabled: ${AUTH_GMAIL_OAUTH_ENABLED:true}
+    enabled: ${AUTH_GMAIL_OAUTH_ENABLED:false}
     client-id: ${GOOGLE_CLIENT_ID:unset}
     client-secret: ${GOOGLE_CLIENT_SECRET:unset}
     refresh-token: ${GOOGLE_REFRESH_TOKEN:unset}
@@ -101,13 +99,10 @@ management:
     mail:
       enabled: false
 
-# Real-time gateway (chat service): account notifications.
 live-events:
   base-url: ${LIVE_EVENTS_BASE_URL:http://localhost:8083}
-  secret: ${INTERNAL_EVENTS_SECRET:dev-internal-events-secret}
+  secret: ${INTERNAL_EVENTS_SECRET}
 
-# GDPR: the other services' internal export/erase endpoints, and the page the
-# deletion email links to.
 gdpr:
   booking-url: ${BOOKING_SERVICE_BASE_URL:http://localhost:8082}
   property-url: ${PROPERTY_SERVICE_BASE_URL:http://localhost:8080/api}

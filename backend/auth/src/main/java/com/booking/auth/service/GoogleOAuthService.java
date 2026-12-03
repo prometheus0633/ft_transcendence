@@ -5,7 +5,6 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Maps a verified Google profile to an account and creates the token handoff. */
 @Service
 public class GoogleOAuthService {
     private final AuthService authService;

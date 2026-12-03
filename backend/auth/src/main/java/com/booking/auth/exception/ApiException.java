@@ -3,7 +3,6 @@ package com.booking.auth.exception;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 
-/** Base for domain errors that map cleanly to an HTTP status + API code. */
 public class ApiException extends RuntimeException {
     private final HttpStatus status;
     private final String code;

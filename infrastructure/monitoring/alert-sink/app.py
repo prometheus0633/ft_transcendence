@@ -82,7 +82,6 @@ class AlertSinkHandler(BaseHTTPRequestHandler):
         self._respond(202, b"accepted\n")
 
     def log_message(self, fmt, *args):
-        # Health probes arrive every 30s; keep stdout to alert deliveries only.
         pass
 
 

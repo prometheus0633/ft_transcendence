@@ -25,20 +25,13 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
-                        // Error dispatches must reach /error so real 4xx/5xx statuses survive.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
-                        // The handshake is authenticated by its one-time ticket interceptor.
                         .requestMatchers("/api/v1/ws/chat", "/api/ws/chat").permitAll()
-                        // Service-to-service events: authenticated by X-Service-Secret in the controller.
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/internal/events").permitAll()
-                        // GDPR export/erasure for the auth service; checked by X-Service-Secret.
                         .requestMatchers("/internal/gdpr/**").permitAll()
                         .anyRequest().authenticated())
-                // Answer 401 (not the 403 default) so the SPA clears an expired
-                // session and returns the user to sign-in instead of showing
-                // "Forbidden" on every chat screen.
                 .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
                     response.setStatus(401);
                     response.setContentType("application/json");
@@ -49,12 +42,6 @@ public class SecurityConfig {
                 .build();
     }
 
-    /**
-     * Local development CORS: the Vite dev server runs on a different
-     * localhost port than this service (8083), so cross-origin API calls from
-     * the dev frontend need explicit CORS. Behind the nginx gateway the app is
-     * same-origin and CORS is never triggered.
-     */
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();

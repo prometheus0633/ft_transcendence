@@ -11,11 +11,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * Service-to-service: ids of the users holding some roles, so the chat
- * service can store "for all admins/moderators" notifications per person.
- * Not routed by nginx; requires the shared X-Service-Secret.
- */
 @RestController
 @RequestMapping("/internal/users")
 public class InternalUserController {

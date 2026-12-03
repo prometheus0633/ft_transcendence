@@ -12,7 +12,6 @@ import static java.lang.annotation.ElementType.FIELD;
 import static java.lang.annotation.ElementType.PARAMETER;
 import static java.lang.annotation.ElementType.RECORD_COMPONENT;
 
-/** Validates that a {@link Role} is one of an allowed subset. */
 @Documented
 @Constraint(validatedBy = RoleSubsetValidator.class)
 @Target({FIELD, PARAMETER, RECORD_COMPONENT, ANNOTATION_TYPE})

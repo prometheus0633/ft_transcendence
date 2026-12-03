@@ -29,7 +29,6 @@ public final class PropertyResponses {
         }
     }
 
-    /** A posted review plus the listing score it produced, so the card can update. */
     public record ReviewResult(Review review, BigDecimal ratingAverage, long reviewCount) {}
 
     public record PropertyView(UUID id, UUID ownerId, String title, String description,
@@ -56,10 +55,6 @@ public final class PropertyResponses {
                     property.getModeratedAt());
         }
 
-        /**
-         * Host-opened ranges with the dates already sold removed. Guests and
-         * hosts both see what is genuinely bookable right now.
-         */
         private static List<Availability> openRanges(Property property) {
             List<Availability> open = new ArrayList<>();
             List<PropertyBookingBlock> blocks = property.getBookingBlocks().stream()

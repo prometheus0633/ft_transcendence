@@ -7,7 +7,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Checks the shared X-Service-Secret on service-to-service GDPR calls. */
 @Component
 public class InternalSecret {
     private final byte[] secret;

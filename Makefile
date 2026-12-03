@@ -6,19 +6,24 @@ COMPOSE = docker compose
 
 all: up
 
-up:
+.env:
+	cp .env.example .env
+	sh infrastructure/scripts/init-env.sh .env
+	@echo "Created .env from .env.example with random secrets (see .env for the Grafana, Kibana and Mailpit logins)."
+
+up: .env
 	$(COMPOSE) up -d
 
 down:
 	$(COMPOSE) down
 
-build:
+build: .env
 	$(COMPOSE) build
 
 rebuild:
 	$(COMPOSE) build --no-cache
 
-restart:
+restart: .env
 	$(COMPOSE) down
 	$(COMPOSE) up -d
 
@@ -28,14 +33,13 @@ logs:
 ps:
 	$(COMPOSE) ps
 
-# Take a backup now instead of waiting for the daily cycle.
 backup:
 	$(COMPOSE) run --rm backup --once
 
 status:
 	curl -ks https://localhost:4430/status/api/status
 
-up-d:
+up-d: .env
 	$(COMPOSE) up -d --build
 
 down-v:

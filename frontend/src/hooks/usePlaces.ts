@@ -5,7 +5,6 @@ import { locateAddress, type Place } from '../utils/geocode'
 
 export type PlaceState = { status: 'locating' } | { status: 'found'; place: Place } | { status: 'missing' }
 
-/** Looks up every listing's address; results stream in as they arrive. */
 export function usePlaces(properties: Property[]) {
   const { language } = useI18n()
   const [places, setPlaces] = useState<Record<string, PlaceState>>({})
@@ -34,7 +33,6 @@ export function usePlaces(properties: Property[]) {
   return places
 }
 
-/** "Avenue Hassan II · Hay Al Fath", or whichever part OpenStreetMap knows. */
 export function placeLabel(place: Place) {
   return [place.street, place.area].filter(Boolean).join(' · ')
 }

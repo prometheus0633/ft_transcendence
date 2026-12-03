@@ -1,14 +1,6 @@
-// Turns a listing's free-text address into a map position and a short
-// "near <street>, <neighbourhood>" label, using OpenStreetMap's Nominatim.
-//
-// Listings only store text, so this runs in the browser. Results are cached
-// per address and language (localStorage, 30 days) and requests are spaced at
-// least 1.1 s apart, as the Nominatim usage policy asks.
-
 import { getLanguage } from '../i18n'
 
 export const BENGUERIR_CENTER: [number, number] = [32.2385, -7.9536]
-// west, north, east, south — search stays inside Benguerir and its outskirts.
 const VIEWBOX = '-8.02,32.29,-7.89,32.20'
 const ENDPOINT = 'https://nominatim.openstreetmap.org'
 const CACHE_KEY = 'rent_geocode_v2'
@@ -18,11 +10,8 @@ const GAP_MS = 1100
 export type Place = {
   lat: number
   lon: number
-  /** Nearest street, if OpenStreetMap knows one. */
   street: string | null
-  /** Neighbourhood, district or quarter ("Hay …"). */
   area: string | null
-  /** `street` when the street itself matched, `area` for a neighbourhood-level match. */
   precision: 'street' | 'area'
 }
 
@@ -58,7 +47,6 @@ function writeCache(key: string, place: Place | null) {
   }
 }
 
-// One request at a time, spaced out, shared by every map on the page.
 let queue: Promise<unknown> = Promise.resolve()
 let lastRequest = 0
 
@@ -96,7 +84,6 @@ const CITY_NAME = /^(ben\s?guerir|bengu?rir|ابن?\s?جرير|maroc|morocco|ا�
 const PREFIX =
   /^(hay|hayy|quartier|qu|lotissement|lot|résidence|residence|res|avenue|av|boulevard|bd|rue|derb|n°|no|حي|شارع|زنقة|تجزئة|إقامة)\.?\s+/i
 
-/** "Hay Al Fath" → "Al Fath", "12 Rue X" → "X": OSM often stores just the name. */
 function coreName(part: string) {
   let core = part.replace(/\b(n°|no\.?)\s*\d+\b/gi, '').replace(/\b\d+\w?\b/g, '').trim()
   let previous = ''
@@ -107,7 +94,6 @@ function coreName(part: string) {
   return core.length >= 3 ? core : ''
 }
 
-/** The neighbourhood, unless OSM only knows the city itself. */
 function areaOf(address: NominatimAddress | undefined) {
   const city = [address?.city, address?.town, address?.village, address?.municipality].filter(Boolean)
   for (const key of AREA_KEYS) {
@@ -117,7 +103,6 @@ function areaOf(address: NominatimAddress | undefined) {
   return null
 }
 
-/** Addresses usually end with ", Benguerir, Morocco"; search the specific parts first. */
 function candidates(address: string) {
   const parts = address
     .split(/[,\n]/)
@@ -130,7 +115,6 @@ function candidates(address: string) {
     const core = coreName(part)
     if (core) tries.add(core)
   }
-  // Searches are bounded to the Benguerir box, so the city name is not needed.
   return [...tries].slice(0, 5)
 }
 
@@ -163,11 +147,6 @@ async function reverse(lat: number, lon: number, language: string) {
 
 const inFlight = new Map<string, Promise<Place | null>>()
 
-/**
- * Resolves an address to the closest street or neighbourhood in Benguerir, or
- * null when nothing more precise than "the city" matches (no pin is better
- * than a pin in the wrong place).
- */
 export function locateAddress(address: string): Promise<Place | null> {
   const language = getLanguage()
   const key = `${language}|${address.trim().toLowerCase()}`
@@ -187,7 +166,6 @@ export function locateAddress(address: string): Promise<Place | null> {
       const lon = Number(hit.lon)
       let street = pick(hit.address, STREET_KEYS)
       let area = areaOf(hit.address)
-      // A landmark or building match: ask what street it sits on.
       if (!street || !area) {
         const near = await reverse(lat, lon, language).catch(() => null)
         street = street ?? pick(near?.address, STREET_KEYS)

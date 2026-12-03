@@ -9,10 +9,6 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * A guest's rating of a stay. One review per booking: the unique constraint on
- * {@code booking_id} is the database half of that rule.
- */
 @Entity
 @Table(name = "property_reviews")
 public class PropertyReview {
@@ -29,8 +25,6 @@ public class PropertyReview {
     @Column(name = "guest_id", nullable = false)
     private UUID guestId;
 
-    // Snapshot of the display name at review time, so the list still renders
-    // for signed-out visitors (who cannot resolve profiles).
     @Column(name = "guest_name", nullable = false, length = 120)
     private String guestName;
 
@@ -56,10 +50,6 @@ public class PropertyReview {
         this.comment = comment;
     }
 
-    /**
-     * GDPR erasure: the rating keeps counting towards the listing's average,
-     * but nothing identifies the author any more.
-     */
     public void anonymize(String placeholderName) {
         this.guestName = placeholderName;
         this.comment = null;

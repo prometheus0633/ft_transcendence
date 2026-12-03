@@ -1,16 +1,5 @@
 name: CI
 
-# The one and only CI for this repository. It runs only for main: on every
-# push to main and on every pull request that targets main (plus manual runs),
-# so other branches don't spend Actions minutes.
-#
-#   frontend - install, lint, typecheck + production build, Docker image
-#   backend  - per service: Maven tests, package, Docker image
-#   ci       - single gate job that goes red if any of the above failed, so
-#              branch protection only needs to require this one check.
-#
-# backend/notification is skipped: it has a pom and a Dockerfile but no source.
-
 on:
   push:
     branches:
@@ -113,8 +102,6 @@ jobs:
 
   ci:
     name: All checks passed
-    # Always runs so a failed dependency surfaces as a failed check instead of
-    # a skipped one, which would silently satisfy branch protection.
     if: always()
     needs:
       - frontend

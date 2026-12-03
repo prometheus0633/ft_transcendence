@@ -31,13 +31,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Authentication use cases: registration, login, refresh-token rotation,
- * logout, and password-recovery initiation.
- *
- * <p>Refresh tokens are opaque, hashed at rest, and rotated on every refresh
- * so a stolen token is usable at most once before detection.
- */
 @Service
 public class AuthService {
     private static final long RESET_TTL_SECONDS = 3600;
@@ -110,10 +103,8 @@ public class AuthService {
                 passwordResetNotifier.getIfAvailable(), exchangeCodeRepository);
     }
 
-    /** Result bundle: the API response plus the raw refresh token for the cookie. */
     private LiveEventPublisher liveEvents;
 
-    /** Optional: unit tests build the service without the real-time gateway. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setLiveEvents(LiveEventPublisher liveEvents) {
         this.liveEvents = liveEvents;
@@ -130,7 +121,6 @@ public class AuthService {
     public record AuthResult(AuthResponse response, String refreshToken) {
     }
 
-    /** Finds by immutable Google subject, or links a verified Google email. */
     @Transactional
     public String googleLogin(String subject, String email, String name, String picture) {
         if (exchangeCodeRepository == null) throw new IllegalStateException("OAuth exchange storage unavailable");
@@ -191,10 +181,6 @@ public class AuthService {
         return issueTokens(user);
     }
 
-    /**
-     * Rotates a refresh token: the presented token is revoked and a new one is
-     * issued alongside a fresh access token.
-     */
     @Transactional
     public AuthResult refresh(String rawRefreshToken) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
@@ -222,11 +208,6 @@ public class AuthService {
                 .ifPresent(token -> token.revoke(Instant.now()));
     }
 
-    /**
-     * Initiates password recovery. Always succeeds from the caller's point of
-     * view to avoid leaking which emails are registered; a reset token is only
-     * created when the account exists.
-     */
     @Transactional
     public void requestPasswordRecovery(RecoveryRequest request) {
         String email = normalizeEmail(request.email());
@@ -246,7 +227,6 @@ public class AuthService {
         });
     }
 
-    /** Validates and consumes a recovery token while changing the password. */
     @Transactional
     public void resetPassword(ResetPasswordRequest request) {
         if (request.token() == null || request.token().isBlank()) {

@@ -23,13 +23,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * User administration (ADMIN only): list/search, view, edit, change role,
- * delete. Guard rails: an admin cannot demote or delete their own account,
- * and the platform always keeps at least one ADMIN. A role change or a
- * deletion revokes the user's sessions, so it applies at the next sign-in or
- * token refresh at the latest (access tokens live 15 minutes).
- */
 @Service
 public class AdminUserService {
     private static final Logger log = LoggerFactory.getLogger(AdminUserService.class);
@@ -93,7 +86,6 @@ public class AdminUserService {
             }
             Role previous = user.getRole();
             user.promoteTo(request.role());
-            // Old tokens still carry the old role: force a fresh sign-in.
             refreshTokens.revokeAllForUser(id, Instant.now());
             changes.put("role", request.role().name());
             changes.put("previousRole", previous.name());
@@ -119,7 +111,6 @@ public class AdminUserService {
         if (user.getRole() == Role.ADMIN && users.countByRole(Role.ADMIN) <= 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The platform must keep at least one administrator");
         }
-        // Refresh tokens, reset tokens and Google exchange codes cascade in the database.
         users.delete(user);
         log.info("user_deleted userId={} role={} adminId={}", id, user.getRole(), adminId);
         Map<String, Object> data = new LinkedHashMap<>();

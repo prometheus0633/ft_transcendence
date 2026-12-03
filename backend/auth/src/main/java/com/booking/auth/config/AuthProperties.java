@@ -6,19 +6,6 @@ import jakarta.validation.constraints.Size;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
-/**
- * Externalised JWT / cookie settings. Bound from the {@code auth.*} namespace
- * in application.yml (overridable via environment variables).
- *
- * @param issuer           token issuer claim
- * @param secret           HMAC-SHA signing secret (min 32 bytes); must be set
- *                         via environment in any real deployment
- * @param accessTtlSeconds access-token lifetime in seconds
- * @param refreshTtlSeconds refresh-token lifetime in seconds
- * @param cookieName       name of the httpOnly refresh cookie
- * @param cookieSecure     whether the refresh cookie carries the Secure flag
- * @param cookiePath       path scope of the refresh cookie
- */
 @ConfigurationProperties(prefix = "auth")
 @Validated
 public record AuthProperties(

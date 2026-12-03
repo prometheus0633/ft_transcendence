@@ -4,7 +4,7 @@ spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:booking}}
     username: ${SPRING_DATASOURCE_USERNAME:${DB_USER:booking_user}}
-    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:password}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD}}
   jpa:
     open-in-view: false
     hibernate:
@@ -24,16 +24,15 @@ server:
   port: ${PORT:8083}
 
 chat:
-  jwt-secret: ${AUTH_JWT_SECRET:dev-only-insecure-secret-change-me-32bytes-min}
+  jwt-secret: ${AUTH_JWT_SECRET}
   jwt-issuer: ${AUTH_JWT_ISSUER:booking-auth}
   ticket-ttl-seconds: ${CHAT_WS_TICKET_TTL_SECONDS:60}
   auth-grpc-target: ${AUTH_GRPC_TARGET:auth:9091}
-  internal-events-secret: ${INTERNAL_EVENTS_SECRET:dev-internal-events-secret}
+  internal-events-secret: ${INTERNAL_EVENTS_SECRET}
   auth-service-base-url: ${AUTH_SERVICE_BASE_URL:http://localhost:8081}
 
 management:
   server:
-    # Dedicated container-internal listener. Do not publish this port from Compose.
     port: ${MANAGEMENT_PORT:9001}
   endpoints:
     web:

@@ -28,7 +28,6 @@ import Icon from '../components/Icon'
 type MessagesPageProps = {
   user: AuthUser | null
   savedCount: number
-  /** Conversation from the URL; null opens the most recent one. */
   conversationId: string | null
   startError?: string
   onSelectConversation: (conversationId: string) => void
@@ -115,7 +114,6 @@ function MessagesPage({
   const propertiesResource = useLiveResource(() => listProperties())
 
   const [thread, setThread] = useState<Thread>(emptyThread)
-  // null marks an id that was looked up and has no public profile.
   const [profiles, setProfiles] = useState<Record<string, PublicProfile | null>>({})
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [sendError, setSendError] = useState('')
@@ -151,14 +149,11 @@ function MessagesPage({
     )
   }
 
-  // Refresh the shared inbox when the page opens so a conversation created a
-  // moment ago (from a listing or reservation) is in the list.
   useEffect(() => {
     void refreshInbox()
     return () => setActiveConversation(null)
   }, [])
 
-  // Load the open thread; the conversation on screen counts as read.
   useEffect(() => {
     setActiveConversation(activeId)
     if (!activeId) return
@@ -182,7 +177,6 @@ function MessagesPage({
         })
 
     void loadThread()
-    // Frames sent while the socket was down are lost; reload after a reconnect.
     const unsubscribe = subscribeToReconnect(() => void loadThread())
 
     return () => {
@@ -191,8 +185,6 @@ function MessagesPage({
     }
   }, [activeId])
 
-  // Incoming frames arrive from the app-wide session, so the open thread still
-  // updates live even though this page owns no socket.
   useEffect(
     () =>
       subscribeToMessages((incoming) => {
@@ -205,7 +197,6 @@ function MessagesPage({
     [],
   )
 
-  // Peer names are fetched once per person, not on every new message.
   const missingPeerKey = useMemo(() => {
     const ids = new Set<string>()
     conversations.forEach((conversation) => {

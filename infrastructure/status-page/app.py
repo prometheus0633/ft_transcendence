@@ -95,8 +95,6 @@ def _http_probe(check, timeout):
     )
     context = None
     if url.startswith("https://") and check.get("insecure_tls"):
-        # The gateway uses a local self-signed certificate; the probe only
-        # needs reachability, not certificate validation.
         context = ssl._create_unverified_context()
     try:
         with urllib.request.urlopen(request, timeout=timeout, context=context) as response:
@@ -173,11 +171,7 @@ def overall_of(checks):
 def refresh_loop(config):
     history = {check["name"]: deque(maxlen=int(config["history_size"])) for check in config["checks"]}
     timeout = float(config["timeout_seconds"])
-    # Results persist between cycles, so a slow probe never blanks the page:
-    # each check is published as soon as it completes.
     results = {}
-    # Probes run in parallel: one slow or unreachable dependency must not delay
-    # the others (DNS lookups alone can take seconds when a container is gone).
     workers = max(1, min(8, len(config["checks"])))
     while True:
         with ThreadPoolExecutor(max_workers=workers) as pool:

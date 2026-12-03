@@ -15,10 +15,6 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-/**
- * Resolves "every ADMIN / MODERATOR" to user ids through the auth service, so
- * role-wide notifications are stored per person. Cached for 30 seconds.
- */
 @Component
 public class AuthDirectoryClient {
     private static final Logger log = LoggerFactory.getLogger(AuthDirectoryClient.class);
@@ -40,7 +36,6 @@ public class AuthDirectoryClient {
         this.secret = secret;
     }
 
-    /** Account changes (registrations, role changes, deletions) make the cache stale. */
     public void invalidate() {
         cache.clear();
     }

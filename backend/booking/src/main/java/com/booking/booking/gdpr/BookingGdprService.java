@@ -19,18 +19,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * GDPR operations on booking data, called by the auth service.
- *
- * <p>Export: every booking the user made as a guest (with its status history)
- * and the reservations received on their listings, without the other guests'
- * identities.
- *
- * <p>Erasure: upcoming bookings are cancelled and their nights released, so
- * hosts are not left holding dates for an account that no longer exists.
- * Past bookings stay as accounting records; they only carry an opaque user id,
- * which no longer resolves to a person once the account is deleted.
- */
 @Service
 public class BookingGdprService {
     private static final Logger log = LoggerFactory.getLogger(BookingGdprService.class);
@@ -69,7 +57,6 @@ public class BookingGdprService {
         return out;
     }
 
-    /** Reasons the account cannot be deleted yet; empty when nothing blocks it. */
     @Transactional(readOnly = true)
     public Map<String, Object> blockers(UUID userId) {
         List<UUID> owned = properties.ownedPropertyIds(userId);
@@ -93,8 +80,6 @@ public class BookingGdprService {
             BookingStatus previous = booking.getStatus();
             booking.cancel();
             Booking saved = bookings.saveAndFlush(booking);
-            // Releasing is idempotent; if the property service is down the
-            // whole erasure rolls back and the user can retry.
             properties.release(saved.getPropertyId(), saved.getId());
             history.save(new BookingStatusHistory(saved, previous, BookingStatus.CANCELLED, userId));
             liveEvents.bookingChanged("cancelled", saved.getId(), saved.getPropertyId(), userId,

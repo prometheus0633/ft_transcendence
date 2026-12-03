@@ -148,7 +148,6 @@
   gap: 12px;
 }
 
-/* The whole row opens what the notification is about. */
 .notification-open {
   display: grid;
   gap: 5px;
@@ -484,8 +483,6 @@
 .host-logo-button {
   border: 0;
   cursor: pointer;
-  /* Inherit the family only: `font: inherit` also reset the sized nav and
-     logo text back to the browser default. */
   font-family: inherit;
   text-align: start;
 }
@@ -1999,12 +1996,6 @@
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Shared shell, listings, bookings and host dashboard
-   Added with the rebuilt front end: one navigation shell for every signed-in
-   screen, photo-first property cards, saved stays, bookings and host tools.
---------------------------------------------------------------------------- */
-
 .search-clear {
   padding: 0;
   border: 0;
@@ -2244,8 +2235,6 @@
   font-size: 11px;
 }
 
-/* Saved stays, bookings and account pages ------------------------------- */
-
 .saved-content {
   max-width: none;
 }
@@ -2470,8 +2459,6 @@
   color: var(--accent-strong);
 }
 
-/* Host dashboard -------------------------------------------------------- */
-
 .host-layout {
   display: grid;
   grid-template-columns: 290px minmax(0, 1fr);
@@ -2671,8 +2658,6 @@
   max-width: 360px;
 }
 
-/* Add-property form ----------------------------------------------------- */
-
 .photo-upload {
   display: grid;
   gap: 10px;
@@ -2752,8 +2737,6 @@
   width: 16px;
   height: 16px;
 }
-
-/* Mobile navigation ----------------------------------------------------- */
 
 .app-mobile-nav {
   display: none;
@@ -2903,7 +2886,6 @@
   }
 }
 
-/* ---------- Host reservations ---------- */
 .host-reservations {
   margin-top: 32px;
   padding: 24px;
@@ -3015,11 +2997,6 @@
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Design pass — one warm, high-contrast system across the whole app.
-   The palette is terracotta on warm neutrals; purple leftovers are gone.
---------------------------------------------------------------------------- */
-
 .sr-only {
   width: 1px;
   height: 1px;
@@ -3074,8 +3051,6 @@
 .profile-large-avatar {
   background: linear-gradient(140deg, var(--accent) 0%, var(--accent-strong) 100%);
 }
-
-/* Listing grid and cards ------------------------------------------------ */
 
 .experience-grid {
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -3179,8 +3154,6 @@
   font-size: 11.5px;
 }
 
-/* Forms ----------------------------------------------------------------- */
-
 .field select {
   width: 100%;
   box-sizing: border-box;
@@ -3214,8 +3187,6 @@
   border-radius: 22px;
   box-shadow: 0 24px 60px rgba(22, 19, 15, .12);
 }
-
-/* Messages -------------------------------------------------------------- */
 
 .messages-content {
   max-width: none;
@@ -3543,16 +3514,12 @@
   background: var(--line-2);
 }
 
-/* Consistent keyboard focus everywhere ---------------------------------- */
-
 button:focus-visible,
 a:focus-visible,
 [role='button']:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-
-/* Responsive tuning ----------------------------------------------------- */
 
 @media (max-width: 1100px) {
   .experience-grid {
@@ -3655,12 +3622,6 @@ a:focus-visible,
   position: relative;
 }
 
-/* ---------------------------------------------------------------------------
-   Motion and live feedback — page transitions, skeleton loading, toasts and
-   the small state changes (saving, booking, new messages) that make the app
-   feel responsive. Everything here is disabled for reduced-motion users.
---------------------------------------------------------------------------- */
-
 @keyframes page-in {
   from {
     opacity: 0;
@@ -3723,7 +3684,6 @@ a:focus-visible,
   }
 }
 
-/* Each screen eases in instead of snapping. */
 .explore-main > section,
 .login-card {
   animation: page-in .32s cubic-bezier(.2, .7, .2, 1) both;
@@ -3746,7 +3706,6 @@ a:focus-visible,
   animation: pop .9s ease-in-out infinite alternate;
 }
 
-/* Buttons and cards respond to hover, focus and press. */
 .nav-item,
 .mobile-nav-item,
 .category,
@@ -3795,7 +3754,6 @@ a:focus-visible,
   outline-offset: 2px;
 }
 
-/* Stay cards: staggered entrance, lift on hover, zooming photo. */
 .experience-card {
   animation: page-in .36s cubic-bezier(.2, .7, .2, 1) both;
   animation-delay: calc(var(--card-index, 0) * 45ms);
@@ -3864,7 +3822,6 @@ a:focus-visible,
   animation: pop .32s ease;
 }
 
-/* Skeleton placeholders keep the layout stable while data loads. */
 .skeleton-block,
 .skeleton-line {
   background: linear-gradient(90deg, var(--line) 25%, var(--paper-2) 50%, var(--line) 75%);
@@ -3912,7 +3869,6 @@ a:focus-visible,
   border-radius: 10px;
 }
 
-/* Toasts: bottom-centre, above the mobile tab bar. */
 .toast-viewport {
   position: fixed;
   left: 50%;
@@ -4011,7 +3967,6 @@ a:focus-visible,
   animation: pop .3s ease;
 }
 
-/* Explore toolbar. */
 .sort-select select {
   padding-block: 8px 8px;
   padding-inline: 11px 28px;
@@ -4070,7 +4025,6 @@ a:focus-visible,
   line-height: 1.5;
 }
 
-/* Tabs and inline confirmations. */
 .tab-row {
   display: flex;
   flex-wrap: wrap;
@@ -4122,7 +4076,6 @@ a:focus-visible,
   animation: fade-in .18s ease both;
 }
 
-/* Stay page. */
 .property-hero img {
   animation: fade-in .28s ease both;
 }
@@ -4194,7 +4147,6 @@ a:focus-visible,
   margin: 0 0 14px;
 }
 
-/* Profile. */
 .profile-summary-copy {
   min-width: 0;
   flex: 1;
@@ -4273,7 +4225,6 @@ a:focus-visible,
   gap: 8px;
 }
 
-/* Host dashboard. */
 .host-stat-row {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -4366,7 +4317,6 @@ a:focus-visible,
   animation: pulse-dot 2s ease-in-out infinite;
 }
 
-/* Messages. */
 .messages-error {
   margin-top: 18px;
 }
@@ -4430,8 +4380,6 @@ a:focus-visible,
   }
 }
 
-/* Language switcher ------------------------------------------------------ */
-
 .language-switcher {
   display: flex;
   align-items: center;
@@ -4480,8 +4428,6 @@ a:focus-visible,
   box-shadow: 0 8px 20px rgba(22, 19, 15, .08);
 }
 
-/* Arabic needs a joined script: no extra letter spacing and a font stack with
-   proper Arabic coverage. */
 [lang='ar'] {
   font-family: "Noto Naskh Arabic", "Segoe UI", Tahoma, "Geeza Pro", sans-serif;
 }
@@ -4491,8 +4437,6 @@ a:focus-visible,
 [lang='ar'] *::after {
   letter-spacing: normal !important;
 }
-
-/* Right-to-left layout --------------------------------------------------- */
 
 .language-switcher-mobile {
   flex-shrink: 0;
@@ -4513,13 +4457,6 @@ a:focus-visible,
   width: 100%;
 }
 
-/* ---------------------------------------------------------------------------
-   Interactive layer — pointer-aware cards, photo carousels, sliding
-   selection pills, ripples, scroll reveal and small helpers. Motion is
-   switched off below for reduced-motion users.
---------------------------------------------------------------------------- */
-
-/* Sliding pill behind the active option in a group of buttons. */
 .sliding-group {
   position: relative;
   isolation: isolate;
@@ -4562,7 +4499,6 @@ a:focus-visible,
   border-radius: 6px;
 }
 
-/* Sidebar: the warm highlight glides between sections. */
 .explore-nav.sliding-group::before {
   border-radius: 11px;
   background: var(--accent-soft);
@@ -4591,7 +4527,6 @@ a:focus-visible,
   transform: scale(1.18);
 }
 
-/* Cards lean towards the pointer and catch a soft spotlight. */
 .experience-card.interactive-card {
   position: relative;
   transform-style: preserve-3d;
@@ -4626,7 +4561,6 @@ a:focus-visible,
   opacity: 1;
 }
 
-/* Swipeable photo strip inside each card. */
 .card-photo-track {
   width: 100%;
   height: 100%;
@@ -4721,12 +4655,10 @@ a:focus-visible,
   background: var(--surface);
 }
 
-/* With a carousel the photo count sits out of the dots' way. */
 .experience-art .card-photo-count {
   z-index: 3;
 }
 
-/* Cards further down animate in when they scroll into view. */
 .experience-card.reveal {
   animation: none;
   opacity: 0;
@@ -4744,7 +4676,6 @@ a:focus-visible,
   translate: 0 0;
 }
 
-/* Ink ripple from the press point. */
 .has-ripple {
   position: relative;
   overflow: hidden;
@@ -4767,7 +4698,6 @@ a:focus-visible,
   }
 }
 
-/* Hero sparkles drift after the pointer and float on their own. */
 .welcome-sparkle {
   position: relative;
   transform:
@@ -4837,7 +4767,6 @@ a:focus-visible,
   }
 }
 
-/* Search box: lifts on focus and advertises the "/" shortcut. */
 .explore-search {
   transition: box-shadow .2s ease, border-color .2s ease, transform .2s ease;
 }
@@ -4874,7 +4803,6 @@ a:focus-visible,
   }
 }
 
-/* Floating back-to-top button. */
 .back-to-top {
   width: 44px;
   height: 44px;
@@ -4928,7 +4856,6 @@ a:focus-visible,
   }
 }
 
-/* Reading progress along the very top of the window. */
 .scroll-progress {
   height: 3px;
   position: fixed;
@@ -4951,7 +4878,6 @@ a:focus-visible,
   transform-origin: right;
 }
 
-/* Host decisions on a stay request. */
 .host-decision-row {
   display: flex;
   flex-wrap: wrap;
@@ -4966,13 +4892,6 @@ a:focus-visible,
 .host-reservation-error {
   margin: 0 0 10px;
 }
-
-/* ==========================================================================
-   Modern theme
-   Neutral zinc surfaces, black primary actions, one teal accent and amber for
-   ratings. Everything below overrides the earlier layers, so it is kept in
-   one place at the end of the file.
-   ========================================================================== */
 
 .explore-page,
 .login-page,
@@ -4997,7 +4916,6 @@ a:focus-visible,
   outline-offset: 2px;
 }
 
-/* Small labels: quiet, sentence case. */
 .eyebrow,
 .explore-eyebrow {
   display: inline-flex;
@@ -5027,8 +4945,6 @@ a:focus-visible,
   letter-spacing: 0;
   text-transform: none;
 }
-
-/* ---------- Buttons ---------- */
 
 .host-button,
 .book-button,
@@ -5165,8 +5081,6 @@ a:focus-visible,
 .text-button:hover {
   text-decoration-color: var(--ink);
 }
-
-/* ---------- Sidebar ---------- */
 
 .explore-sidebar {
   position: sticky;
@@ -5306,8 +5220,6 @@ a:focus-visible,
   gap: 8px;
 }
 
-/* ---------- Hero ---------- */
-
 @media (min-width: 701px) {
   .explore-content {
     padding-top: 72px;
@@ -5440,8 +5352,6 @@ a:focus-visible,
   display: none !important;
 }
 
-/* ---------- Search, filters, toolbar ---------- */
-
 .explore-search {
   height: 54px;
   margin-top: 22px;
@@ -5565,8 +5475,6 @@ a:focus-visible,
   font-family: var(--font-mono);
   font-size: 12px;
 }
-
-/* ---------- Stay cards ---------- */
 
 .experience-grid {
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -5776,8 +5684,6 @@ a:focus-visible,
   background-size: 200% 100%;
 }
 
-/* ---------- Shared panels ---------- */
-
 .empty-state,
 .property-booking-card,
 .profile-card,
@@ -5888,8 +5794,6 @@ a:focus-visible,
   box-shadow: var(--shadow-lg);
 }
 
-/* ---------- Forms ---------- */
-
 .field label {
   color: var(--ink-2);
   font-size: 13.5px;
@@ -5949,8 +5853,6 @@ a:focus-visible,
   box-shadow: var(--ring);
   transform: none;
 }
-
-/* ---------- Property page ---------- */
 
 .property-back-button {
   display: inline-flex;
@@ -6114,8 +6016,6 @@ a:focus-visible,
   background: var(--accent-soft);
 }
 
-/* ---------- Stars ---------- */
-
 .stars {
   position: relative;
   display: inline-flex;
@@ -6151,8 +6051,6 @@ a:focus-visible,
 .stars-fill svg {
   fill: var(--sun);
 }
-
-/* ---------- Reviews ---------- */
 
 .reviews-section {
   margin-top: 40px;
@@ -6599,8 +6497,6 @@ a:focus-visible,
   fill: var(--sun);
 }
 
-/* ---------- Host, bookings, messages, profile ---------- */
-
 .booking-thumb,
 .host-reservation-thumb,
 .host-property-thumb,
@@ -6683,8 +6579,6 @@ a:focus-visible,
   font-weight: 650;
   letter-spacing: -.035em;
 }
-
-/* ---------- Sign-in: product panel + form ---------- */
 
 .login-page {
   min-height: 100svh;
@@ -6920,8 +6814,6 @@ a:focus-visible,
   animation: live-pulse 1.6s ease-in-out infinite;
 }
 
-/* ---------- Responsive ---------- */
-
 @media (max-width: 900px) {
   .login-page {
     grid-template-columns: 1fr;
@@ -7016,8 +6908,6 @@ a:focus-visible,
     transition: none !important;
   }
 }
-
-/* ---------- Theme toggle ---------- */
 
 .sidebar-prefs {
   display: flex;
@@ -7116,7 +7006,6 @@ a:focus-visible,
   box-shadow: var(--shadow-xs);
 }
 
-/* Circular reveal when the theme changes (View Transitions API). */
 :root.theme-reveal::view-transition-old(root),
 :root.theme-reveal::view-transition-new(root) {
   animation: none;
@@ -7126,8 +7015,6 @@ a:focus-visible,
 :root.theme-reveal::view-transition-new(root) {
   z-index: 2;
 }
-
-/* ---------- Dark mode details ---------- */
 
 :root[data-theme='dark'] .welcome-row,
 :root[data-theme='dark'] .auth-aside {
@@ -7198,8 +7085,6 @@ a:focus-visible,
     inset-inline-end: 14px;
   }
 }
-
-/* ---------- Map (Leaflet) ---------- */
 
 .leaflet-container {
   font-family: var(--font-body);
@@ -7519,8 +7404,6 @@ a:focus-visible,
   background: var(--line);
 }
 
-/* ---------- "Where you'll be" ---------- */
-
 .property-location-section {
   margin-top: 36px;
   padding-top: 28px;
@@ -7633,8 +7516,6 @@ a:focus-visible,
   font-size: 14px;
   text-align: center;
 }
-
-/* ---------- Explore by neighbourhood ---------- */
 
 .hood-strip {
   margin-top: 30px;
@@ -7752,8 +7633,6 @@ a:focus-visible,
   font-size: 12.5px;
 }
 
-/* ---------- Footer ---------- */
-
 .app-footer {
   display: flex;
   flex-wrap: wrap;
@@ -7774,9 +7653,12 @@ a:focus-visible,
   font-weight: 600;
 }
 
-.app-footer a {
-  margin-inline-start: auto;
+.app-footer > a {
   color: var(--muted);
+}
+
+.app-footer-legal {
+  margin-inline-start: auto;
 }
 
 .app-footer a:hover {
@@ -7804,7 +7686,7 @@ a:focus-visible,
     margin: 0 20px 70px;
   }
 
-  .app-footer a {
+  .app-footer-legal {
     margin-inline-start: 0;
   }
 }
@@ -7823,8 +7705,6 @@ a:focus-visible,
   background-size: 200% 100%;
   animation: shimmer 1.6s linear infinite;
 }
-
-/* ---------- Admin dashboard ---------- */
 
 .admin-grafana-button {
   display: inline-flex;
@@ -7988,8 +7868,6 @@ div.admin-stat {
   border-color: var(--ink);
   background: var(--ink);
 }
-
-/* Review queue */
 
 .review-queue {
   display: grid;
@@ -8219,8 +8097,6 @@ div.admin-stat {
   background: var(--paper);
 }
 
-/* Tables */
-
 .admin-table-wrap {
   overflow-x: auto;
   border: 1px solid var(--line);
@@ -8348,8 +8224,6 @@ div.admin-stat {
   color: var(--muted);
   text-align: center;
 }
-
-/* Operations */
 
 .ops-banner {
   display: flex;
@@ -8548,8 +8422,6 @@ div.admin-stat {
   transform: translateX(3px);
 }
 
-/* Host side: moderation notes */
-
 .moderation-note {
   display: grid;
   gap: 4px;
@@ -8620,13 +8492,6 @@ div.admin-stat {
   margin-top: -4px;
 }
 
-/* --- Right-to-left ------------------------------------------------------
-   Layout uses logical properties (inline-start/end), so it mirrors from the
-   document's dir attribute alone. Only things logical properties cannot
-   express are listed here. */
-
-/* Forward/back icons point the other way. `scale` composes with any
-   `transform` nudge on hover, so those nudges mirror too. */
 [dir='rtl'] .icon-directional {
   scale: -1 1;
 }
@@ -8635,18 +8500,14 @@ div.admin-stat {
   transform-origin: top left;
 }
 
-/* Maps are geography, not reading order: never mirror them. */
 .leaflet-container {
   direction: ltr;
 }
-
-/* --- Live (WebSocket) state ---------------------------------------------- */
 
 .presence-host {
   position: relative;
 }
 
-/* Green dot on a chat peer's avatar while they have the app open. */
 .presence-dot {
   position: absolute;
   inset-block-end: -1px;
@@ -8673,7 +8534,6 @@ div.admin-stat {
   font-style: italic;
 }
 
-/* Three bouncing dots under the thread while the other person types. */
 .typing-indicator {
   display: inline-flex;
   gap: 4px;
@@ -8701,7 +8561,6 @@ div.admin-stat {
   30% { opacity: 1; transform: translateY(-3px); }
 }
 
-/* Shown only after a working connection dropped; disappears on reconnect. */
 .live-banner {
   position: sticky;
   inset-block-start: 0;
@@ -8731,8 +8590,6 @@ div.admin-stat {
     animation: none;
   }
 }
-
-/* --- Admin: users -------------------------------------------------------- */
 
 .admin-users-toolbar {
   display: flex;
@@ -8799,8 +8656,6 @@ div.admin-stat {
   font-weight: 600;
 }
 
-/* --- Pagination ----------------------------------------------------------- */
-
 .pagination {
   display: flex;
   flex-wrap: wrap;
@@ -8818,13 +8673,10 @@ div.admin-stat {
   gap: 6px;
 }
 
-/* "More filters" reuses the date panel layout; three number fields. */
 .more-filters-panel input[type='number'] {
   width: 100%;
   min-width: 0;
 }
-
-/* --- Privacy and your data (GDPR) -------------------------------------- */
 
 .privacy-card {
   align-items: stretch;
@@ -8927,7 +8779,6 @@ div.admin-stat {
   outline-offset: 1px;
 }
 
-/* The irreversible action on the confirmation page. */
 .login-card .danger-solid {
   background: var(--danger-text);
   border-color: var(--danger-text);
@@ -8941,5 +8792,42 @@ div.admin-stat {
 @media (max-width: 700px) {
   .privacy-card {
     padding: 22px 18px;
+  }
+}
+
+/* Phone header: the tab bar ends where the bell begins, so tabs scroll
+   inside their own area instead of sliding under the bell. The bell gets a
+   matching slot at the end of the bar. */
+@media (max-width: 700px) {
+  .app-mobile-nav {
+    box-sizing: border-box;
+    height: 58px;
+    inset-inline-end: 58px;
+    padding-inline: 12px;
+    scroll-padding-inline: 12px;
+  }
+
+  .notification-center {
+    box-sizing: border-box;
+    top: 0;
+    inset-inline-end: 0;
+    width: 58px;
+    height: 58px;
+    display: grid;
+    place-items: center;
+    border-bottom: 1px solid var(--line);
+    border-inline-start: 1px solid var(--line);
+    background: var(--glass);
+    backdrop-filter: blur(10px);
+  }
+
+  .notification-button {
+    width: 40px;
+    height: 40px;
+  }
+
+  .notification-panel {
+    top: 64px;
+    inset-inline-end: 8px;
   }
 }

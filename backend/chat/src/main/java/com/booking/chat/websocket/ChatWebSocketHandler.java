@@ -18,18 +18,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.*;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
-/**
- * The app-wide real-time channel. One socket per browser tab carries:
- * <ul>
- *   <li>{@code message} - chat messages (persisted, acked with {@code ack});</li>
- *   <li>{@code typing} - ephemeral "is typing" relayed to the other participant;</li>
- *   <li>{@code presence} / {@code presence-snapshot} - online status of chat peers;</li>
- *   <li>{@code event} - domain events pushed by other services (bookings, listings);</li>
- *   <li>{@code ping} / {@code pong} - client heartbeat to detect dead connections.</li>
- * </ul>
- * A user may have several sessions (tabs, devices); they count as online while
- * at least one is open.
- */
 @Component
 public class ChatWebSocketHandler extends TextWebSocketHandler {
     private static final Logger log = LoggerFactory.getLogger(ChatWebSocketHandler.class);
@@ -47,14 +35,12 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         this.mapper = mapper;
     }
 
-    /** Optional (unit tests run without it); lazy because it pushes through this hub. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setNotifications(@org.springframework.context.annotation.Lazy
                                  com.booking.chat.notification.NotificationService notifications) {
         this.notifications = notifications;
     }
 
-    /** Sends one JSON frame to every open session of a user. */
     public void pushToUser(UUID userId, Map<String, ?> frame) {
         sendToUser(userId, json(frame));
     }
@@ -71,7 +57,6 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         }
         log.info("ws_connected userId={} sessions={}", user.id(), sessions.size());
         Set<UUID> peers = peersOf(user.id());
-        // Tell the new tab which of its peers are online right now.
         List<UUID> onlinePeers = peers.stream().filter(this::isOnline).toList();
         if (!onlinePeers.isEmpty()) {
             sendTo(session, Map.of("type", "presence-snapshot", "online", onlinePeers));
@@ -112,7 +97,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         try {
             data = mapper.readTree(text.getPayload());
         } catch (Exception malformed) {
-            return; // ignore garbage frames instead of dropping the connection
+            return;
         }
         String type = data.path("type").asText();
 
@@ -126,7 +111,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             case "ping" -> sendTo(session, Map.of("type", "pong"));
             case "typing" -> relayTyping(user, data);
             case "message" -> handleChatMessage(session, user, data);
-            default -> { /* unknown frame types are ignored */ }
+            default -> {  }
         }
     }
 
@@ -156,7 +141,6 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
-    /** "is typing" is never stored; it goes to the other participant, throttled per conversation. */
     private void relayTyping(AuthenticatedUser user, JsonNode data) {
         UUID conversationId = parseUuid(data.path("conversationId").asText());
         if (conversationId == null) return;
@@ -178,11 +162,6 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         sendToUser(other, json(Map.of("type", "typing", "conversationId", conversationId, "userId", user.id())));
     }
 
-    /**
-     * Pushes a saved message to both participants. Used by the WebSocket handler
-     * and by the REST send endpoint so a message reaches the other side even when
-     * one of them is not connected through this instance.
-     */
     public void broadcast(ChatMessage message, Conversation conversation) {
         if (message == null || conversation == null) return;
         try {
@@ -199,7 +178,6 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         notifyRecipient(message, conversation);
     }
 
-    /** One unread "new messages" notification per conversation, refreshed on each message. */
     private void notifyRecipient(ChatMessage message, Conversation conversation) {
         if (notifications == null) return;
         UUID recipient = message.getSenderId().equals(conversation.getParticipantOne())
@@ -217,10 +195,6 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
-    /**
-     * Fans a domain event out to the targeted users, to every user holding one
-     * of the roles, or to everyone connected. Returns the number of sockets reached.
-     */
     public int pushEvent(String event, Object data, Collection<UUID> userIds, Collection<String> roles, boolean everyone) {
         Map<String, Object> frame = new java.util.HashMap<>();
         frame.put("type", "event");

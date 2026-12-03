@@ -13,11 +13,6 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * Verifies a review against the booking service, which owns stays. The guest's
- * own access token is forwarded, so the booking service applies its normal
- * "this is my booking" check and no service secret is needed.
- */
 @Service
 public class BookingStayClient {
 
@@ -60,7 +55,6 @@ public class BookingStayClient {
         }
     }
 
-    /** The fields of a booking that decide whether a review is allowed. */
     public record StayView(UUID propertyId, UUID guestId, String status, LocalDate checkOut) {
     }
 }

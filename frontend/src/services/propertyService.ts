@@ -22,10 +22,8 @@ export type Property = {
   status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' | string
   images?: unknown[]
   availability?: unknown[]
-  /** Average guest score (1–5), null until the first review. */
   ratingAverage?: number | string | null
   reviewCount?: number
-  /** Admin's reason when a listing was declined or taken down. */
   moderationNote?: string | null
   submittedAt?: string | null
   moderatedAt?: string | null
@@ -61,9 +59,6 @@ export type PropertyUpdateInput = Partial<
   Pick<CreatePropertyInput, 'title' | 'description' | 'address' | 'pricePerNight' | 'maxGuests'>
 >
 
-// Several screens need the public catalog (explore, saved, bookings,
-// messages). A short-lived shared copy stops every navigation from downloading
-// it again; anything that changes a listing invalidates it.
 const CATALOG_TTL_MS = 15_000
 let catalog: { loadedAt: number; request: Promise<Property[]> } | null = null
 
@@ -152,8 +147,6 @@ export function publishProperty(id: string | number) {
 export function unpublishProperty(id: string | number) {
   return changingCatalog(apiRequest<Property>(`/properties/${id}/unpublish`, { method: 'POST' }))
 }
-
-// ---- Advanced search (server-side filters, sorting, pagination) ----------
 
 export type SearchSort = 'newest' | 'price_asc' | 'price_desc' | 'rating' | 'guests'
 

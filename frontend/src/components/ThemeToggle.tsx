@@ -20,10 +20,6 @@ function originOf(event: MouseEvent<HTMLElement>) {
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
 }
 
-/**
- * `segmented` shows all three choices (sidebar); `compact` is one button that
- * cycles light → dark → system (sign-in pages and the phone bar).
- */
 function ThemeToggle({ variant = 'segmented', className }: { variant?: 'segmented' | 'compact'; className?: string }) {
   const { t } = useI18n()
   const preference = useSyncExternalStore(subscribeToTheme, getThemePreference, getThemePreference)

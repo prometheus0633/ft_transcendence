@@ -19,12 +19,6 @@ import Pagination from './Pagination'
 const PAGE_SIZE = 10
 const SORTS: UserSort[] = ['newest', 'oldest', 'name', 'email', 'role']
 
-/**
- * User administration for ADMINs: search, filter by role, sort, paginate,
- * rename, change role, delete. The server enforces the same rules (no
- * self-demotion or self-deletion, always one admin left); the UI only
- * mirrors them so the controls are not offered at all.
- */
 function AdminUsersPanel({ currentUserId }: { currentUserId: string }) {
   const { t } = useI18n()
   const [query, setQuery] = useState('')
@@ -47,7 +41,6 @@ function AdminUsersPanel({ currentUserId }: { currentUserId: string }) {
     { liveEvents: ['user.'] },
   )
   const { reload } = users
-  // Loaded once on mount by the resource; afterwards reload when the query changes.
   const queryKey = `${debouncedQuery}|${role}|${sort}|${page}`
   const loadedKey = useRef(queryKey)
   useEffect(() => {
@@ -104,7 +97,6 @@ function AdminUsersPanel({ currentUserId }: { currentUserId: string }) {
       await deleteUser(user.id)
       setConfirmingId(null)
       showToast(t('admin.users.deleted', { name: user.displayName }), 'success')
-      // Deleting the last row of a page steps back one page.
       if (data && data.items.length === 1 && page > 0) setPage(page - 1)
       else void reload()
     } catch (error) {

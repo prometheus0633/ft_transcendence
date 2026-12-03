@@ -31,8 +31,6 @@ public class BookingService {
 
     private static final Logger log = LoggerFactory.getLogger(BookingService.class);
 
-    // Statuses that hold the calendar: a request awaiting the host counts, so
-    // two guests cannot both ask for the same nights.
     private static final Collection<BookingStatus> ACTIVE_STATUSES =
             List.of(BookingStatus.PENDING_PAYMENT, BookingStatus.PENDING_HOST,
                     BookingStatus.CONFIRMED);
@@ -55,7 +53,6 @@ public class BookingService {
         this.propertyAvailabilityClient = propertyAvailabilityClient;
         this.meters = meters;
         this.liveEvents = liveEvents;
-        // Business metrics for Grafana: current bookings per status.
         for (BookingStatus status : BookingStatus.values()) {
             Gauge.builder("rentright_bookings", bookingRepository, repo -> repo.countByStatus(status))
                     .tag("status", status.name())
@@ -73,7 +70,6 @@ public class BookingService {
                 java.time.temporal.ChronoUnit.DAYS.between(booking.getCheckIn(), booking.getCheckOut()));
     }
 
-    /** Every reservation on the platform, newest first (admin only). */
     @Transactional(readOnly = true)
     public List<BookingResponse> getAllBookings() {
         return bookingRepository.findAllByOrderByCreatedAtDesc()
@@ -93,7 +89,6 @@ public class BookingService {
             throw new BookingValidationException("At least one guest is required");
         }
 
-        // The listing is authoritative for price, capacity and publication.
         PropertySnapshot property = propertyAvailabilityClient.fetch(request.propertyId());
         if (!"PUBLISHED".equalsIgnoreCase(property.status())) {
             throw new BookingConflictException("This stay is no longer open for booking");
@@ -126,13 +121,9 @@ public class BookingService {
                 request.propertyId(), guestId, request.checkIn(), request.checkOut(),
                 request.guestCount(), total, request.currency()
         );
-        // Flush before touching the calendar so the overlap constraint is checked
-        // while we can still back out cleanly.
         Booking saved = bookingRepository.saveAndFlush(booking);
 
         try {
-            // The dates are held right away, but the stay is only confirmed once
-            // the host accepts the request.
             propertyAvailabilityClient.reserve(saved.getPropertyId(), saved.getId(),
                     saved.getCheckIn(), saved.getCheckOut());
             historyRepository.save(new BookingStatusHistory(
@@ -162,7 +153,6 @@ public class BookingService {
                 .toList();
     }
 
-    /** Every booking made against a listing owned by this host. */
     @Transactional(readOnly = true)
     public List<BookingResponse> getHostBookings(UUID hostId) {
         requireUser(hostId);
@@ -193,8 +183,6 @@ public class BookingService {
         booking.cancel();
         Booking saved = bookingRepository.saveAndFlush(booking);
 
-        // Put the dates back on the host's calendar. If the property service is
-        // unreachable the cancellation is rolled back so dates are never lost.
         propertyAvailabilityClient.release(saved.getPropertyId(), saved.getId());
 
         historyRepository.save(new BookingStatusHistory(
@@ -204,7 +192,6 @@ public class BookingService {
         return toBookingResponse(saved);
     }
 
-    /** The listing's owner, so a cancellation reaches the host live. Best effort. */
     private UUID hostOf(Booking booking) {
         try {
             return propertyAvailabilityClient.fetch(booking.getPropertyId()).ownerId();
@@ -213,7 +200,6 @@ public class BookingService {
         }
     }
 
-    /** The host approves a pending request; the dates were already held. */
     @Transactional
     public BookingResponse acceptBooking(UUID hostId, UUID bookingId) {
         Booking booking = pendingBookingForHost(hostId, bookingId);
@@ -226,14 +212,12 @@ public class BookingService {
         return toBookingResponse(saved);
     }
 
-    /** The host turns a request down and the held dates go back on the calendar. */
     @Transactional
     public BookingResponse declineBooking(UUID hostId, UUID bookingId) {
         Booking booking = pendingBookingForHost(hostId, bookingId);
         booking.declineByHost();
         Booking saved = bookingRepository.saveAndFlush(booking);
 
-        // Releasing twice is safe, so a retried decline cannot lose the dates.
         propertyAvailabilityClient.release(saved.getPropertyId(), saved.getId());
         historyRepository.save(new BookingStatusHistory(
                 saved, BookingStatus.PENDING_HOST, BookingStatus.DECLINED, hostId
@@ -242,11 +226,6 @@ public class BookingService {
         return toBookingResponse(saved);
     }
 
-    /**
-     * Loads a request that belongs to one of the host's listings. Ownership is
-     * checked against the property service, because the booking row only knows
-     * the listing id.
-     */
     private Booking pendingBookingForHost(UUID hostId, UUID bookingId) {
         requireUser(hostId);
         Booking booking = findBooking(bookingId);

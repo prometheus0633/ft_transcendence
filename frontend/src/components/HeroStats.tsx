@@ -4,7 +4,6 @@ import type { Property } from '../services/propertyService'
 import { formatMoney, getPricePerNight } from '../utils/property'
 import { formatRating, toRating } from '../utils/rating'
 
-/** Counts up to `target` when it first appears, then follows later changes. */
 function useCountUp(target: number, duration = 900) {
   const [value, setValue] = useState(0)
   const fromRef = useRef(0)
@@ -32,7 +31,6 @@ function useCountUp(target: number, duration = 900) {
   return value
 }
 
-/** Live numbers from the catalog, shown under the explore headline. */
 function HeroStats({ properties, isLoading }: { properties: Property[]; isLoading: boolean }) {
   const { t } = useI18n()
   const prices = properties.map(getPricePerNight).filter((price) => price > 0)

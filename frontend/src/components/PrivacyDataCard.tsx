@@ -13,11 +13,6 @@ import {
 
 const CONFIRM_WORD = 'DELETE'
 
-/**
- * GDPR controls on the profile page: download everything we hold about the
- * user (JSON and a readable page), and request the deletion of the account.
- * Deletion only happens after the user clicks the link we email them.
- */
 function PrivacyDataCard() {
   const { t } = useI18n()
   const [data, setData] = useState<DataExport | null>(null)

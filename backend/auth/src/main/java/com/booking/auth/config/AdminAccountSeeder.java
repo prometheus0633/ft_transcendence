@@ -12,15 +12,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Creates (or keeps in sync) the platform administrator described by
- * {@code ADMIN_EMAIL}, {@code ADMIN_PASSWORD} and {@code ADMIN_NAME}.
- *
- * <p>Nobody can register as ADMIN through the API, so this is the only way an
- * administrator account comes into existence. Changing the password in .env and
- * restarting the auth service rotates it. Leaving ADMIN_EMAIL empty disables
- * seeding entirely.
- */
 @Component
 public class AdminAccountSeeder implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(AdminAccountSeeder.class);

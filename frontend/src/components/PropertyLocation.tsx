@@ -7,10 +7,6 @@ import type { Property } from '../services/propertyService'
 import { createBaseMap } from '../utils/leafletMap'
 import Icon from './Icon'
 
-/**
- * "Where you'll be": a calm map with a soft circle around the closest street
- * or neighbourhood, rather than a precise pin on someone's front door.
- */
 function PropertyLocation({ property }: { property: Property }) {
   const { t } = useI18n()
   const list = useMemo(() => [property], [property])

@@ -6,7 +6,6 @@ const STAR_PATH =
 
 type StarsProps = { value: number; size?: number; className?: string }
 
-/** Read-only stars; fractional scores fill the last star partially. */
 export function Stars({ value, size = 14, className }: StarsProps) {
   const clamped = Math.max(0, Math.min(5, value))
   return (
@@ -39,10 +38,6 @@ type StarPickerProps = {
   disabled?: boolean
 }
 
-/**
- * A radio group drawn as stars. Hovering previews a score, arrow keys move it,
- * and the label under the stars says what each score means.
- */
 export function StarPicker({ value, onChange, disabled }: StarPickerProps) {
   const { t } = useI18n()
   const [hovered, setHovered] = useState(0)

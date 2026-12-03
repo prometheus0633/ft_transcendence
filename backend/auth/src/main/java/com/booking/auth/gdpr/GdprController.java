@@ -17,8 +17,6 @@ public class GdprController {
     private static final long DELETION_REQUEST_GAP_MS = 60_000;
 
     private final GdprService gdpr;
-    // Simple per-user throttles: an export fans out to every service, and a
-    // deletion request sends an email.
     private final Map<String, Long> lastCall = new ConcurrentHashMap<>();
 
     public GdprController(GdprService gdpr) {
@@ -27,7 +25,6 @@ public class GdprController {
 
     public record ConfirmDeletion(String token) {}
 
-    /** Right of access and data portability: one readable JSON document. */
     @GetMapping("/api/users/me/export")
     public ResponseEntity<Map<String, Object>> export(@AuthenticationPrincipal AuthenticatedUser principal) {
         throttle("export:" + principal.id(), EXPORT_GAP_MS);
@@ -37,7 +34,6 @@ public class GdprController {
                 .body(gdpr.export(principal.id()));
     }
 
-    /** Step 1 of erasure: emails a confirmation link to the account's address. */
     @PostMapping("/api/users/me/deletion-request")
     public ResponseEntity<GdprService.DeletionRequested> requestDeletion(
             @AuthenticationPrincipal AuthenticatedUser principal) {
@@ -45,7 +41,6 @@ public class GdprController {
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(gdpr.requestDeletion(principal.id()));
     }
 
-    /** Step 2: the link from the email. Public, because the single-use token is the proof. */
     @PostMapping("/api/auth/account-deletion/confirm")
     public Map<String, Object> confirmDeletion(@RequestBody ConfirmDeletion request) {
         gdpr.confirmDeletion(request == null ? null : request.token());

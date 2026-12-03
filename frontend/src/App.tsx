@@ -25,12 +25,15 @@ import {
   type AuthUser,
 } from './services/authService'
 import { createConversation } from './services/chatService'
-import { ensureChatSession, stopChatSession } from './services/chatInbox'
+import { ensureChatSession, rememberConversation, stopChatSession } from './services/chatInbox'
 import { setNotificationUser } from './services/notificationService'
 import { NAVIGATE_EVENT } from './components/NotificationBell'
 import { SAVED_UPDATED_EVENT, readSavedIds, toggleSavedId } from './services/savedService'
 import { clearToasts, showToast } from './services/toastService'
 import { LogoMark } from './components/Icon'
+import LegalPage from './legal/LegalPage'
+import { PRIVACY_PATH, TERMS_PATH } from './legal/LegalLinks'
+import { canHost } from './utils/user'
 
 type View =
   | { name: 'explore' }
@@ -63,8 +66,6 @@ function readRoute(): Route {
   return { pathname: window.location.pathname, search: window.location.search }
 }
 
-// Every screen has its own URL, so the browser's back and forward buttons,
-// reloads and shared links all land on the right page.
 function viewFromPath(pathname: string): View {
   const [, section, detail] = pathname.split('/')
   switch (section) {
@@ -93,8 +94,6 @@ function App() {
   const [route, setRoute] = useState<Route>(readRoute)
   const [isAuthenticated, setIsAuthenticated] = useState(Boolean(getAccessToken()))
   const [user, setUser] = useState<AuthUser | null>(getStoredUser<AuthUser>())
-  // A tab without an access token may still own a refresh cookie (a new tab,
-  // a reopened browser). Try that before showing the sign-in form.
   const [isRestoring, setIsRestoring] = useState(
     () =>
       !getAccessToken() &&
@@ -137,7 +136,6 @@ function App() {
     window.scrollTo({ top: 0 })
   }, [])
 
-  // Notifications (and other components outside the page tree) ask to navigate.
   useEffect(() => {
     const handleNavigate = (event: Event) => {
       const path = (event as CustomEvent<string>).detail
@@ -156,8 +154,6 @@ function App() {
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
 
-  // Session start-up: renew from the refresh cookie, or re-read the profile so
-  // a name changed in another tab shows up here.
   useEffect(() => {
     let isActive = true
 
@@ -226,8 +222,6 @@ function App() {
     }
   }, [googleCallbackCode, isGoogleCallback, go, adoptUser, t])
 
-  // One chat session for the whole signed-in app: the socket and unread
-  // counts stay alive across pages and stop as soon as the user logs out.
   useEffect(() => {
     if (!isAuthenticated || user?.id === undefined || user?.id === null) return
     ensureChatSession(String(user.id))
@@ -244,7 +238,6 @@ function App() {
     }
 
     window.addEventListener(SAVED_UPDATED_EVENT, refreshSaved)
-    // Another tab saving a stay updates this one too.
     window.addEventListener('storage', refreshSaved)
     return () => {
       window.removeEventListener(SAVED_UPDATED_EVENT, refreshSaved)
@@ -268,7 +261,6 @@ function App() {
   )
 
   const leaveProperty = useCallback(() => {
-    // Return to wherever the stay was opened from (explore, saved, bookings).
     if (inAppNavigations.current > 0) {
       window.history.back()
     } else {
@@ -276,8 +268,6 @@ function App() {
     }
   }, [go])
 
-  // Reuses an existing thread when there is one, then opens it. A failure to
-  // create still lands on the inbox so the user is never stuck on a dead click.
   const openMessages = useCallback(
     async (participantId?: string, propertyId?: string) => {
       setMessagesError('')
@@ -288,7 +278,7 @@ function App() {
       }
       try {
         const conversation = await createConversation(participantId, propertyId || undefined)
-        // Only follow through if the user is still waiting on the inbox.
+        rememberConversation(conversation)
         if (window.location.pathname === '/messages') {
           go(`/messages/${conversation.id}`, { replace: true })
         }
@@ -367,6 +357,19 @@ function App() {
       )
     }
 
+    if (route.pathname === PRIVACY_PATH || route.pathname === TERMS_PATH) {
+      return (
+        <LegalPage
+          document={route.pathname === PRIVACY_PATH ? 'privacy' : 'terms'}
+          onNavigate={(path) => go(path)}
+          onBack={() => {
+            if (inAppNavigations.current > 0) window.history.back()
+            else go('/', { replace: true })
+          }}
+        />
+      )
+    }
+
     if (route.pathname === RESET_PASSWORD_PATH) {
       return (
         <ResetPasswordPage
@@ -381,7 +384,6 @@ function App() {
       return (
         <ConfirmDeletionPage
           token={new URLSearchParams(route.search).get('token') ?? ''}
-          // The account no longer exists: drop the local session too.
           onDeleted={() => void handleLogout()}
           onCancel={() => go('/', { replace: true })}
         />
@@ -470,7 +472,7 @@ function App() {
       case 'profile':
         return <ProfilePage {...shell} savedCount={savedIds.length} onUserUpdated={setUser} />
       case 'host':
-        return (
+        return canHost(user) ? (
           <HostDashboard
             {...shell}
             savedCount={savedIds.length}
@@ -479,10 +481,15 @@ function App() {
               void openMessages(guestId, propertyId)
             }}
           />
+        ) : (
+          <ClientExplore
+            {...shell}
+            savedIds={savedIds}
+            onToggleSaved={handleToggleSaved}
+            onOpenProperty={openProperty}
+          />
         )
       case 'admin':
-        // Administrators and moderators get the dashboard (moderators see only
-        // listing moderation); anyone else lands on Explore.
         return user?.role === 'ADMIN' || user?.role === 'MODERATOR' ? (
           <AdminDashboard {...shell} savedCount={savedIds.length} />
         ) : (

@@ -39,12 +39,6 @@ public class PropertyController {
         return service.published().stream().map(PropertyResponses.PropertyView::from).toList();
     }
 
-    /**
-     * Advanced search: GET /properties/search?q=riad&minPrice=200&maxPrice=600&guests=2
-     * &checkIn=2026-12-01&checkOut=2026-12-04&sort=price_asc&page=0&size=12
-     * (or availableOn=YYYY-MM-DD instead of a stay). Sorts: newest, price_asc,
-     * price_desc, rating, guests.
-     */
     @GetMapping("/search")
     public PropertyResponses.SearchPage search(
             @RequestParam(required = false) String q,

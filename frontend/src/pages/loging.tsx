@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import GoogleIcon from '../components/GoogleIcon'
 import LanguageSwitcher from '../i18n/LanguageSwitcher'
+import LegalLinks from '../legal/LegalLinks'
 import { useI18n } from '../i18n'
 import { getGoogleAuthorizationUrl, login, type AuthUser } from '../services/authService'
 import '../App.css'
@@ -111,6 +112,7 @@ function LoginPage({ onCreateAccount, onForgotPassword, onLogin }: LoginPageProp
             {t('auth.createOne')}
           </button>
         </p>
+        <LegalLinks className="mt-6 justify-center text-xs" />
       </section>
     </main>
   )

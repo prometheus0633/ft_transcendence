@@ -4,8 +4,6 @@ import { dismissToast, getToasts, subscribeToToasts } from '../services/toastSer
 
 const icons = { success: '✓', error: '!', info: 'i' } as const
 
-// Short-lived confirmations for actions (saved, booked, sent…) so feedback
-// appears where the user is looking instead of at the top of a long page.
 function ToastViewport() {
   const { t } = useI18n()
   const toasts = useSyncExternalStore(subscribeToToasts, getToasts)

@@ -12,11 +12,6 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
-/**
- * Resolves a reviewer's display name through the auth service. The name is
- * stored with the review so reviews still render for signed-out visitors.
- * Failing to resolve one is not fatal: the review posts under a neutral name.
- */
 @Service
 public class UserDirectoryClient {
 

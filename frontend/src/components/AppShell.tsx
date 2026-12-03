@@ -1,14 +1,15 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useSlidingIndicator } from '../hooks/useSlidingIndicator'
 import LanguageSwitcher from '../i18n/LanguageSwitcher'
 import { useI18n } from '../i18n'
 import type { AuthUser } from '../services/authService'
 import { getChatInboxSnapshot, subscribeToInbox } from '../services/chatInbox'
-import { getDisplayName, getInitials } from '../utils/user'
+import { canHost, getDisplayName, getInitials } from '../utils/user'
 import Icon, { LogoMark, type IconName } from './Icon'
 import NotificationBell from './NotificationBell'
 import ScrollProgress from './ScrollProgress'
 import ThemeToggle from './ThemeToggle'
+import LegalLinks from '../legal/LegalLinks'
 import '../App.css'
 
 export type ShellSection = 'explore' | 'bookings' | 'saved' | 'messages' | 'host' | 'profile' | 'admin'
@@ -30,27 +31,28 @@ const primaryNav: Array<{ section: ShellSection; icon: IconName; labelKey: strin
   { section: 'host', icon: 'home', labelKey: 'nav.host' },
 ]
 
-// One shell for every signed-in screen keeps the navigation, notifications and
-// account actions in the same place across the whole app.
 function AppShell({ active, user, savedCount, onNavigate, onLogout, children }: AppShellProps) {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
   const displayName = getDisplayName(user)
   const initials = getInitials(user)
-  // The badge reads the app-wide chat session, so it keeps counting while the
-  // user is on Explore, bookings or the host dashboard.
   const { unreadTotal, hasDropped, connection } = useSyncExternalStore(subscribeToInbox, getChatInboxSnapshot)
-  // Live updates paused: shown only after a connection that worked dropped.
   const isReconnecting = hasDropped && connection !== 'open'
   const unreadLabel = unreadTotal > 99 ? '99+' : String(unreadTotal)
-  // Administrators get one extra entry for the platform dashboard.
+  const roleNav = canHost(user) ? primaryNav : primaryNav.filter((item) => item.section !== 'host')
   const navItems: typeof primaryNav =
     user?.role === 'ADMIN'
-      ? [{ section: 'admin', icon: 'layers', labelKey: 'nav.admin' }, ...primaryNav]
+      ? [{ section: 'admin', icon: 'layers', labelKey: 'nav.admin' }, ...roleNav]
       : user?.role === 'MODERATOR'
-        ? [{ section: 'admin', icon: 'layers', labelKey: 'nav.moderation' }, ...primaryNav]
-        : primaryNav
+        ? [{ section: 'admin', icon: 'layers', labelKey: 'nav.moderation' }, ...roleNav]
+        : roleNav
   const navRef = useSlidingIndicator<HTMLElement>(active)
   const [showBackToTop, setShowBackToTop] = useState(false)
+  const mobileNavRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const current = mobileNavRef.current?.querySelector('.mobile-nav-item.active')
+    current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [active, language])
 
   useEffect(() => {
     const onScroll = () => setShowBackToTop(window.scrollY > 600)
@@ -59,8 +61,6 @@ function AppShell({ active, user, savedCount, onNavigate, onLogout, children }: 
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  // "/" jumps to the page's search box from anywhere, unless the user is
-  // already typing in a field.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return
@@ -138,7 +138,7 @@ function AppShell({ active, user, savedCount, onNavigate, onLogout, children }: 
         </div>
       </aside>
 
-      <nav className="app-mobile-nav" aria-label={t('nav.main')}>
+      <nav className="app-mobile-nav" ref={mobileNavRef} aria-label={t('nav.main')}>
         {navItems.map((item) => (
           <button
             className={active === item.section ? 'mobile-nav-item active' : 'mobile-nav-item'}
@@ -181,6 +181,7 @@ function AppShell({ active, user, savedCount, onNavigate, onLogout, children }: 
             <LogoMark size={18} /> Rent Right
           </span>
           <span>{t('app.footerNote')}</span>
+          <LegalLinks className="app-footer-legal" />
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
             {t('app.mapCredit')}
           </a>
