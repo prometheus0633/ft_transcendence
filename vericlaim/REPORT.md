@@ -2,18 +2,20 @@
 
 > Report content for the PDF submission. Every figure here comes from
 > `results/evaluation-report.json`, regenerated with `POST /api/evaluation/run`.
-> **Placeholders marked `<<>>` must be filled before submitting.**
+> **Member names and email addresses are deliberately not committed to this repository.**
+> They are filled in only in the PDF report sent to `axahackshield.hackthon@axa.com`, so that no
+> personal data is published on GitHub (see the challenge notes on committed data).
 
 ## 1. Team
 
 | Field | Value |
 | --- | --- |
-| Team name (as registered) | `<<TEAM NAME>>` |
-| Member 1 | `<<Full name>>` — `<<email>>` |
-| Member 2 | `<<Full name>>` — `<<email>>` |
-| Repository | `<<fork URL>>` |
-| Branch | `BRANCH_SQUAD <<Name>>` |
-| Commit evaluated | `<<git rev-parse --short HEAD>>` |
+| Team name (as registered) | **2 agents** |
+| Member 1 | *(filled in the submitted PDF — backend / frontend)* |
+| Member 2 | *(filled in the submitted PDF — AI / vision)* |
+| Repository | https://github.com/prometheus0633/HackShield-Graduate-Hackathon |
+| Branch | `BRANCH_SQUAD_2_agents` |
+| Commit evaluated | `2571cbb` (the commit this report's figures were measured on; later commits touch documentation only) |
 
 ## 2. Project description
 
@@ -103,7 +105,7 @@ unauthorised dataset is committed.
 | Image analysis | Custom SVG geometry analyzer | Measures the illustration instead of recognising its name |
 | Clause retrieval | IDF-weighted lexical overlap + per-clause predicates | The score ranks and explains; predicates decide |
 | Fraud scoring | 7 weighted rules combined by noisy-OR | Bounded in [0,1] by construction, explainable per signal |
-| Tests | JUnit 5, AssertJ, MockMvc — 44 tests | |
+| Tests | JUnit 5, AssertJ, MockMvc — 45 tests | |
 | LLM | Optional, OpenAI-compatible, letter rewriting only | Keeps control flow in code |
 
 ### Image analysis
@@ -177,7 +179,7 @@ as bare path strings (`claims.json`) or as objects (`claim.json`), so neither sa
 ## 7. Test cases and experimental protocol
 
 ```bash
-cd backend && mvn test                                     # 44 tests
+cd backend && mvn test                                     # 45 tests
 cd backend && mvn spring-boot:run                          # then:
 curl -X POST "http://localhost:8080/api/evaluation/run?write_artefacts=true"
 ```
